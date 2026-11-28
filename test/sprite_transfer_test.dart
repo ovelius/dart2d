@@ -2542,6 +2542,155 @@ void main() {
       expect(deathA.remove, isTrue);
       expect(deathA.currentSunglassesY(), greaterThan(deathA.bottomExitY()));
     });
+
+    test('PlayerRemoval_RemovesOwnedProjectilesAndSubProjectilesAcrossNetwork', () async {
+      throwIfLoggingUnexpected = false;
+      WormWorld worldA = await createTestWorld('a');
+      WormWorld worldB = await createTestWorld('b');
+      WormWorld worldC = await createTestWorld('c');
+      worldA.startAsServer("playerA");
+      worldA.frameDraw(0.1);
+      worldB.connectTo("a", "nameB");
+      worldC.connectTo("a", "nameC");
+      worldB.network().getServerConnection()!.sendClientEnter();
+      worldC.network().getServerConnection()!.sendClientEnter();
+
+      for (int i = 0; i < 10; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+        worldC.frameDraw(0.1);
+      }
+
+      LocalPlayerSprite playerA =
+          worldA.spriteIndex[playerId(0)] as LocalPlayerSprite;
+      LocalPlayerSprite playerB =
+          worldB.spriteIndex[playerId(1)] as LocalPlayerSprite;
+
+      // Player B spawns a BananaCake, explodes it into BananaClusterProjectile
+      // sub-projectiles, and also has an active Hyper projectile.
+      BananaCake pancakeB =
+          BananaCake.createWithOwner(worldB, playerB, 50, playerB.gun);
+      pancakeB.position =
+          Vec2(worldB.byteWorld.width / 2.0, worldB.byteWorld.height / 2.0);
+      pancakeB.velocity = Vec2.ZERO;
+      pancakeB.explodeAfter = 10.0;
+      pancakeB.radius = 50.0;
+      pancakeB.collision = false;
+      worldB.addSprite(pancakeB);
+
+      Hyper hyperB = Hyper.createWithOwner(worldB, playerB, 25, playerB.gun);
+      hyperB.position =
+          Vec2(worldB.byteWorld.width / 2.0, worldB.byteWorld.height / 2.0);
+      hyperB.velocity = Vec2.ZERO;
+      hyperB.collision = false;
+      worldB.addSprite(hyperB);
+
+      // Player A also has an active Hyper projectile, plus a Powerup in world.
+      Hyper hyperA = Hyper.createWithOwner(worldA, playerA, 25, playerA.gun);
+      hyperA.position =
+          Vec2(worldA.byteWorld.width / 2.0, worldA.byteWorld.height / 2.0);
+      hyperA.velocity = Vec2.ZERO;
+      hyperA.flags = Sprite.FLAG_NO_GRAVITY;
+      hyperA.collision = false;
+      worldA.addSprite(hyperA);
+
+      Powerup powerupA = Powerup(
+        Vec2(10.0, 10.0),
+        PowerUpType.HEALTH,
+        worldA.imageIndex(),
+      )
+        ..velocity = Vec2.ZERO
+        ..collision = false
+        ..flags = Sprite.FLAG_NO_GRAVITY;
+      worldA.addSprite(powerupA);
+      worldA.powerupManager()!.trackPowerup(powerupA);
+
+      for (int i = 0; i < 4; i++) {
+        worldB.frameDraw(0.05);
+        worldA.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      // Explode player B's BananaCake on B so BananaClusterProjectile
+      // sub-projectiles spawn and replicate to A and C.
+      pancakeB.explode();
+      for (int i = 0; i < 4; i++) {
+        worldB.frameDraw(0.004);
+        worldA.frameDraw(0.004);
+        worldC.frameDraw(0.004);
+      }
+
+      // Confirm B's Hyper and BananaClusterProjectile sub-projectiles exist on A & C.
+      expect(
+        worldA.spriteIndex.spriteIds().where(
+              (id) => worldA.spriteIndex[id] is BananaClusterProjectile,
+            ),
+        isNotEmpty,
+      );
+      expect(
+        worldC.spriteIndex.spriteIds().where(
+              (id) => worldC.spriteIndex[id] is BananaClusterProjectile,
+            ),
+        isNotEmpty,
+      );
+
+      // Remove player B from GameState on commander A.
+      worldA.network().gameState.removeByConnectionId(worldA, 'b');
+
+      for (int i = 0; i < 5; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT + 0.01);
+        worldC.frameDraw(KEY_FRAME_DEFAULT + 0.01);
+      }
+
+      bool hasSpriteOwnedByB(WormWorld world) {
+        for (int id in world.spriteIndex.spriteIds()) {
+          Sprite? s = world.spriteIndex[id];
+          if (s is MovingSprite && s.owner?.networkId == playerId(1)) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      expect(worldA.spriteIndex[playerId(1)], isNull);
+      expect(worldC.spriteIndex[playerId(1)], isNull);
+      expect(hasSpriteOwnedByB(worldA), isFalse,
+          reason: "Commander should remove all projectiles and sub-projectiles owned by removed player B");
+      expect(hasSpriteOwnedByB(worldC), isFalse,
+          reason: "Client should remove all projectiles and sub-projectiles owned by removed player B");
+
+      // Player A's Hyper and the Powerup must remain intact on both A and C.
+      expect(
+        worldA.spriteIndex.spriteIds().where(
+              (id) =>
+                  worldA.spriteIndex[id] is Hyper &&
+                  (worldA.spriteIndex[id] as MovingSprite).owner?.networkId ==
+                      playerId(0),
+            ),
+        isNotEmpty,
+      );
+      expect(
+        worldC.spriteIndex.spriteIds().where(
+              (id) =>
+                  worldC.spriteIndex[id] is Hyper &&
+                  (worldC.spriteIndex[id] as MovingSprite).owner?.networkId ==
+                      playerId(0),
+            ),
+        isNotEmpty,
+      );
+      expect(
+        worldA.spriteIndex.spriteIds().where(
+              (id) => worldA.spriteIndex[id] is Powerup,
+            ),
+        isNotEmpty,
+      );
+      expect(
+        worldC.spriteIndex.spriteIds().where(
+              (id) => worldC.spriteIndex[id] is Powerup,
+            ),
+        isNotEmpty,
+      );
+    });
   });
 }
 

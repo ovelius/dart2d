@@ -153,12 +153,39 @@ class GameState {
           // So make the old servers sprite REMOTE_FORWARD.
           sprite?.networkType = NetworkType.REMOTE_FORWARD;
           world.removeSprite(info.spriteId);
+          removeOwnedProjectilesForPlayer(world, info);
         }
         return info;
       }
     }
     log.info("Connection $id not in GameState, nothing to remove.");
     return null;
+  }
+
+  /// Removes all projectiles, sub-projectiles, and ropes owned by [info] from [world].
+  void removeOwnedProjectilesForPlayer(WormWorld world, PlayerInfoProto info) {
+    void removeIfOwned(Sprite? sprite) {
+      if (sprite == null || sprite is LocalPlayerSprite || sprite is Powerup) {
+        return;
+      }
+      if (sprite is MovingSprite &&
+          (sprite.owner?.networkId == info.spriteId ||
+              (sprite is Rope && sprite.ownerId == info.connectionId))) {
+        sprite.collision = false;
+        sprite.remove = true;
+        if (sprite.networkId != null) {
+          world.removeSprite(sprite.networkId!);
+        }
+      }
+    }
+
+    for (int id in List.from(_spriteIndex.spriteIds())) {
+      removeIfOwned(_spriteIndex[id]);
+    }
+    for (Sprite pending
+        in List.from(_spriteIndex.pendingSprites() ?? const <Sprite>[])) {
+      removeIfOwned(pending);
+    }
   }
 
   /**

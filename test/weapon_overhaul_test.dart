@@ -538,12 +538,18 @@ void main() {
       // Deliberately use an unseeded / advancing Random: if Client B ever rolled
       // its own local roulette on collision, its random target would diverge from Commander A!
       WeaponState.random = Random(2026);
+      WorldDamageProjectile.random = Random(2026);
       final WormWorld worldA = await createTestWorld('a');
       final WormWorld worldB = await createTestWorld('b');
       final WormWorld worldC = await createTestWorld('c');
       for (final WormWorld w in <WormWorld>[worldA, worldB, worldC]) {
         w.network().disableCommandTransferHeuristicForTest = true;
         w.drawFps().setFpsForTest(60.0);
+        w.byteWorld.setWorldImage(w.imageIndex().imageFactory.createWithSize(700, 400));
+        while (!w.byteWorld.bedrockComputed()) {
+          w.byteWorld.bedrockStep();
+        }
+        w.byteWorld.fillRectAt(Vec2(0.0, 320.0), Vec2(700.0, 80.0), '#444444');
       }
 
       worldA.startAsServer('nameA');
@@ -560,14 +566,6 @@ void main() {
         for (final WormWorld w in <WormWorld>[worldA, worldB, worldC]) {
           w.drawFps().setFpsForTest(60.0);
         }
-      }
-
-      for (final WormWorld w in <WormWorld>[worldA, worldB, worldC]) {
-        w.byteWorld.setWorldImage(w.imageIndex().imageFactory.createWithSize(700, 400));
-        while (!w.byteWorld.bedrockComputed()) {
-          w.byteWorld.bedrockStep();
-        }
-        w.byteWorld.fillRectAt(Vec2(0.0, 320.0), Vec2(700.0, 80.0), '#444444');
       }
 
       final LocalPlayerSprite playerAOnA =
@@ -656,6 +654,7 @@ void main() {
         // with the EXACT same target weapon and nonce!
         final FakeCanvas hudCanvas = FakeCanvas();
         for (int i = 0; i < 6; i++) {
+          worldA.powerupManager()!.setNextPowerForTest(9999.0);
           worldA.frameDraw(0.05);
           worldB.frameDraw(0.05);
           worldC.frameDraw(0.05);
@@ -675,6 +674,7 @@ void main() {
         // Step through the end of the 1.85s spin with interleaved Client -> Commander updates
         // (verifying stale pre-reveal client packets never overwrite Commander's newly won weapon!).
         for (int i = 0; i < 36; i++) {
+          worldA.powerupManager()!.setNextPowerForTest(9999.0);
           worldB.frameDraw(0.05);
           worldA.frameDraw(0.05);
           worldC.frameDraw(0.05);
@@ -702,6 +702,7 @@ void main() {
         final Weapon wonOnA = playerBOnA.weaponState!.weapons[commanderTargetIdx];
         final int clip = wonOnA.shotsPerClip;
         for (int shot = 0; shot < clip; shot++) {
+          worldA.powerupManager()!.setNextPowerForTest(9999.0);
           wonOnA.untilNextFire = 0.0;
           playerBOnB.weaponState!.weapons[commanderTargetIdx].untilNextFire = 0.0;
           worldB.localKeyState.onKeyDown(KeyCodeDart.F);
@@ -713,15 +714,33 @@ void main() {
         }
         // Sync depletion back to Client B.
         for (int i = 0; i < 4; i++) {
+          worldA.powerupManager()!.setNextPowerForTest(9999.0);
           worldA.frameDraw(0.06);
           worldB.frameDraw(0.06);
         }
         expect(playerBOnB.weaponState!.isWeaponAvailable(commanderTargetIdx), isFalse);
+        // Ensure Client B starts next round alive and clear of x=292 (avoiding random respawns onto the box).
+        for (final WormWorld w in <WormWorld>[worldA, worldB, worldC]) {
+          for (final int sid in w.spriteIndex.spriteIds().toList()) {
+            if (w.spriteIndex[sid] is WorldDamageProjectile) {
+              w.removeSprite(sid);
+            }
+          }
+        }
+        playerBOnA.health = LocalPlayerSprite.MAX_HEALTH;
+        playerBOnA.info.inGame = true;
+        playerBOnA.collision = true;
+        playerBOnA.spawnIn = 0.0;
+        playerBOnB.health = LocalPlayerSprite.MAX_HEALTH;
+        playerBOnB.info.inGame = true;
+        playerBOnB.collision = true;
+        playerBOnB.spawnIn = 0.0;
         playerBOnB.setCenter(Vec2(200.0, 298.0));
         playerBOnB.velocity = Vec2.ZERO;
         playerBOnA.setCenter(Vec2(200.0, 298.0));
         playerBOnA.velocity = Vec2.ZERO;
         for (int i = 0; i < 2; i++) {
+          worldA.powerupManager()!.setNextPowerForTest(9999.0);
           worldB.frameDraw(KEY_FRAME_DEFAULT / 2);
           worldA.frameDraw(KEY_FRAME_DEFAULT / 2);
         }

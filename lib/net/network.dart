@@ -334,12 +334,10 @@ class Network {
           sprite.fullFramesOverNetwork = 6;
         }
       }
-      // Remove any projectiles/ropes belonging to a departed commander player.
-      if (previousCommanderPlayerInfo != null && sprite is MovingSprite &&
-          sprite.owner?.networkId == previousCommanderPlayerInfo.spriteId) {
-        sprite.remove = true;
-        sprite.collision = false;
-      }
+    }
+    if (previousCommanderPlayerInfo != null) {
+      gameState.removeOwnedProjectilesForPlayer(
+          world, previousCommanderPlayerInfo);
     }
     for (String id in connections.keys) {
       ConnectionWrapper connection = connections[id]!;
@@ -486,7 +484,14 @@ class Network {
         }
       }
     }
+    List<PlayerInfoProto> previousPlayers =
+        List.from(gameState.gameStateProto.playerInfo);
     gameState.updateFromMap(newGameState);
+    for (PlayerInfoProto previous in previousPlayers) {
+      if (gameState.playerInfoByConnectionId(previous.connectionId) == null) {
+        gameState.removeOwnedProjectilesForPlayer(world, previous);
+      }
+    }
 
     if (!safeLoaderCompleted() && !isCommander()) {
       ConnectionWrapper? serverConn = getServerConnection();
