@@ -3479,6 +3479,15 @@ class MockGameState extends _i1.Mock implements _i5.GameState {
           as _i12.PlayerInfoProto?);
 
   @override
+  void removeOwnedProjectilesForPlayer(
+    _i4.WormWorld? world,
+    _i12.PlayerInfoProto? info,
+  ) => super.noSuchMethod(
+    Invocation.method(#removeOwnedProjectilesForPlayer, [world, info]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   dynamic convertToServer(_i4.WormWorld? world, dynamic selfConnectionId) =>
       super.noSuchMethod(
         Invocation.method(#convertToServer, [world, selfConnectionId]),
