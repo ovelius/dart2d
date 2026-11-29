@@ -13,6 +13,7 @@ export 'mobile_controls.dart';
 export 'bot.dart';
 export 'gamestate.dart';
 export 'config_params.dart';
+export 'random_names.dart';
 
 @Singleton(scope: 'world')
 class SelfPlayerInfoProvider {

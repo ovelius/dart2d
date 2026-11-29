@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/sprites/sprites.dart';
@@ -9,6 +10,7 @@ import 'package:dart2d/worlds/loader.dart';
 import 'package:dart2d/worlds/player_world_selector.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:test/test.dart';
+import 'package:web/web.dart';
 
 import 'lib/test_injector.dart';
 import 'lib/test_lib.dart';
@@ -477,6 +479,68 @@ void main() {
           reason: 'Any touchDown event must auto-enable mobile controls');
       expect(phoneSelector.playerSelected(), isTrue,
           reason: 'Must be able to select player on phone even when joining an active game');
+    });
+
+    test('PlayerSelect_PredefinesRandomNameAndSyncsNameBoxOverlay', () async {
+      final String generated = generateRandomPlayerName(Random(42));
+      expect(generated, isNotEmpty);
+      expect(generated.contains(' '), isTrue);
+
+      final HTMLDivElement overlay = HTMLDivElement()
+        ..id = 'player-name-overlay'
+        ..style.display = 'none';
+      final HTMLInputElement nameInput = HTMLInputElement()
+        ..id = 'player-name-input';
+      final HTMLButtonElement randomBtn = HTMLButtonElement()
+        ..id = 'player-name-random';
+      overlay.append(nameInput);
+      overlay.append(randomBtn);
+      document.body!.append(overlay);
+      addTearDown(() => overlay.remove());
+
+      final WormWorld world = await createTestWorld(
+        'n',
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+      );
+      final storage = getIt<LocalStorage>();
+      storage.remove('playerName');
+      storage.remove('playerSprite');
+
+      final PlayerWorldSelector selector = PlayerWorldSelector(
+        getIt(),
+        world.network(),
+        getIt(),
+        world.imageIndex(),
+        getIt(),
+        getIt(),
+        storage,
+        world.localKeyState,
+        getIt(),
+      );
+
+      expect(storage.containsKey('playerName'), isTrue);
+      expect(storage['playerName'], isNotEmpty);
+      expect(nameInput.value, equals(storage['playerName']));
+
+      selector.frame(0.05);
+      expect(overlay.style.display, equals('flex'));
+
+      nameInput.value = 'Captain Shark';
+      nameInput.dispatchEvent(Event('input'));
+      expect(storage['playerName'], equals('Captain Shark'));
+
+      randomBtn.click();
+      expect(nameInput.value, isNotEmpty);
+      expect(nameInput.value, isNot(equals('Captain Shark')));
+      expect(storage['playerName'], equals(nameInput.value));
+
+      nameInput.value = 'Custom Hero';
+      selector.maybeSelectPlayerOrMap();
+      expect(storage['playerName'], equals('Custom Hero'));
+      expect(selector.playerSelected(), isTrue);
+      expect(overlay.style.display, equals('none'));
     });
   });
 }

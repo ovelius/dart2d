@@ -193,11 +193,24 @@ String sanitizeStack(StackTrace s) {
   return trace.replaceAll(new RegExp(":"), "_");
 }
 
+bool _isTextInputFocused() {
+  final Element? active = document.activeElement;
+  if (active == null) return false;
+  final String tag = active.tagName.toUpperCase();
+  return tag == 'INPUT' || tag == 'TEXTAREA';
+}
+
 void setKeyListeners(WormWorld world, var canvasElement) {
   window.onkeydown = (KeyboardEvent e) {
+    if (_isTextInputFocused()) {
+      return;
+    }
     world.localKeyState.onKeyDown(e.keyCode);
   }.toJS;
   window.onkeyup = (KeyboardEvent e) {
+    if (_isTextInputFocused()) {
+      return;
+    }
     world.localKeyState.onKeyUp(e.keyCode);
   }.toJS;
 }

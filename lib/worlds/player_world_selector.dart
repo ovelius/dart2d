@@ -106,6 +106,9 @@ class PlayerWorldSelector {
   List<Rectangle<double>>? _mapTileRects = null;
   List<Rectangle<double>>? _playerCardRects = null;
   Rectangle<double>? _confirmButtonRect = null;
+  HTMLDivElement? _nameOverlay = null;
+  HTMLInputElement? _nameInput = null;
+  HTMLButtonElement? _randomNameButton = null;
   List<List<String>> _otherPlayersSelections =
       List.generate(WORLD_THEMES.length, (_) => <String>[]);
 
@@ -245,6 +248,81 @@ class PlayerWorldSelector {
     if (_botName.isNotEmpty) {
       _localStorage['playerName'] = _botName;
       _localStorage['playerSprite'] = PLAYER_SPRITES[_selectedPlayerSprite];
+    } else if (!_localStorage.containsKey('playerName') ||
+        (_localStorage['playerName'] ?? '').trim().isEmpty) {
+      _localStorage['playerName'] = generateRandomPlayerName();
+    }
+    _initNameBoxOverlay();
+  }
+
+  void _initNameBoxOverlay() {
+    try {
+      final Element? overlay = document.querySelector('#player-name-overlay');
+      final Element? input = document.querySelector('#player-name-input');
+      final Element? randomBtn = document.querySelector('#player-name-random');
+      if (overlay is! HTMLDivElement || input is! HTMLInputElement) {
+        return;
+      }
+      _nameOverlay = overlay;
+      _nameInput = input;
+      if (randomBtn is HTMLButtonElement) {
+        _randomNameButton = randomBtn;
+      }
+      _nameInput!.value = _localStorage['playerName'] ?? '';
+      _nameInput!.onInput.listen((Event _) {
+        final String trimmed = _nameInput!.value.trim();
+        if (trimmed.isNotEmpty) {
+          _localStorage['playerName'] = trimmed;
+        }
+      });
+      _nameInput!.onBlur.listen((Event _) {
+        if (_nameInput!.value.trim().isEmpty) {
+          final String fallback = generateRandomPlayerName();
+          _nameInput!.value = fallback;
+          _localStorage['playerName'] = fallback;
+        }
+      });
+      _nameInput!.onKeyDown.listen((KeyboardEvent e) {
+        if (e.key == 'Enter') {
+          _nameInput!.blur();
+        }
+      });
+      _randomNameButton?.onClick.listen((MouseEvent _) {
+        final String randomName = generateRandomPlayerName();
+        _nameInput!.value = randomName;
+        _localStorage['playerName'] = randomName;
+      });
+    } catch (_) {
+      // Headless / test environments may not define the HTML overlay elements.
+    }
+  }
+
+  void _syncNameBoxOverlay(bool visible) {
+    if (_nameOverlay == null) {
+      return;
+    }
+    if (!visible) {
+      _nameOverlay!.style.display = 'none';
+      _nameInput?.blur();
+      return;
+    }
+    try {
+      final DOMRect rect = _context.canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        final double centerX = rect.left + rect.width * 0.5;
+        final double topY = rect.top + max(50.0, rect.height * 0.135);
+        _nameOverlay!.style.left = '${centerX.toStringAsFixed(1)}px';
+        _nameOverlay!.style.top = '${topY.toStringAsFixed(1)}px';
+      }
+    } catch (_) {
+      // FakeCanvas in unit tests does not implement DOMRect positioning.
+    }
+    _nameOverlay!.style.display = 'flex';
+    if (_nameInput != null && document.activeElement != _nameInput) {
+      final String stored = _localStorage['playerName'] ?? '';
+      if (_nameInput!.value != stored) {
+        _nameInput!.value = stored;
+      }
     }
   }
 
@@ -420,6 +498,14 @@ class PlayerWorldSelector {
 
   void maybeSelectPlayerOrMap() {
     if (!playerSelected()) {
+      final String typedName = _nameInput?.value.trim() ?? '';
+      if (typedName.isNotEmpty) {
+        _localStorage['playerName'] = typedName;
+      } else if (!_localStorage.containsKey('playerName') ||
+          (_localStorage['playerName'] ?? '').trim().isEmpty) {
+        _localStorage['playerName'] = generateRandomPlayerName();
+      }
+      _syncNameBoxOverlay(false);
       String spriteName = PLAYER_SPRITES[_selectedPlayerSprite];
       _localStorage['playerSprite'] = spriteName;
       _gaReporter.reportEvent(spriteName, "PlayerSelect");
@@ -502,6 +588,8 @@ class PlayerWorldSelector {
     } catch (_) {}
     _animTime += duration.clamp(0.0, 0.1);
     final bool isPlayerSelect = !playerSelected();
+    _syncNameBoxOverlay(
+        isPlayerSelect && _botName.isEmpty && !_network.safeLoaderCompleted());
     if (!_hasRenderedOnce || _lastFrameWasPlayerSelect != isPlayerSelect) {
       _fadeInProgress = 0.0;
       _hasRenderedOnce = true;
@@ -550,12 +638,13 @@ class PlayerWorldSelector {
     _context.globalAlpha = fade;
     _context.translate(0, slideY);
 
-    final int titleSize = (min(_width, _height) * 0.056).round().clamp(20, 42);
-    final int headerY = max(26, (_height * 0.085).round());
+    final int titleSize = (min(_width, _height) * 0.052).round().clamp(18, 38);
+    final int headerY = max(22, (_height * 0.062).round());
+    final String defaultHeader = _nameOverlay != null
+        ? "SELECT YOUR FIGHTER!"
+        : "${_localStorage['playerName']} select your player!";
     drawCenteredText(
-        _customMessage == null
-            ? "${_localStorage['playerName']} select your player!"
-            : _customMessage!,
+        _customMessage ?? defaultHeader,
         headerY,
         titleSize);
 
@@ -748,7 +837,7 @@ class PlayerWorldSelector {
     }
     const int cols = 4;
     const int rows = 2;
-    final double topMargin = max(52.0, _height * 0.165);
+    final double topMargin = max(82.0, _height * 0.21);
     final double bottomReserve = max(62.0, _height * 0.175);
     final double availH = max(140.0, _height - topMargin - bottomReserve);
     final double availW = max(240.0, _width * 0.86);

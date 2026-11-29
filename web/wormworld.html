@@ -68,17 +68,73 @@
       margin: 0 auto;
     }
 
+    #container:fullscreen,
+    #container:-webkit-full-screen {
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+    }
+
+    #container:fullscreen #canvas,
+    #container:-webkit-full-screen #canvas,
     #canvas:fullscreen,
     #canvas:-webkit-full-screen {
       width: 100vw;
       height: 100vh;
       object-fit: fill;
     }
+
+    #player-name-overlay {
+      position: fixed;
+      z-index: 25;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      transform: translate(-50%, -50%);
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(10, 24, 48, 0.88);
+      border: 2px solid #ffe44d;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      box-sizing: border-box;
+      max-width: calc(100vw - 24px);
+    }
+
+    #player-name-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-family: 'Trebuchet MS', Arial, sans-serif;
+      font-weight: 800;
+      font-size: 16px;
+      text-align: center;
+      width: 210px;
+      max-width: 58vw;
+      padding: 4px 6px;
+    }
+
+    #player-name-input::placeholder {
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    #player-name-random {
+      background: rgba(255, 228, 77, 0.18);
+      border: 1.5px solid #ffe44d;
+      border-radius: 999px;
+      color: #ffe44d;
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      padding: 5px 8px;
+      min-width: 30px;
+      min-height: 28px;
+    }
+
+    #player-name-random:hover {
+      background: rgba(255, 228, 77, 0.32);
+    }
   </style>
-  <link rel="stylesheet" href="https://ajax.googleapis.com/ajax/libs/jqueryui/1.8.9/themes/le-frog/jquery-ui.css"
-    type="text/css" media="all" />
-  <script src="https://ajax.aspnetcdn.com/ajax/jQuery/jquery-1.5.min.js" type="text/javascript"></script>
-  <script src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.8.9/jquery-ui.min.js" type="text/javascript"></script>
   <script src="https://apis.google.com/js/client.js"></script>
   <script src="https://apis.google.com/js/platform.js"></script>
   <script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js"></script>
@@ -105,10 +161,12 @@
     <button id="or">Rotate your device <p>↺</p></button>
     <canvas id="canvas" width="1280" height="720" class="center">
     </canvas>
+    <div id="player-name-overlay" style="display:none;">
+      <input id="player-name-input" type="text" maxlength="24" placeholder="Enter your name" autocomplete="off" />
+      <button id="player-name-random" type="button" title="Random name" aria-label="Random name">&#x1F3B2;</button>
+    </div>
     <br />
   </div>
-
-  <a href="#" id="name-change" onclick="nameDialog();"></a>
 
   <div id="chat">
     <input id="chatMsg" />
@@ -179,22 +237,19 @@
       appId: "1:827330473786:web:16f850ebf8c32488be2a03",
       measurementId: "G-S4SYYYEL59"
     };
-    $(function () {
+    document.addEventListener('DOMContentLoaded', function () {
       var ua = navigator.userAgent.toLowerCase();
       var isAndroid = ua.indexOf('android') > -1;
       var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
       var isMobileOrTouch = isAndroid || isIOS || isTouchDevice();
-      if (!window.localStorage.playerName) {
-        nameDialog();
-      } else {
-        $('#name-change').text(window.localStorage.playerName);
-      }
+      var fsEl = document.getElementById('fs');
+      var orEl = document.getElementById('or');
+      var chatEl = document.getElementById('chat');
       if (!isMobileOrTouch) {
-        $('#fs').hide();
-        $('#or').hide();
+        if (fsEl) fsEl.style.display = 'none';
+        if (orEl) orEl.style.display = 'none';
       } else {
-        $('#name-change').hide();
-        $('#chat').hide();
+        if (chatEl) chatEl.style.display = 'none';
         checkOrientation();
         function onViewportOrFullscreenChange() {
           checkOrientation();
@@ -220,61 +275,39 @@
       );
     }
 
+    var container = document.querySelector("#container");
+    var canvas = document.querySelector("#canvas");
+
+    function getFullscreenTarget() {
+      return container || canvas;
+    }
+
     function canRequestCanvasFullscreen() {
       if (document.fullscreenEnabled === false && document.webkitFullscreenEnabled === false) {
         return false;
       }
-      return !!(canvas && (canvas.requestFullscreen || canvas.webkitRequestFullscreen));
+      var target = getFullscreenTarget();
+      return !!(target && (target.requestFullscreen || target.webkitRequestFullscreen));
     }
 
     function checkOrientation() {
-      $('#canvas').show();
+      var canvasEl = document.getElementById('canvas');
+      var orEl = document.getElementById('or');
+      var fsEl = document.getElementById('fs');
+      if (canvasEl) canvasEl.style.display = 'block';
       var inFs = isInFullscreen();
-      if (!isPortraitViewport() || inFs) {
-        $('#or').hide();
-      } else {
-        $('#or').show();
+      if (orEl) {
+        orEl.style.display = (!isPortraitViewport() || inFs) ? 'none' : 'block';
       }
-      if (canRequestCanvasFullscreen() && !inFs) {
-        $('#fs').show();
-      } else {
-        $('#fs').hide();
+      if (fsEl) {
+        fsEl.style.display = (canRequestCanvasFullscreen() && !inFs) ? 'block' : 'none';
       }
     }
-    function randomizeName() {
-      $("#name").val(randomName());
-    }
-
-    function nameDialog() {
-      if (!window.localStorage.playerName) {
-        $.getScript("name.js", function () {
-          randomizeName();
-        });
-      } else {
-        $("#name").val(window.localStorage.playerName);
-      }
-      $("#name-dialog").dialog({
-        open: function (event, ui) {
-          //hide close button.
-          $(this).parent().children().children('.ui-dialog-titlebar-close').hide();
-        },
-        modal: true,
-        closeOnEscape: false,
-        buttons: {
-          'OK': function () {
-            updateName($("#name").val());
-            $(this).dialog("close");
-          }
-        }
-      });
-    }
-
-    var canvas = document.querySelector("#canvas");
-    var playerName;
 
     function fullscreen() {
-      $('#canvas').show();
-      if (!isInFullscreen()) {
+      if (canvas) canvas.style.display = 'block';
+      var fsTarget = getFullscreenTarget();
+      if (!isInFullscreen() && fsTarget) {
         var tryLockLandscape = function () {
           if (window.screen && window.screen.orientation && window.screen.orientation.lock) {
             var lockPromise = window.screen.orientation.lock('landscape');
@@ -284,8 +317,8 @@
           }
           checkOrientation();
         };
-        if (canvas.requestFullscreen) {
-          var p = canvas.requestFullscreen();
+        if (fsTarget.requestFullscreen) {
+          var p = fsTarget.requestFullscreen();
           if (p && p.then) {
             p.then(tryLockLandscape, function () {
               checkOrientation();
@@ -293,18 +326,13 @@
           } else {
             tryLockLandscape();
           }
-        } else if (canvas.webkitRequestFullscreen) {
-          canvas.webkitRequestFullscreen();
+        } else if (fsTarget.webkitRequestFullscreen) {
+          fsTarget.webkitRequestFullscreen();
           setTimeout(tryLockLandscape, 100);
         }
       } else {
         checkOrientation();
       }
-    }
-
-    function updateName(name) {
-      $('#name-change').text(name);
-      window.localStorage.playerName = name;
     }
 
     function createImageData(w, h) {
@@ -358,11 +386,6 @@
     }
   </script>
   <script src="wormworld.dart.js"></script>
-
-  <div id="name-dialog" title="Tell us you name" style="display:none;">
-    <p>Hello! We require a name to continue.</p>
-    <p>Enter a name</p> <input id="name" value="foo" />
-  </div>
 </body>
 
 </html>

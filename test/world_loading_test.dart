@@ -46,13 +46,10 @@ void main() {
     frameDraws(w);
     Loader loader = getIt<Loader>();
 
-    // Set the name.
-    expect(loader.currentState(), LoaderState.WAITING_FOR_NAME);
+    // Predefined random player name is set automatically by PlayerWorldSelector.
+    expect(loader.currentState(), LoaderState.WEB_RTC_INIT);
     setPlayerName("fake");
     frameDraws(w);
-
-    // PeerId assigned.
-    expect(loader.currentState(), LoaderState.WEB_RTC_INIT);
     await signalOpen(w);
     frameDraws(w);
 
