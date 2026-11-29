@@ -493,13 +493,43 @@ class Network {
       return;
     }
     final String oldCommanderId = gameState.gameStateProto.actingCommanderId;
-    if (gameState.playerInfoByConnectionId(peer.id!) != null &&
-      !GameState.updateContainsPlayerWithId(newGameState, peer.id!)) {
+    final ConnectionWrapper? oldCommanderConn =
+        oldCommanderId.isNotEmpty ? safeActiveConnections()[oldCommanderId] : null;
+    final bool isCompetingCommander = oldCommanderId.isNotEmpty &&
+        oldCommanderId != connection.id &&
+        newGameState.actingCommanderId == connection.id;
+    final bool isSameGameHandoff =
+        gameState.playerInfoByConnectionId(connection.id) != null ||
+            gameState.getRemovedPlayerInfo(connection.id) != null ||
+            GameState.updateContainsPlayerWithId(newGameState, peer.id!);
+
+    // When presented with multiple distinct games while still joining, prefer
+    // the commander with the lowest measured connection latency.
+    if (isCompetingCommander &&
+        !isSameGameHandoff &&
+        !safeLoaderCompleted() &&
+        oldCommanderConn != null &&
+        oldCommanderConn.isActiveConnection()) {
+      if (connection.expectedLatency() < oldCommanderConn.expectedLatency()) {
+        log.info(
+            "Preferring lower-latency game commander ${connection.id} (${connection.expectedLatency().inMilliseconds}ms) over $oldCommanderId (${oldCommanderConn.expectedLatency().inMilliseconds}ms).");
+        if (gameState.playerInfoByConnectionId(peer.id!) != null) {
+          world.resetPartialJoinForNewCommander(connection);
+        }
+      } else {
+        log.info(
+            "Keeping lower-latency game commander $oldCommanderId (${oldCommanderConn.expectedLatency().inMilliseconds}ms) over ${connection.id} (${connection.expectedLatency().inMilliseconds}ms).");
+        connection.close("multiple commander connections");
+        _gaReporter.reportEvent(
+            "network", "multiple_commanders_connection_closed");
+        return;
+      }
+    } else if (gameState.playerInfoByConnectionId(peer.id!) != null &&
+        !GameState.updateContainsPlayerWithId(newGameState, peer.id!)) {
       // We are in the old GameState, but the new GameState does not have us :(
       if (oldCommanderId != newGameState.actingCommanderId &&
           newGameState.actingCommanderId == connection.id) {
-        final bool oldCommanderStillActive = oldCommanderId.isNotEmpty &&
-            safeActiveConnections().containsKey(oldCommanderId);
+        final bool oldCommanderStillActive = oldCommanderConn != null;
         final bool newCommanderWasPeerInOurGame =
             gameState.playerInfoByConnectionId(connection.id) != null ||
                 gameState.getRemovedPlayerInfo(connection.id) != null;

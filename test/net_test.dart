@@ -1335,6 +1335,49 @@ void main() {
       expect(worldB.network().isCommander(), isTrue);
     });
 
+    test('Joining peer prefers game commander with lowest latency', () async {
+      logConnectionData = false;
+      WormWorld commanderHigh = await createTestWorld("a");
+      WormWorld commanderLow = await createTestWorld("b");
+      WormWorld joiner = await createTestWorld("c", completeLoader: false);
+
+      commanderHigh.startAsServer("HighLatencyHost");
+      commanderLow.startAsServer("LowLatencyHost");
+      commanderHigh.frameDraw(0.01);
+      commanderLow.frameDraw(0.01);
+
+      // Connect joiner to both independent commanders in loader state.
+      joiner.network().peer.connectTo("a");
+      joiner.network().peer.connectTo("b");
+
+      final ConnectionWrapper connHigh = joiner.network().peer.connections["a"]!;
+      final ConnectionWrapper connLow = joiner.network().peer.connections["b"]!;
+      connHigh.sampleLatency(const Duration(milliseconds: 220));
+      connLow.sampleLatency(const Duration(milliseconds: 25));
+
+      // High-latency commander's GameState arrives first, then low-latency arrives:
+      // joiner must switch to the lower-latency commander ('b').
+      commanderHigh.network().peer.connections["c"]!.sendSingleUpdate(
+          StateUpdate()..gameState = commanderHigh.network().gameState.gameStateProto);
+      expect(joiner.network().gameState.gameStateProto.actingCommanderId, equals('a'));
+
+      commanderLow.network().peer.connections["c"]!.sendSingleUpdate(
+          StateUpdate()..gameState = commanderLow.network().gameState.gameStateProto);
+      expect(joiner.network().gameState.gameStateProto.actingCommanderId, equals('b'));
+
+      // If another high-latency commander ('d') arrives later, keep 'b'.
+      WormWorld commanderSlower = await createTestWorld("d");
+      commanderSlower.startAsServer("SlowerHost");
+      commanderSlower.frameDraw(0.01);
+      joiner.network().peer.connectTo("d");
+      final ConnectionWrapper connSlower = joiner.network().peer.connections["d"]!;
+      connSlower.sampleLatency(const Duration(milliseconds: 300));
+      commanderSlower.network().peer.connections["c"]!.sendSingleUpdate(
+          StateUpdate()..gameState = commanderSlower.network().gameState.gameStateProto);
+      expect(joiner.network().gameState.gameStateProto.actingCommanderId, equals('b'));
+      expect(connSlower.closed, isTrue);
+    });
+
     test('SpriteId allocation wraps within local range and avoids player collisions', () async {
       logConnectionData = false;
       WormWorld worldA = await createTestWorld("a");
