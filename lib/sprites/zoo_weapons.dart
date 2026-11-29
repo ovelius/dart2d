@@ -2470,14 +2470,16 @@ class HunterSharkProjectile extends WorldDamageProjectile {
   static const double INTRO_DURATION =
       GLASSES_DROP_DURATION + SUNFLARE_DURATION;
 
-  /// 2/3 of LocalPlayerSprite.MAX_WALK_SPEED (150.0 -> 100.0).
-  static const double SWIM_SPEED = 100.0;
+  /// Shark hunting swim speed (100.0 * 1.10 = 110.0).
+  static const double SWIM_SPEED = 110.0;
 
   /// Half of swim speed while chewing through solid terrain.
   static const double CHEW_SPEED = SWIM_SPEED * 0.5;
   static const double TURN_RATE = 5.4;
   static const double BITE_PAUSE_SECONDS = 1.00;
   static const double BITE_ANIM_SECONDS = 1.00;
+  static const double TARGET_LOCK_PAUSE_SECONDS = 0.30;
+  static const double TARGET_LOCK_FLARE_DURATION = 0.30;
   static const double CHEW_CARVE_INTERVAL = 0.14;
   static const double CHEW_CARVE_RADIUS = 22.0;
 
@@ -2494,6 +2496,9 @@ class HunterSharkProjectile extends WorldDamageProjectile {
   double _age = 0.0;
   double _bitePauseRemaining = 0.0;
   double _biteAnimRemaining = 0.0;
+  double _targetLockPauseRemaining = 0.0;
+  double _lockFlareRemaining = 0.0;
+  int? _lockedTargetId;
   double _chewCarveCooldown = 0.0;
   bool _chewingTerrain = false;
   bool _facingLeft = true;
@@ -2507,6 +2512,12 @@ class HunterSharkProjectile extends WorldDamageProjectile {
   double get sunflareProgress => _age < GLASSES_DROP_DURATION
       ? 0.0
       : ((_age - GLASSES_DROP_DURATION) / SUNFLARE_DURATION).clamp(0.0, 1.0);
+  double get lockFlareProgress => _lockFlareRemaining <= 0.0
+      ? 0.0
+      : (1.0 - _lockFlareRemaining / TARGET_LOCK_FLARE_DURATION).clamp(0.0, 1.0);
+  int? get lockedTargetId => _lockedTargetId;
+  double get targetLockPauseRemaining => _targetLockPauseRemaining;
+  double get lockFlareRemaining => _lockFlareRemaining;
   bool get isChewingTerrain => _chewingTerrain;
   bool get isBiting => _biteAnimRemaining > 0.0;
   double get bitePauseRemaining => _bitePauseRemaining;
@@ -2705,6 +2716,9 @@ class HunterSharkProjectile extends WorldDamageProjectile {
     if (_biteAnimRemaining > 0.0) {
       _biteAnimRemaining = max(0.0, _biteAnimRemaining - duration);
     }
+    if (_lockFlareRemaining > 0.0) {
+      _lockFlareRemaining = max(0.0, _lockFlareRemaining - duration);
+    }
 
     if (networkType != NetworkType.REMOTE && !remove) {
       if (_age >= LIFETIME_SECONDS || (explodeAfter != null && explodeAfter! <= 0)) {
@@ -2714,14 +2728,29 @@ class HunterSharkProjectile extends WorldDamageProjectile {
       if (_bitePauseRemaining > 0.0) {
         _bitePauseRemaining = max(0.0, _bitePauseRemaining - duration);
       }
+      if (_targetLockPauseRemaining > 0.0) {
+        _targetLockPauseRemaining = max(0.0, _targetLockPauseRemaining - duration);
+      }
 
-      if (isInSunglassesIntro || _bitePauseRemaining > 0.0) {
+      if (isInSunglassesIntro ||
+          _bitePauseRemaining > 0.0 ||
+          _targetLockPauseRemaining > 0.0) {
         velocity = Vec2(0.0, 0.0);
         _chewingTerrain = false;
       } else {
         final LocalPlayerSprite? target = nearestHostileTarget();
         final bool inTerrain = _overlapsWorld(world.byteWorld);
-        if (target != null) {
+        if (target != null && target.networkId != _lockedTargetId) {
+          _lockedTargetId = target.networkId;
+          _targetLockPauseRemaining = TARGET_LOCK_PAUSE_SECONDS;
+          _lockFlareRemaining = TARGET_LOCK_FLARE_DURATION;
+          velocity = Vec2(0.0, 0.0);
+          _chewingTerrain = false;
+          _patrolInitialized = false;
+          _facingLeft = target.centerPoint().x < centerPoint().x;
+          angle = _facingLeft ? pi : 0.0;
+          fullFramesOverNetwork = 4;
+        } else if (target != null) {
           _patrolInitialized = false;
           _chewingTerrain = inTerrain;
           // Preserve explosion-gained speed until biting a player or chewing terrain.
@@ -2766,6 +2795,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
             }
           }
         } else {
+          _lockedTargetId = null;
           // Patrol with real velocity so world bounce collisions hold without slowing explosion boosts!
           _chewingTerrain = false;
           if (!_patrolInitialized ||
@@ -2786,7 +2816,9 @@ class HunterSharkProjectile extends WorldDamageProjectile {
     }
 
     super.frame(duration, frameStep, null);
-    if (!isInSunglassesIntro && _bitePauseRemaining <= 0.0) {
+    if (!isInSunglassesIntro &&
+        _bitePauseRemaining <= 0.0 &&
+        _targetLockPauseRemaining <= 0.0) {
       alignAngleWithVelocity();
     }
   }
@@ -2804,8 +2836,10 @@ class HunterSharkProjectile extends WorldDamageProjectile {
         (_facingLeft ? 8 : 0);
     // super pushes [damage, ownerId, health] in extraInt and [radius, explodeAfter] in extraFloat.
     data.extraInt.add(stateFlags);
+    data.extraInt.add(_lockedTargetId ?? -1);
     data.extraFloat.add(_age);
     data.extraFloat.add(_biteAnimRemaining);
+    data.extraFloat.add(_lockFlareRemaining);
     return data;
   }
 
@@ -2817,9 +2851,15 @@ class HunterSharkProjectile extends WorldDamageProjectile {
       _chewingTerrain = (stateFlags & 2) != 0;
       _facingLeft = (stateFlags & 8) != 0;
     }
+    if (data.extraInt.length >= 5) {
+      _lockedTargetId = data.extraInt[4] >= 0 ? data.extraInt[4] : null;
+    }
     if (data.extraFloat.length >= 4) {
       _age = data.extraFloat[2];
       _biteAnimRemaining = data.extraFloat[3];
+    }
+    if (data.extraFloat.length >= 5) {
+      _lockFlareRemaining = data.extraFloat[4];
     }
   }
 
@@ -2912,43 +2952,78 @@ class HunterSharkProjectile extends WorldDamageProjectile {
 
     // 3. Distinct golden-white sunflare when sunglasses snap onto the face!
     if (flareT > 0.0 && flareT < 1.0) {
-      final double fAlpha = sin(flareT * pi).clamp(0.0, 1.0);
-      final double fRadius = 10.0 + sin(flareT * pi) * 16.0;
-      context.save();
-      context.translate(-6.0, -6.5);
-      context.globalAlpha = fAlpha;
-      final CanvasGradient g =
-          context.createRadialGradient(0, 0, 1.0, 0, 0, fRadius * 1.3);
-      g.addColorStop(0.0, "rgba(255, 255, 240, 1.0)");
-      g.addColorStop(0.45, "rgba(255, 232, 92, 0.85)");
-      g.addColorStop(1.0, "rgba(255, 196, 48, 0.0)");
-      context.fillStyle = g;
-      context.beginPath();
-      context.arc(0, 0, fRadius * 1.3, 0, pi * 2.0);
-      context.fill();
+      _drawLensFlare(context, -6.0, -6.5, flareT, isRed: false, scale: 1.0);
+    }
 
-      context.rotate(flareT * 0.9);
-      context.fillStyle = "#ffffff".toJS;
-      context.beginPath();
-      for (int i = 0; i < 8; i++) {
-        final double a = i * pi / 4.0;
-        final double r = i.isEven ? fRadius * 1.45 : fRadius * 0.24;
-        if (i == 0) {
-          context.moveTo(cos(a) * r, sin(a) * r);
-        } else {
-          context.lineTo(cos(a) * r, sin(a) * r);
-        }
-      }
-      context.closePath();
-      context.fill();
-      context.restore();
+    // 4. Slightly smaller red lens flare on the shark when locking onto a new target!
+    final double lockFlareT = lockFlareProgress;
+    if (_lockFlareRemaining > 0.0 && lockFlareT > 0.0 && lockFlareT < 1.0) {
+      _drawLensFlare(context, -6.0, -6.5, lockFlareT, isRed: true, scale: 0.72);
     }
 
     context.restore();
 
+    // 5. Matching red lens flare on the locked target!
+    if (_lockFlareRemaining > 0.0 &&
+        lockFlareT > 0.0 &&
+        lockFlareT < 1.0 &&
+        _lockedTargetId != null) {
+      final Sprite? targetSprite = world.spriteIndex[_lockedTargetId!];
+      if (targetSprite is LocalPlayerSprite && targetSprite.inGame()) {
+        final Vec2 tc = targetSprite.centerPoint();
+        _drawLensFlare(context, tc.x, tc.y, lockFlareT, isRed: true, scale: 0.72);
+      }
+    }
+
     if (debug) {
       super.draw(context, true);
     }
+  }
+
+  void _drawLensFlare(
+    CanvasRenderingContext2D context,
+    double x,
+    double y,
+    double progress, {
+    required bool isRed,
+    required double scale,
+  }) {
+    final double fAlpha = sin(progress * pi).clamp(0.0, 1.0);
+    final double fRadius = (10.0 + sin(progress * pi) * 16.0) * scale;
+    context.save();
+    context.translate(x, y);
+    context.globalAlpha = fAlpha;
+    final CanvasGradient g =
+        context.createRadialGradient(0, 0, 1.0 * scale, 0, 0, fRadius * 1.3);
+    if (isRed) {
+      g.addColorStop(0.0, "rgba(255, 235, 235, 1.0)");
+      g.addColorStop(0.45, "rgba(255, 48, 48, 0.90)");
+      g.addColorStop(1.0, "rgba(210, 0, 20, 0.0)");
+    } else {
+      g.addColorStop(0.0, "rgba(255, 255, 240, 1.0)");
+      g.addColorStop(0.45, "rgba(255, 232, 92, 0.85)");
+      g.addColorStop(1.0, "rgba(255, 196, 48, 0.0)");
+    }
+    context.fillStyle = g;
+    context.beginPath();
+    context.arc(0, 0, fRadius * 1.3, 0, pi * 2.0);
+    context.fill();
+
+    context.rotate(progress * 0.9);
+    context.fillStyle = (isRed ? "#ff4d4d" : "#ffffff").toJS;
+    context.beginPath();
+    for (int i = 0; i < 8; i++) {
+      final double a = i * pi / 4.0;
+      final double r = i.isEven ? fRadius * 1.45 : fRadius * 0.24;
+      if (i == 0) {
+        context.moveTo(cos(a) * r, sin(a) * r);
+      } else {
+        context.lineTo(cos(a) * r, sin(a) * r);
+      }
+    }
+    context.closePath();
+    context.fill();
+    context.restore();
   }
 
   @override

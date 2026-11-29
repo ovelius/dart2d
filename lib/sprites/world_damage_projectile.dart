@@ -534,7 +534,7 @@ class CatLitterBox extends WorldDamageProjectile {
     this.spriteType = SpriteType.CUSTOM;
     this.size = new Vec2(46.0, 36.0);
     this.radius = 150.0;
-    this.explodeAfter = 5.0;
+    this.explodeAfter = 4.0;
     this.bounche = 0.4;
     this.angle = 0.0;
 

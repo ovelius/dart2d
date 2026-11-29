@@ -4531,6 +4531,15 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
           as bool);
 
   @override
+  bool isImmobilizedByShark() =>
+      (super.noSuchMethod(
+            Invocation.method(#isImmobilizedByShark, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   void triggerSpawnEffect() => super.noSuchMethod(
     Invocation.method(#triggerSpawnEffect, []),
     returnValueForMissingStub: null,

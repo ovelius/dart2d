@@ -388,6 +388,20 @@ class LocalPlayerSprite extends MovingSprite {
     return info.inGame == true;
   }
 
+  /// True while the player's own Mega Shark is still putting on its sunglasses.
+  bool isImmobilizedByShark() {
+    for (final int id in world.spriteIndex.spriteIds()) {
+      final Sprite? s = world.spriteIndex[id];
+      if (s is HunterSharkProjectile &&
+          !s.remove &&
+          s.owner?.networkId == networkId &&
+          s.sunglassesProgress < 1.0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   void triggerSpawnEffect() {
     _spawnEffectRemaining = SPAWN_EFFECT_DURATION;
     if (_ownedByThisWorld()) {
@@ -864,9 +878,14 @@ class LocalPlayerSprite extends MovingSprite {
     if (_bingoEffectRemaining > 0.0) {
       _bingoEffectRemaining = max(0.0, _bingoEffectRemaining - duration);
     }
+    final bool immobilized = isImmobilizedByShark();
+    if (immobilized) {
+      velocity = Vec2.ZERO;
+      acceleration = Vec2.ZERO;
+    }
     checkControlKeys(duration);
     checkShouldFire();
-    super.frame(duration, frames, gravity);
+    super.frame(duration, frames, immobilized ? null : gravity);
     gun.frame(duration, frames, gravity);
     _shield.frame(duration, frames, gravity);
     _shieldSec -= duration;
@@ -886,6 +905,15 @@ class LocalPlayerSprite extends MovingSprite {
       return false;
     }
     if (!inGame()) {
+      return true;
+    }
+    if (isImmobilizedByShark()) {
+      velocity = Vec2.ZERO;
+      acceleration = Vec2.ZERO;
+      if (_jetParticles != null) {
+        _jetParticles!.remove = true;
+        _jetParticles = null;
+      }
       return true;
     }
     double? left = keyIsDownStrength("Left");

@@ -217,14 +217,24 @@ void main() {
       expect(shark.sunflareProgress, greaterThan(0.0));
       expect(shark.velocity.sum(), equals(0.0));
 
-      // After intro ends: hunts nearTarget at 2/3 player speed (100.0).
+      // After intro ends: locks onto nearTarget, pauses 300ms with red lens flare,
+      // then hunts nearTarget at 2/3 player speed (100.0).
       shark.frame(0.60, 1);
       expect(shark.isInSunglassesIntro, isFalse);
       expect(shark.activeSpriteFrameIndex(), equals(0));
       expect(shark.nearestHostileTarget(), equals(nearTarget));
+      expect(shark.lockedTargetId, equals(nearTarget.networkId));
+      expect(shark.targetLockPauseRemaining,
+          closeTo(HunterSharkProjectile.TARGET_LOCK_PAUSE_SECONDS, 0.01));
+      expect(shark.lockFlareRemaining,
+          closeTo(HunterSharkProjectile.TARGET_LOCK_FLARE_DURATION, 0.01));
+      expect(shark.velocity.sum(), equals(0.0));
+
+      shark.frame(HunterSharkProjectile.TARGET_LOCK_PAUSE_SECONDS + 0.05, 1);
+      expect(shark.targetLockPauseRemaining, equals(0.0));
+      expect(shark.lockFlareRemaining, equals(0.0));
       expect(shark.velocity.sum(), closeTo(HunterSharkProjectile.SWIM_SPEED, 2.0));
-      expect(HunterSharkProjectile.SWIM_SPEED,
-          closeTo(LocalPlayerSprite.MAX_WALK_SPEED * (2.0 / 3.0), 0.1));
+      expect(HunterSharkProjectile.SWIM_SPEED, closeTo(110.0, 0.1));
       expect(shark.velocity.x, greaterThan(0.0));
 
       // Verify no visible health or timer bars are drawn when rendering the shark.
@@ -271,6 +281,7 @@ void main() {
       world.addSprite(shark);
 
       shark.frame(HunterSharkProjectile.INTRO_DURATION + 0.05, 1);
+      shark.frame(HunterSharkProjectile.TARGET_LOCK_PAUSE_SECONDS, 1);
       shark.frame(0.20, 1);
       expect(shark.isChewingTerrain, isTrue);
       expect(shark.velocity.sum(), closeTo(HunterSharkProjectile.CHEW_SPEED, 1.0));
@@ -357,8 +368,8 @@ void main() {
 
     test('Collides and bounces with environment when no target is locked',
         () async {
-      final WormWorld world = await createTestWorld('sh7');
-      world.startAsServer('name7');
+      final WormWorld world = await createTestWorld('sh10');
+      world.startAsServer('name10');
       world.byteWorld.setWorldImage(
           world.imageIndex().imageFactory.createWithSize(600, 400));
       while (!world.byteWorld.bedrockComputed()) {
@@ -426,8 +437,9 @@ void main() {
       shark.setCenter(Vec2(140.0, 200.0));
       world.addSprite(shark);
 
-      // Finish intro and start normal swimming at SWIM_SPEED (100).
+      // Finish intro and 300ms target-lock pause, then start normal swimming at SWIM_SPEED (100).
       shark.frame(HunterSharkProjectile.INTRO_DURATION + 0.05, 1);
+      shark.frame(HunterSharkProjectile.TARGET_LOCK_PAUSE_SECONDS, 1);
       shark.frame(0.05, 1);
       expect(shark.velocity.sum(), closeTo(HunterSharkProjectile.SWIM_SPEED, 1.0));
 
@@ -529,6 +541,85 @@ void main() {
       remoteShark.collide(null, worldB.byteWorld, MovingSprite.DIR_BELOW);
       expect(remoteShark.velocity.y, lessThan(0.0),
           reason: 'Remote patrolling shark on client should bounce off world terrain');
+    });
+
+    test('Player is immobile until shark sunglasses are put on, and shark pauses 300ms with red lens flare on new target lock',
+        () async {
+      final WormWorld world = await createTestWorld('sh11');
+      world.startAsServer('name11');
+      final LocalPlayerSprite owner = world.playerSprite!;
+      owner.info.inGame = true;
+      owner.setCenter(Vec2(100.0, 180.0));
+      owner.flags |= Sprite.FLAG_NO_GRAVITY;
+
+      final LocalPlayerSprite target1 =
+          _addEnemyPlayer(world, 'enemyA', 5010, Vec2(240.0, 180.0));
+      final LocalPlayerSprite target2 =
+          _addEnemyPlayer(world, 'enemyB', 5011, Vec2(320.0, 180.0));
+
+      final HunterSharkProjectile shark = HunterSharkProjectile.createWithOwner(
+        world,
+        owner,
+        owner.gun,
+      );
+      shark.setCenter(Vec2(110.0, 170.0));
+      world.addSprite(shark);
+      world.frameDraw(0.02);
+
+      final Vec2 lockedPos = Vec2.copy(owner.position);
+      // While sunglasses are still dropping (< GLASSES_DROP_DURATION), player is
+      // completely immobile (even under gravity).
+      expect(shark.sunglassesProgress, lessThan(1.0));
+      expect(owner.isImmobilizedByShark(), isTrue);
+      owner.flags &= ~Sprite.FLAG_NO_GRAVITY;
+      owner.velocity = Vec2(120.0, 90.0);
+      owner.getKeyState().onKeyDown(owner.getControls()['Right']!);
+      owner.frame(0.05, 1, Vec2(0.0, 300.0));
+      expect(owner.velocity.x, equals(0.0),
+          reason: 'Player must remain horizontally immobile until shark sunglasses are fully put on');
+      expect(owner.velocity.y, equals(0.0),
+          reason: 'Gravity must not move the player while shark sunglasses are dropping');
+      expect(owner.position.x, equals(lockedPos.x));
+      expect(owner.position.y, equals(lockedPos.y));
+
+      // Advance past sunglasses drop duration -> sunglasses are fully put on, player & gravity resume!
+      shark.frame(HunterSharkProjectile.GLASSES_DROP_DURATION, 1);
+      expect(shark.sunglassesProgress, equals(1.0));
+      expect(owner.isImmobilizedByShark(), isFalse);
+      owner.frame(0.05, 1, Vec2(0.0, 300.0));
+      expect(owner.velocity.x, greaterThan(0.0),
+          reason: 'Player regains mobility once shark sunglasses are fully put on');
+      expect(owner.velocity.y, greaterThan(0.0),
+          reason: 'Gravity resumes once shark sunglasses are fully put on');
+
+      // Advance past sunflare -> locks onto target1 and pauses 300ms with red lens flare.
+      shark.frame(HunterSharkProjectile.SUNFLARE_DURATION + 0.05, 1);
+      expect(shark.lockedTargetId, equals(target1.networkId));
+      expect(shark.targetLockPauseRemaining,
+          closeTo(HunterSharkProjectile.TARGET_LOCK_PAUSE_SECONDS, 0.01));
+      expect(shark.lockFlareRemaining,
+          closeTo(HunterSharkProjectile.TARGET_LOCK_FLARE_DURATION, 0.01));
+      expect(shark.velocity.sum(), equals(0.0));
+
+      final HTMLCanvasElement canvas = HTMLCanvasElement()
+        ..width = 400
+        ..height = 400;
+      shark.draw(canvas.context2D, false);
+
+      // Finish first 300ms pause -> swims toward target1.
+      shark.frame(HunterSharkProjectile.TARGET_LOCK_PAUSE_SECONDS + 0.05, 1);
+      expect(shark.velocity.sum(), closeTo(HunterSharkProjectile.SWIM_SPEED, 2.0));
+
+      // If target1 dies/leaves and shark locks onto target2, it pauses 300ms again with red flare!
+      target1.info.inGame = false;
+      shark.frame(0.05, 1);
+      expect(shark.lockedTargetId, equals(target2.networkId));
+      expect(shark.targetLockPauseRemaining,
+          closeTo(HunterSharkProjectile.TARGET_LOCK_PAUSE_SECONDS, 0.01));
+      expect(shark.lockFlareRemaining,
+          closeTo(HunterSharkProjectile.TARGET_LOCK_FLARE_DURATION, 0.01));
+      expect(shark.velocity.sum(), equals(0.0));
+      shark.draw(canvas.context2D, false);
     });
   });
 }

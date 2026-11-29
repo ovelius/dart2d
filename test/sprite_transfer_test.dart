@@ -2468,6 +2468,21 @@ void main() {
       sharkA.setCenter(Vec2(175.0, 200.0));
       worldA.frameDraw(0.1);
       worldB.frameDraw(0.1);
+      // Locking onto a new target pauses the shark for 300ms with a red lens flare!
+      expect(sharkA.lockedTargetId, equals(playerBOnA.networkId));
+      expect(sharkA.targetLockPauseRemaining, closeTo(0.20, 0.02));
+      expect(sharkA.lockFlareRemaining, closeTo(0.20, 0.02));
+      expect(sharkB.lockedTargetId, equals(playerBOnA.networkId));
+      expect(sharkB.lockFlareRemaining, greaterThan(0.0));
+      sharkA.draw(canvas.context2D, false);
+      sharkB.draw(canvas.context2D, false);
+
+      // After the 300ms lock-on pause finishes, shark resumes and chews terrain!
+      for (int i = 0; i < 3; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      expect(sharkA.targetLockPauseRemaining, equals(0.0));
       expect(sharkA.isChewingTerrain, isTrue);
       expect(worldA.byteWorld.isSolid(175, 200), isFalse);
 

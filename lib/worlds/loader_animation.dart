@@ -333,6 +333,7 @@ class LoaderAnimation {
       h,
       scale,
       showProwlingFin: showProwlingFin,
+      jumpingSharkImage: sharkImage,
     );
     _drawSplashDrops(ctx, cx, h * 0.93, scale);
 
@@ -1177,6 +1178,7 @@ class LoaderAnimation {
     double h,
     double scale, {
     required bool showProwlingFin,
+    HTMLImageElement? jumpingSharkImage,
   }) {
     final double waterTopY = h * 0.925;
     final double islandLeft = w * 0.06;
@@ -1283,6 +1285,13 @@ class LoaderAnimation {
       }
     }
 
+    // 3b. Periodic jumping shark leaping out of the home-screen water when loaded.
+    if (jumpingSharkImage != null &&
+        jumpingSharkImage.width > 0 &&
+        jumpingSharkImage.height > 0) {
+      _drawJumpingWaterShark(ctx, w, waterTopY, scale, jumpingSharkImage);
+    }
+
     // 4. Foreground sparkling Worms turquoise waterline!
     _drawWaveLayer(
       ctx,
@@ -1295,6 +1304,84 @@ class LoaderAnimation {
       fill: "rgba(18, 162, 224, 0.88)",
       crest: "rgba(255, 255, 255, 0.82)",
     );
+  }
+
+  void _drawJumpingWaterShark(
+    CanvasRenderingContext2D ctx,
+    double w,
+    double waterTopY,
+    double scale,
+    HTMLImageElement sharkImage,
+  ) {
+    const double cycleSeconds = 6.5;
+    const double jumpDuration = 1.65;
+    final double cycleT = _time % cycleSeconds;
+    if (cycleT >= jumpDuration) {
+      return;
+    }
+
+    final double u = (cycleT / jumpDuration).clamp(0.0, 1.0);
+    final int jumpIndex = (_time / cycleSeconds).floor();
+    final bool facingRight = jumpIndex.isEven;
+    final double travelDir = facingRight ? 1.0 : -1.0;
+
+    final double baseX = w * (0.24 + ((jumpIndex * 0.31) % 0.52));
+    final double spanX = 170.0 * scale;
+    final double x = baseX + (u - 0.5) * spanX * travelDir;
+
+    final double arc = 4.0 * u * (1.0 - u);
+    final double startY = waterTopY + 28.0 * scale;
+    final double peakLift = 115.0 * scale;
+    final double y = startY - arc * peakLift;
+
+    final double dxDu = spanX * travelDir;
+    final double dyDu = -4.0 * (1.0 - 2.0 * u) * peakLift;
+    final double travelAngle = atan2(dyDu, dxDu);
+
+    final double srcW = _sharkFrameWidth(sharkImage);
+    final double aspect = sharkImage.height / srcW;
+    final double drawW = 86.0 * scale;
+    final double drawH = drawW * aspect;
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (facingRight) {
+      ctx.rotate(travelAngle);
+      ctx.scale(-1.0, 1.0);
+    } else {
+      ctx.rotate(travelAngle - pi);
+    }
+    ctx.drawImage(
+      sharkImage,
+      0,
+      0,
+      srcW,
+      sharkImage.height,
+      -drawW * 0.5,
+      -drawH * 0.5,
+      drawW,
+      drawH,
+    );
+    ctx.restore();
+
+    // Splash droplets when emerging from or diving back into the water.
+    if (u < 0.24 || u > 0.76) {
+      final double splashT = u < 0.24 ? (u / 0.24) : ((1.0 - u) / 0.24);
+      final double splashAlpha = sin(splashT * pi).clamp(0.0, 1.0) * 0.85;
+      if (splashAlpha > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = splashAlpha;
+        ctx.fillStyle = "#e6faff".toJS;
+        for (int i = -2; i <= 2; i++) {
+          final double dx = i * 9.0 * scale * (0.6 + splashT * 0.7);
+          final double dy = -(10.0 + (2 - i.abs()) * 7.0) * scale * sin(splashT * pi);
+          ctx.beginPath();
+          ctx.arc(x + dx, waterTopY + 2.0 * scale + dy, (2.2 + (2 - i.abs()) * 0.7) * scale, 0, pi * 2.0);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
   }
 
   void _drawCartoonPalm(
