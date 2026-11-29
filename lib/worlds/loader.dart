@@ -144,9 +144,14 @@ class Loader {
         _selectorCenterpieceFade = 1.0;
         _playerWorldSelector.startFadeIn();
       }
+      if (!_imageIndex.finishedLoadingImages()) {
+        // Continue loading other resources while waiting for playerSelect.
+        _tickImagesLoad(duration);
+      } else {
+        // As soon as all images are loaded, start probing peers for active games.
+        _network.findActiveGameConnection();
+      }
       _drawSelectorWithBackdrop(duration);
-      // Continue loading other resources while waiting for playerSelect.
-      _tickImagesLoad(duration);
       return;
     }
     if (!_imageIndex.finishedLoadingImages()) {

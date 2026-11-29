@@ -17,6 +17,12 @@ import 'package:dart2d/util/util.dart';
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/res/imageindex.dart';
 
+enum _PlayerConfirmState {
+  unavailable,
+  joinGame,
+  createGame,
+}
+
 @Singleton(scope: 'world')
 class PlayerWorldSelector {
   static final Logger _log = Logger('PlayerWorldSelector');
@@ -218,7 +224,14 @@ class PlayerWorldSelector {
               } else {
                 _selectedPlayerSprite = i;
                 _animateX = 0;
-                _customMessage = "Tap again or press PLAY!";
+                final _PlayerConfirmState state = _playerConfirmState();
+                if (state == _PlayerConfirmState.unavailable) {
+                  _customMessage = "Searching for games...";
+                } else if (state == _PlayerConfirmState.createGame) {
+                  _customMessage = "Tap again or press CREATE GAME!";
+                } else {
+                  _customMessage = "Tap again or press PLAY!";
+                }
               }
               return;
             }
@@ -513,8 +526,36 @@ class PlayerWorldSelector {
     }
   }
 
+  _PlayerConfirmState _playerConfirmState() {
+    if (!_imageIndex.finishedLoadingImages()) {
+      return _PlayerConfirmState.unavailable;
+    }
+    if (_network.hasJoinableGame()) {
+      return _PlayerConfirmState.joinGame;
+    }
+    if (_network.findActiveGameConnection()) {
+      return _network.hasJoinableGame()
+          ? _PlayerConfirmState.joinGame
+          : _PlayerConfirmState.createGame;
+    }
+    return _PlayerConfirmState.unavailable;
+  }
+
+  String _playerConfirmLabel(_PlayerConfirmState state) {
+    return state == _PlayerConfirmState.createGame ? "CREATE GAME" : "PLAY ▶";
+  }
+
+  String get playerConfirmLabelForTest =>
+      _playerConfirmLabel(_playerConfirmState());
+
+  bool get isPlayerConfirmEnabledForTest =>
+      _playerConfirmState() != _PlayerConfirmState.unavailable;
+
   void maybeSelectPlayerOrMap() {
     if (!playerSelected()) {
+      if (_playerConfirmState() == _PlayerConfirmState.unavailable) {
+        return;
+      }
       final String typedName = _nameInput?.value.trim() ?? '';
       if (typedName.isNotEmpty) {
         _localStorage['playerName'] = typedName;
@@ -743,7 +784,12 @@ class PlayerWorldSelector {
     }
 
     _drawActiveGameInfoBanner(fade);
-    _drawConfirmActionPill("PLAY ▶", fade);
+    final _PlayerConfirmState confirmState = _playerConfirmState();
+    _drawConfirmActionPill(
+      _playerConfirmLabel(confirmState),
+      fade,
+      enabled: confirmState != _PlayerConfirmState.unavailable,
+    );
     _context.restore();
   }
 
@@ -804,15 +850,18 @@ class PlayerWorldSelector {
     _context.restore();
   }
 
-  void _drawConfirmActionPill(String label, double fade) {
-    final double btnW = (_width * 0.28).clamp(156.0, 236.0);
+  void _drawConfirmActionPill(String label, double fade, {bool enabled = true}) {
     final double btnH = (_height * 0.105).clamp(38.0, 52.0);
+    final int fontPx = (btnH * 0.44).round().clamp(15, 22);
+    _context.save();
+    _context.font = '900 ${fontPx}px "Trebuchet MS", Arial, sans-serif';
+    final double minTextW = _context.measureText(label).width + 44.0;
+    final double btnW = max((_width * 0.28).clamp(156.0, 236.0), minTextW);
     final double btnX = (_width - btnW) * 0.5;
     final double btnY = (_height - btnH - max(10.0, _height * 0.03));
     _confirmButtonRect = Rectangle<double>(btnX, btnY, btnW, btnH);
 
-    _context.save();
-    _context.globalAlpha = fade;
+    _context.globalAlpha = enabled ? fade : fade * 0.65;
     _context.fillStyle = "rgba(8, 20, 38, 0.45)".toJS;
     _context.beginPath();
     _context.roundRect(btnX + 2, btnY + 3, btnW, btnH, (btnH * 0.5).toJS);
@@ -820,33 +869,38 @@ class PlayerWorldSelector {
 
     final CanvasGradient grad =
         _context.createLinearGradient(0, btnY, 0, btnY + btnH);
-    grad.addColorStop(0.0, "#5be870");
-    grad.addColorStop(1.0, "#24a844");
+    if (enabled) {
+      grad.addColorStop(0.0, "#5be870");
+      grad.addColorStop(1.0, "#24a844");
+    } else {
+      grad.addColorStop(0.0, "#6b7a8f");
+      grad.addColorStop(1.0, "#424d5c");
+    }
     _context.fillStyle = grad;
     _context.beginPath();
     _context.roundRect(btnX, btnY, btnW, btnH, (btnH * 0.5).toJS);
     _context.fill();
 
-    _context.strokeStyle = "#0e2216".toJS;
+    _context.strokeStyle = (enabled ? "#0e2216" : "#1c2430").toJS;
     _context.lineWidth = 3.2;
     _context.stroke();
 
-    _context.strokeStyle = "#ffe97a".toJS;
+    _context.strokeStyle =
+        (enabled ? "#ffe97a" : "rgba(190, 205, 225, 0.45)").toJS;
     _context.lineWidth = 1.8;
     _context.beginPath();
     _context.roundRect(
         btnX + 2, btnY + 2, btnW - 4, btnH - 4, ((btnH - 4) * 0.5).toJS);
     _context.stroke();
 
-    final int fontPx = (btnH * 0.44).round().clamp(15, 22);
-    _context.font = '900 ${fontPx}px "Trebuchet MS", Arial, sans-serif';
     _context.textAlign = "center";
     _context.textBaseline = "middle";
     _context.lineJoin = "round";
-    _context.strokeStyle = "#0d2214".toJS;
+    _context.strokeStyle = (enabled ? "#0d2214" : "#18202a").toJS;
     _context.lineWidth = 3.6;
     _context.strokeText(label, btnX + btnW * 0.5, btnY + btnH * 0.52);
-    _context.fillStyle = "#ffffff".toJS;
+    _context.fillStyle =
+        (enabled ? "#ffffff" : "rgba(255, 255, 255, 0.6)").toJS;
     _context.fillText(label, btnX + btnW * 0.5, btnY + btnH * 0.52);
     _context.restore();
   }

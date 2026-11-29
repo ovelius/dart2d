@@ -603,12 +603,25 @@ class Network {
     }
   }
 
+  /// True when connected to an active, non-full game commander.
+  bool hasJoinableGame() {
+    final ConnectionWrapper? serverConn = getServerConnection();
+    if (serverConn == null || !serverConn.isActiveConnection()) {
+      return false;
+    }
+    if (gameState.isAtMaxPlayers() &&
+        (peer.id == null || !gameState.isInGame(peer.id!))) {
+      return false;
+    }
+    return true;
+  }
+
   /**
    * Try and find a connection to another peer with an active game.
    * Returns true if we got one.
    */
   bool findActiveGameConnection() {
-    if (peer.id == null) {
+    if (peer.id == null || !peer.hasReceivedActiveIds()) {
       return false;
     }
     Map<String, ConnectionWrapper> connections = safeActiveConnections();

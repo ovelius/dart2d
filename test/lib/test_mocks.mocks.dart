@@ -915,6 +915,15 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
           as Map<String, _i9.ConnectionWrapper>);
 
   @override
+  bool hasJoinableGame() =>
+      (super.noSuchMethod(
+            Invocation.method(#hasJoinableGame, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   bool findActiveGameConnection() =>
       (super.noSuchMethod(
             Invocation.method(#findActiveGameConnection, []),
@@ -4960,6 +4969,30 @@ class MockPlayerWorldSelector extends _i1.Mock
             returnValueForMissingStub: 0,
           )
           as int);
+
+  @override
+  String get playerConfirmLabelForTest =>
+      (super.noSuchMethod(
+            Invocation.getter(#playerConfirmLabelForTest),
+            returnValue: _i17.dummyValue<String>(
+              this,
+              Invocation.getter(#playerConfirmLabelForTest),
+            ),
+            returnValueForMissingStub: _i17.dummyValue<String>(
+              this,
+              Invocation.getter(#playerConfirmLabelForTest),
+            ),
+          )
+          as String);
+
+  @override
+  bool get isPlayerConfirmEnabledForTest =>
+      (super.noSuchMethod(
+            Invocation.getter(#isPlayerConfirmEnabledForTest),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
 
   @override
   int get selectedPlayerSpriteIndexForTest =>

@@ -564,5 +564,57 @@ void main() {
       controls.touchUp(11);
       expect(world.localKeyState.debug, isFalse);
     });
+
+    test('PlayerSelect_PingsAfterImagesLoad_ButtonUnavailableUntilGameFoundOrExhausted',
+        () async {
+      final WormWorld peerHost = await createTestWorld(
+        'a',
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final WormWorld joiner = await createTestWorld(
+        'c',
+        signalPeerOpen: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final PlayerWorldSelector selector = joiner.loader.playerWorldSelector;
+
+      // Before signaling/peer IDs arrive, game search cannot finish: button is unavailable.
+      joiner.frameDraw(0.05);
+      expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(selector.isPlayerConfirmEnabledForTest, isFalse);
+      expect(selector.playerConfirmLabelForTest, equals('PLAY ▶'));
+      selector.maybeSelectPlayerOrMap();
+      expect(selector.playerSelected(), isFalse);
+
+      // Connect to peer 'a' (not yet a commander): joiner pings 'a' while in PLAYER_SELECT,
+      // 'a' replies with pong only, options are exhausted -> button reads CREATE GAME.
+      await signalOpen(joiner, <String>['a']);
+      for (int i = 0; i < 4; i++) {
+        peerHost.frameDraw(0.05);
+        joiner.frameDraw(0.05);
+      }
+      expect(selector.isPlayerConfirmEnabledForTest, isTrue);
+      expect(selector.playerConfirmLabelForTest, equals('CREATE GAME'));
+
+      // Now if a commander ('b') hosts an active game and joiner discovers it while still
+      // in PLAYER_SELECT, the button switches to enabled PLAY ▶.
+      final WormWorld commander = await createTestWorld('b');
+      commander.startAsServer('b');
+      commander.frameDraw(0.05);
+      joiner.network().peer.connectTo('b');
+      for (int i = 0; i < 4; i++) {
+        commander.frameDraw(0.05);
+        joiner.frameDraw(0.05);
+      }
+      expect(joiner.network().hasJoinableGame(), isTrue);
+      expect(selector.isPlayerConfirmEnabledForTest, isTrue);
+      expect(selector.playerConfirmLabelForTest, equals('PLAY ▶'));
+      selector.maybeSelectPlayerOrMap();
+      expect(selector.playerSelected(), isTrue);
+    });
   });
 }
