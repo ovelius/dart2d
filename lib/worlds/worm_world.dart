@@ -1056,7 +1056,7 @@ class WormWorld extends World {
       final font = _canvas.font;
       final List<String> lines = [
         "DrawFps: $_drawFps",
-        "Quality: ${qualityTier.name.toUpperCase()} (${(effectiveDetailScale * 100).round()}%) NetFPS: ${performanceGovernor.targetNetworkFrameRate()}",
+        "Quality: ${qualityTier.name.toUpperCase()} (${(effectiveDetailScale * 100).round()}%) NetFPS: ${performanceGovernor.targetNetworkFrameRate()} SlowFrames: ${performanceGovernor.slowFrames}",
         "Sprites: ${spriteIndex.count()}",
         ..._network.keyFrameDebugData(),
       ];

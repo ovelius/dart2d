@@ -204,7 +204,7 @@ class ByteWorld {
     return canvas!.context2D.getImageData(pos.x.toInt(), pos.y.toInt(), size.x.toInt(), size.y.toInt()).data.toDart;
   }
 
-  Uint8ClampedList getImageDataFor(int x,y, w,h) {
+  Uint8ClampedList getImageDataFor(int x, int y, int w, int h) {
     return canvas!.context2D.getImageData(x, y, w, h).data.toDart;
   }
 

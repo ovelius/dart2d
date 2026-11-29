@@ -284,5 +284,23 @@ void main() {
         ConnectionFrameHandler.DISABLE_AUTO_ADJUST_FOR_TEST = prevDisable;
       }
     });
+
+    test('Counts slow frames without changing tiering or network throttling', () {
+      final PerformanceGovernor governor = PerformanceGovernor();
+      expect(governor.slowFrames, equals(0));
+
+      governor.update(0.016, 60.0);
+      governor.update(0.040, 25.0);
+      expect(governor.slowFrames, equals(0));
+
+      governor.update(0.041, 60.0);
+      governor.update(0.10, 60.0);
+      expect(governor.slowFrames, equals(2));
+      expect(governor.tier, equals(QualityTier.high));
+
+      // Background-tab hitches (> maxDt) are ignored just like FPS updates.
+      governor.update(0.50, 60.0);
+      expect(governor.slowFrames, equals(2));
+    });
   });
 }

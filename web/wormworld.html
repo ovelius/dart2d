@@ -140,6 +140,8 @@
   <script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-database-compat.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.json">
   <script>
     (function (i, s, o, g, r, a, m) {
@@ -237,10 +239,24 @@
       appId: "1:827330473786:web:16f850ebf8c32488be2a03",
       measurementId: "G-S4SYYYEL59"
     };
+    var iosFsBannerDismissed = false;
+
+    function isIosDevice() {
+      return (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function isStandaloneMode() {
+      return !!(
+        window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      );
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
       var ua = navigator.userAgent.toLowerCase();
       var isAndroid = ua.indexOf('android') > -1;
-      var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      var isIOS = isIosDevice();
       var isMobileOrTouch = isAndroid || isIOS || isTouchDevice();
       var fsEl = document.getElementById('fs');
       var orEl = document.getElementById('or');
@@ -269,6 +285,7 @@
 
     function isInFullscreen() {
       return !!(
+        isStandaloneMode() ||
         document.fullscreenElement ||
         document.webkitFullscreenElement ||
         document.mozFullScreenElement
@@ -300,12 +317,29 @@
         orEl.style.display = (!isPortraitViewport() || inFs) ? 'none' : 'block';
       }
       if (fsEl) {
-        fsEl.style.display = (canRequestCanvasFullscreen() && !inFs) ? 'block' : 'none';
+        if (canRequestCanvasFullscreen() && !inFs) {
+          fsEl.textContent = 'We need to run in fullscreen. Click here.';
+          fsEl.style.display = 'block';
+        } else if (isIosDevice() && !inFs && !iosFsBannerDismissed) {
+          // iPhone Safari does not support requestFullscreen on canvas/div;
+          // guide the user to Add to Home Screen and allow dismissing.
+          fsEl.textContent = 'For fullscreen on iPhone: Share ↑ → Add to Home Screen (tap to hide)';
+          fsEl.style.display = 'block';
+        } else {
+          fsEl.style.display = 'none';
+        }
       }
     }
 
     function fullscreen() {
       if (canvas) canvas.style.display = 'block';
+      if (!canRequestCanvasFullscreen()) {
+        if (isIosDevice()) {
+          iosFsBannerDismissed = true;
+          checkOrientation();
+        }
+        return;
+      }
       var fsTarget = getFullscreenTarget();
       if (!isInFullscreen() && fsTarget) {
         var tryLockLandscape = function () {

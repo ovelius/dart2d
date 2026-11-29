@@ -11,6 +11,7 @@ enum ConfigParam {
   MAX_NETWORK_FRAMERATE,
   BLOOD,
   SANDBOX,
+  MAX_QUALITY,
 }
 
 @Singleton(scope: 'world')
@@ -30,6 +31,8 @@ class ConfigParams {
     ConfigParam.MAX_NETWORK_FRAMERATE: "max_net_frame",
     // Unlock all weapons permanently and disable the mystery weapon powerup.
     ConfigParam.SANDBOX: "sandbox",
+    // Bypass device-specific quality tier & resolution caps (e.g. iOS).
+    ConfigParam.MAX_QUALITY: "max_quality",
   };
   static Map<ConfigParam, dynamic> _defaults = {
     ConfigParam.MAX_FRAGS: 10,
@@ -41,6 +44,7 @@ class ConfigParams {
     ConfigParam.BLOOD: -1,
     ConfigParam.MAX_NETWORK_FRAMERATE: -1,
     ConfigParam.SANDBOX: false,
+    ConfigParam.MAX_QUALITY: false,
   };
 
   late Map<String, List<String>> _uriParams;

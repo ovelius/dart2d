@@ -37,15 +37,32 @@ class PerformanceGovernor {
   static const double COMMANDER_STEP_UP_FPS = 57.0;
   static const double COMMANDER_STEP_DOWN_HOLD_SECONDS = 0.50;
   static const double COMMANDER_STEP_UP_HOLD_SECONDS = 5.0;
+  static const double SLOW_FRAME_DURATION_SECONDS = 0.041;
 
   QualityTier _tier = QualityTier.high;
+  QualityTier _maxTier = QualityTier.high;
   double _smoothedFps = 60.0;
   bool _hasSample = false;
   double _lowHoldSeconds = 0.0;
   double _highHoldSeconds = 0.0;
+  int _slowFrames = 0;
 
   QualityTier get tier => _tier;
   double get smoothedFps => _smoothedFps;
+  int get slowFrames => _slowFrames;
+
+  /// Caps the highest visual quality tier allowed (used on iOS WebKit to skip
+  /// heavy CanvasGradient / additive blending passes while keeping 15Hz net FPS).
+  void capMaxQualityTier(QualityTier maxTier) {
+    _maxTier = maxTier;
+    if (_tier.index > _maxTier.index) {
+      // Lower enum index == higher quality (high=0, medium=1, low=2).
+      return;
+    }
+    if (_tier.index < _maxTier.index) {
+      _tier = _maxTier;
+    }
+  }
 
   /// Client visual detail multiplier in `[0.25, 1.0]` for the current [tier].
   double get detailScale => detailScaleForRole(isCommander: false);
@@ -158,6 +175,9 @@ class PerformanceGovernor {
     if (measuredFps <= 0.0 || dt <= 0.0 || dt > maxDt) {
       return;
     }
+    if (dt >= SLOW_FRAME_DURATION_SECONDS) {
+      _slowFrames++;
+    }
 
     if (!_hasSample) {
       _smoothedFps = measuredFps;
@@ -204,13 +224,14 @@ class PerformanceGovernor {
 
     _lowHoldSeconds = max(0.0, _lowHoldSeconds - dt * 0.5);
 
-    // 2. Check conservative step-up condition when below HIGH.
-    if (_tier != QualityTier.high && _smoothedFps >= stepUpThreshold) {
+    // 2. Check conservative step-up condition when below [_maxTier].
+    if (_tier.index > _maxTier.index && _smoothedFps >= stepUpThreshold) {
       _highHoldSeconds += dt;
       if (_highHoldSeconds >= stepUpHold) {
         _highHoldSeconds = 0.0;
-        _tier =
+        final QualityTier next =
             _tier == QualityTier.low ? QualityTier.medium : QualityTier.high;
+        _tier = next.index < _maxTier.index ? _maxTier : next;
       }
     } else {
       _highHoldSeconds = max(0.0, _highHoldSeconds - dt);

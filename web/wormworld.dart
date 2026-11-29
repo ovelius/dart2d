@@ -23,15 +23,36 @@ void main() {
   init();
 }
 
+bool _isIosDevice() {
+  final String ua = window.navigator.userAgent;
+  if (RegExp(r'iPad|iPhone|iPod').hasMatch(ua)) {
+    return true;
+  }
+  return window.navigator.platform == 'MacIntel' &&
+      window.navigator.maxTouchPoints > 1;
+}
+
 void init() {
+  final bool isIOS = _isIosDevice();
+  final bool maxQuality =
+      ConfigParams(Uri.parse(window.location.href).queryParametersAll)
+          .getBool(ConfigParam.MAX_QUALITY);
   HTMLCanvasElement canvasElement = (document.querySelector("#canvas") as HTMLCanvasElement);
+  // Request an opaque 2D context so mobile browsers (especially iOS WebKit)
+  // skip per-frame full-screen alpha compositing against the DOM background.
+  canvasElement.getContext('2d', {'alpha': false}.jsify());
+  final int maxCanvasW = (isIOS && !maxQuality) ? 960 : canvasElement.width;
+  final int maxCanvasH = (isIOS && !maxQuality) ? 540 : canvasElement.height;
   canvasElement.width =
-      min(canvasElement.width, max(window.screen.width, window.screen.height));
+      min(maxCanvasW, max(window.screen.width, window.screen.height));
   canvasElement.height =
-      min(canvasElement.height, min(window.screen.width, window.screen.height));
+      min(maxCanvasH, min(window.screen.width, window.screen.height));
 
   getIt.initWorldScope();
   world = getIt<WormWorld>();
+  if (isIOS && !maxQuality) {
+    world.performanceGovernor.capMaxQualityTier(QualityTier.medium);
+  }
   gaReporter = getIt<GaReporter>();
 
   setKeyListeners(world, canvasElement);
