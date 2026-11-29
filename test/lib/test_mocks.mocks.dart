@@ -4881,6 +4881,12 @@ class MockPlayerWorldSelector extends _i1.Mock
           as bool);
 
   @override
+  void clearSelectedWorldForRejection() => super.noSuchMethod(
+    Invocation.method(#clearSelectedWorldForRejection, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void reset() => super.noSuchMethod(
     Invocation.method(#reset, []),
     returnValueForMissingStub: null,

@@ -46,7 +46,7 @@ class WeaponState {
   static const int ICON_TILE_SIZE = 68;
   static const int ICON_SIZE_HALF = ICON_TILE_SIZE ~/ 2;
   static const int WHEEL_SIZE = 172;
-  static const int SHARK_ICON_INDEX = 14;
+  static const int SHARK_ICON_INDEX = 15;
   static const double SHARK_MYSTERY_WEIGHT = 0.35;
   WormWorld world;
   LocalPlayerSprite owner;
@@ -247,7 +247,7 @@ class WeaponState {
       weaponState.world.addSprite(sprite);
       weaponState.world.addSprite(p);
     }),
-    new Weapon("Neon Blaster", 7, 5, 2.5, 1.20, (WeaponState weaponState) {
+    new Weapon("Snake cloud", 7, 5, 2.5, 1.20, (WeaponState weaponState) {
       WorldDamageProjectile sprite = new Hyper.createWithOwner(weaponState.world, weaponState.owner, 30, weaponState.owner.gun);
       sprite.radius = Hyper.DEFAULT_BLAST_RADIUS;
       sprite.spawn_sound = Sound.HYPER;
@@ -257,7 +257,7 @@ class WeaponState {
     }, isMysteryWeapon: true),
     new Weapon("Spiky Hedgehog", 10, 2, 5.5, 0.9, (WeaponState weaponState) {
       HedgehogMine sprite = new HedgehogMine.createWithOwner(
-          weaponState.world, weaponState.owner, 38, weaponState.owner.gun);
+          weaponState.world, weaponState.owner, 60, weaponState.owner.gun);
       sprite.spawn_sound = Sound.SWOSH;
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true),
@@ -286,6 +286,12 @@ class WeaponState {
       sprite.spawn_sound = Sound.SPAWN;
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true, mysteryWeight: SHARK_MYSTERY_WEIGHT),
+    new Weapon("Skunk cloud", 14, 2, 5.5, 1.0, (WeaponState weaponState) {
+      SkunkCapsuleProjectile sprite = SkunkCapsuleProjectile.createWithOwner(
+          weaponState.world, weaponState.owner, weaponState.owner.gun);
+      sprite.spawn_sound = Sound.SWOSH;
+      weaponState.world.addSprite(sprite);
+    }, isMysteryWeapon: true),
   ];
 
   bool isCarryingReadyShark() {
@@ -1661,6 +1667,7 @@ class WeaponState {
     switch (weaponName) {
       case "Zooka":
         return const WeaponBallisticsProfile(launchSpeed: 500.0, gravityAffect: 0.05);
+      case "Snake cloud":
       case "Neon Blaster":
         return const WeaponBallisticsProfile(launchSpeed: 150.0, gravityAffect: 0.0);
       case "Snailgun":
@@ -1678,6 +1685,8 @@ class WeaponState {
         return const WeaponBallisticsProfile(launchSpeed: 400.0, gravityAffect: 0.0);
       case "Pigeon Strike":
         return const WeaponBallisticsProfile(launchSpeed: 360.0, gravityAffect: 0.72);
+      case "Skunk cloud":
+        return const WeaponBallisticsProfile(launchSpeed: 360.0, gravityAffect: 0.65);
       case "Turbo Mole":
         return const WeaponBallisticsProfile(launchSpeed: 320.0, gravityAffect: 0.85);
       case "Spiky Hedgehog":

@@ -53,7 +53,8 @@ enum Sound {
   ROULETTE_TICK("roulette_tick.wav"),
   ROULETTE_WIN("roulette_win.wav"),
   EXTRA_BINGO("extra_bingo.wav"),
-  SUPER_BINGO("super_bingo.wav");
+  SUPER_BINGO("super_bingo.wav"),
+  FART("fart.wav");
 
   const Sound(this.url);
 

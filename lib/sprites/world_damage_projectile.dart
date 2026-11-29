@@ -1550,16 +1550,28 @@ class SnailProjectile extends WorldDamageProjectile {
 }
 
 class Hyper extends WorldDamageProjectile {
-  static const String COLOR = "#ff1e3c";
+  static const String COLOR = "#44e060";
   static const int EFFECTIVE_DISTANCE = 300;
   static const int DPS_BEAM = 30;
   static const int EXPLOSION_BEAM_DAMAGE = 15;
   static const double DEFAULT_BLAST_RADIUS = 75.0;
   static const double SOUND_LOOP = 1.0;
-  int _quality = 40;
+  static const List<String> SNAKE_COLORS = <String>[
+    "#3ee866", // Emerald green
+    "#ff594f", // Coral red
+    "#ffd93d", // Golden yellow
+    "#4cc9f0", // Sky blue
+    "#b565ff", // Violet
+    "#ff9233", // Tangerine
+    "#2ec4b6", // Turquoise
+    "#ff5ca8", // Hot pink
+    "#b8f229", // Lime chartreuse
+  ];
 
   List<LocalPlayerSprite> _spritesInDamageArea = [];
+  int get bitingTargetCount => _spritesInDamageArea.length;
   double _time = 0.0;
+  double _animAge = 0.0;
   bool _exploded = false;
 
   double _nextSound = 0.0;
@@ -1591,7 +1603,7 @@ class Hyper extends WorldDamageProjectile {
     for (PlayerInfoProto inf in world.network().gameState.playerInfoList()) {
       if (inf.spriteId != owner?.networkId) {
         Sprite? s = world.spriteIndex[inf.spriteId];
-        if (s is LocalPlayerSprite && s.inGame() && s.takesDamage(Mod.HYPER)) {
+        if (s is LocalPlayerSprite && s.inGame()) {
           double dst = distanceTo(s);
           if (dst < EFFECTIVE_DISTANCE) {
             spritesInDamageArea.add(s);
@@ -1604,6 +1616,7 @@ class Hyper extends WorldDamageProjectile {
 
   frame(double duration, int frameStep, [Vec2? gravity]) {
     _time += duration;
+    _animAge += duration;
     _nextSound -= duration;
     int damage = (_time * DPS_BEAM).toInt();
     _time -= (damage / DPS_BEAM);
@@ -1624,50 +1637,199 @@ class Hyper extends WorldDamageProjectile {
 
   draw(CanvasRenderingContext2D context, bool debug) {
     context.save();
-    Vec2 center = centerPoint();
+    final Vec2 center = centerPoint();
+    final double lod = world.effectiveDetailScale;
+
+    // 1. Subtle swirling mist beneath the crawling snake loop.
+    final double cloudRadius = max(29.0, getRadius() * 2.9);
+    if (lod > 0.35) {
+      context.fillStyle = "rgba(46, 196, 110, 0.16)".toJS;
+      context.beginPath();
+      context.arc(center.x, center.y, cloudRadius * 1.12, 0, pi * 2.0);
+      context.fill();
+    }
+
+    // 2. For nearby targets, a snake reaches out from the cloud and bites them!
+    int targetIdx = 0;
     for (LocalPlayerSprite sprite in _spritesInDamageArea) {
-      if (sprite.inGame() && sprite.takesDamage(Mod.HYPER)) {
-        Vec2 targetCenter = sprite.centerPoint();
-        context.lineWidth = 4;
-        context.strokeStyle = color.toJS;
-        context.globalCompositeOperation = "lighter";
-        context.beginPath();
-        context.moveTo(center.x, center.y);
-        context.lineTo(targetCenter.x, targetCenter.y);
-        context.stroke();
+      if (sprite.inGame()) {
+        final String snakeColor =
+            SNAKE_COLORS[targetIdx % SNAKE_COLORS.length];
+        _drawBitingSnake(context, center, sprite.centerPoint(), snakeColor, targetIdx);
+        targetIdx++;
       }
     }
 
     super.draw(context, debug);
-    double r = getRadius() * 6;
-    context.translate(center.x - r, center.y - r);
-    context.strokeStyle = this.color.toJS;
-    context.globalCompositeOperation = "lighter";
-    context.lineWidth = 2;
-    final double lod = world.effectiveDetailScale;
-    final int arcCount = max(8, (_quality * lod).round());
-    const int fractions = 3;
-    // Batch all lightning segments per alpha tier into 3 stroke() calls total
-    // instead of 120 individual beginPath()/stroke() calls per frame!
-    for (int tier = 0; tier < fractions; tier++) {
-      context.globalAlpha = 1.0 - (tier / fractions);
-      context.beginPath();
-      for (int i = 0; i < arcCount; i++) {
-        final double theta = 2 * pi * WorldDamageProjectile.random.nextDouble();
-        final double tx = r + (r * cos(theta) / 2);
-        final double ty = r + (r * sin(theta) / 2);
-        final double f0 = tier / fractions;
-        final double f1 = (tier + 1) / fractions;
-        final double jx =
-            (tx - r) * f0 + (tx - r) * (1.0 / fractions) * WorldDamageProjectile.random.nextDouble();
-        final double jy =
-            (ty - r) * f0 + (ty - r) * (1.0 / fractions) * WorldDamageProjectile.random.nextDouble();
-        context.moveTo(r + (tx - r) * f0, r + (ty - r) * f0);
-        context.lineTo(r + jx + (tx - r) * (f1 - f0) * 0.25,
-            r + jy + (ty - r) * (f1 - f0) * 0.25);
+
+    // 3. Ant-mill "loop of death": colorful snakes crawling around each other.
+    final int snakeCount = max(3, (SNAKE_COLORS.length * lod).round());
+    final double orbitR = cloudRadius * 0.78;
+    const int bodySegments = 7;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    for (int i = 0; i < snakeCount; i++) {
+      final String bodyColor = SNAKE_COLORS[i % SNAKE_COLORS.length];
+      final double speed = 4.6 + (i % 3) * 0.85;
+      final double phase = (2.0 * pi * i) / snakeCount;
+      final double headTheta = _animAge * speed + phase;
+      final double ringR = orbitR * (0.68 + 0.34 * sin(_animAge * 2.3 + i * 1.7));
+
+      // Draw dark cartoon outline then colored snake body along the swirling loop.
+      for (int pass = 0; pass < 2; pass++) {
+        context.beginPath();
+        for (int seg = bodySegments; seg >= 0; seg--) {
+          final double t = seg / bodySegments;
+          final double theta = headTheta - t * 1.35;
+          final double wobble =
+              sin(_animAge * 10.0 + i * 2.1 - seg * 0.9) * 3.8;
+          final double r = ringR + wobble;
+          final double px = center.x + cos(theta) * r;
+          final double py = center.y + sin(theta) * r;
+          if (seg == bodySegments) {
+            context.moveTo(px, py);
+          } else {
+            context.lineTo(px, py);
+          }
+        }
+        context.strokeStyle = (pass == 0 ? "#101820" : bodyColor).toJS;
+        context.lineWidth = pass == 0 ? 6.2 : 3.6;
+        context.stroke();
       }
+
+      // Draw cartoon snake head + eyes + flicking forked tongue at headTheta.
+      final double headWobble = sin(_animAge * 10.0 + i * 2.1) * 3.8;
+      final double headR = ringR + headWobble;
+      final double hx = center.x + cos(headTheta) * headR;
+      final double hy = center.y + sin(headTheta) * headR;
+      final double tangentAngle = headTheta + pi * 0.5;
+      _drawSnakeHead(context, hx, hy, tangentAngle, bodyColor, openMouth: false, phase: i.toDouble());
+    }
+
+    context.restore();
+  }
+
+  void _drawBitingSnake(
+    CanvasRenderingContext2D context,
+    Vec2 origin,
+    Vec2 target,
+    String bodyColor,
+    int seedIndex,
+  ) {
+    final double dx = target.x - origin.x;
+    final double dy = target.y - origin.y;
+    final double dist = sqrt(dx * dx + dy * dy);
+    if (dist < 1.0) return;
+    final double dirAngle = atan2(dy, dx);
+    final double nx = -dy / dist;
+    final double ny = dx / dist;
+    const int steps = 10;
+
+    context.save();
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    for (int pass = 0; pass < 2; pass++) {
+      context.beginPath();
+      for (int s = 0; s <= steps; s++) {
+        final double frac = s / steps;
+        final double envelope = sin(frac * pi);
+        final double wave = sin(frac * pi * 3.0 - _animAge * 16.0 + seedIndex) *
+            10.0 *
+            envelope;
+        final double px = origin.x + dx * frac + nx * wave;
+        final double py = origin.y + dy * frac + ny * wave;
+        if (s == 0) {
+          context.moveTo(px, py);
+        } else {
+          context.lineTo(px, py);
+        }
+      }
+      context.strokeStyle = (pass == 0 ? "#101820" : bodyColor).toJS;
+      context.lineWidth = pass == 0 ? 7.2 : 4.4;
       context.stroke();
     }
+    _drawSnakeHead(
+      context,
+      target.x,
+      target.y,
+      dirAngle,
+      bodyColor,
+      openMouth: true,
+      phase: seedIndex.toDouble(),
+    );
+    context.restore();
+  }
+
+  void _drawSnakeHead(
+    CanvasRenderingContext2D context,
+    double x,
+    double y,
+    double angle,
+    String bodyColor, {
+    required bool openMouth,
+    required double phase,
+  }) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+
+    if (openMouth) {
+      // Animated biting jaws + tiny white fangs!
+      final double jaw = 0.25 + 0.35 * (0.5 + 0.5 * sin(_animAge * 24.0 + phase));
+      for (final int side in <int>[-1, 1]) {
+        context.save();
+        context.rotate(side * jaw);
+        context.fillStyle = bodyColor.toJS;
+        context.strokeStyle = "#101820".toJS;
+        context.lineWidth = 1.4;
+        context.beginPath();
+        context.ellipse(2.0, side * 1.4, 5.2, 2.3, 0, 0, pi * 2.0);
+        context.fill();
+        context.stroke();
+        // Tiny fang.
+        context.fillStyle = "#ffffff".toJS;
+        context.beginPath();
+        context.moveTo(4.2, side * 0.4);
+        context.lineTo(5.6, -side * 1.2);
+        context.lineTo(6.2, side * 0.6);
+        context.closePath();
+        context.fill();
+        context.restore();
+      }
+    } else {
+      // Flicking forked red tongue on crawling snakes.
+      if (sin(_animAge * 14.0 + phase * 1.9) > 0.1) {
+        context.strokeStyle = "#ff2b4a".toJS;
+        context.lineWidth = 1.2;
+        context.beginPath();
+        context.moveTo(4.0, 0);
+        context.lineTo(7.4, 0);
+        context.lineTo(9.0, -1.6);
+        context.moveTo(7.4, 0);
+        context.lineTo(9.0, 1.6);
+        context.stroke();
+      }
+      context.fillStyle = bodyColor.toJS;
+      context.strokeStyle = "#101820".toJS;
+      context.lineWidth = 1.4;
+      context.beginPath();
+      context.ellipse(1.0, 0, 4.0, 2.8, 0, 0, pi * 2.0);
+      context.fill();
+      context.stroke();
+    }
+
+    // Two tiny cartoon eyes.
+    context.fillStyle = "#ffffff".toJS;
+    context.beginPath();
+    context.arc(1.2, -1.5, 1.3, 0, pi * 2.0);
+    context.arc(1.2, 1.5, 1.3, 0, pi * 2.0);
+    context.fill();
+    context.fillStyle = "#101820".toJS;
+    context.beginPath();
+    context.arc(1.6, -1.5, 0.7, 0, pi * 2.0);
+    context.arc(1.6, 1.5, 0.7, 0, pi * 2.0);
+    context.fill();
+
     context.restore();
   }
 
@@ -1856,88 +2018,107 @@ class HyperExplosion extends MovingSprite {
     Vec2 center = centerPoint();
 
     context.save();
-    context.globalCompositeOperation = "lighter";
 
-    // 1. Expanding neon-red plasma core fireball.
+    // 1. Expanding venomous green/teal cloud burst.
     double coreRadius = currentRadius * 0.85;
-    CanvasGradient grad = context.createRadialGradient(
-        center.x, center.y, 0, center.x, center.y, coreRadius);
-    grad.addColorStop(0.0, "rgba(255, 235, 240, ${(alpha).toStringAsFixed(2)})");
-    grad.addColorStop(0.25, "rgba(255, 35, 65, ${(alpha * 0.95).toStringAsFixed(2)})");
-    grad.addColorStop(0.6, "rgba(190, 0, 30, ${(alpha * 0.6).toStringAsFixed(2)})");
-    grad.addColorStop(1.0, "rgba(140, 0, 15, 0)");
-    context.fillStyle = grad;
+    if (world.effectiveDetailScale > 0.4) {
+      CanvasGradient grad = context.createRadialGradient(
+          center.x, center.y, 0, center.x, center.y, coreRadius);
+      grad.addColorStop(0.0, "rgba(210, 255, 160, ${(alpha * 0.9).toStringAsFixed(2)})");
+      grad.addColorStop(0.35, "rgba(62, 232, 102, ${(alpha * 0.75).toStringAsFixed(2)})");
+      grad.addColorStop(0.7, "rgba(26, 140, 82, ${(alpha * 0.4).toStringAsFixed(2)})");
+      grad.addColorStop(1.0, "rgba(18, 90, 52, 0)");
+      context.fillStyle = grad;
+    } else {
+      context.fillStyle =
+          "rgba(62, 232, 102, ${(alpha * 0.65).toStringAsFixed(2)})".toJS;
+    }
     context.beginPath();
     context.arc(center.x, center.y, coreRadius, 0, pi * 2.0);
     context.fill();
 
-    // 2. Outer + inner expanding BFG shockwave rings.
-    context.strokeStyle = "rgba(255, 40, 70, ${(alpha * 0.95).toStringAsFixed(2)})".toJS;
-    context.lineWidth = 6.0 * alpha + 1.0;
+    // 2. Outer + inner expanding shockwave rings.
+    context.strokeStyle = "rgba(62, 232, 102, ${(alpha * 0.9).toStringAsFixed(2)})".toJS;
+    context.lineWidth = 5.0 * alpha + 1.0;
     context.beginPath();
     context.arc(center.x, center.y, currentRadius, 0, pi * 2.0);
     context.stroke();
 
-    context.strokeStyle = "rgba(255, 210, 220, ${(alpha * 0.85).toStringAsFixed(2)})".toJS;
-    context.lineWidth = 2.5 * alpha + 0.5;
+    context.strokeStyle = "rgba(255, 217, 61, ${(alpha * 0.8).toStringAsFixed(2)})".toJS;
+    context.lineWidth = 2.2 * alpha + 0.5;
     context.beginPath();
     context.arc(center.x, center.y, currentRadius * 0.72, 0, pi * 2.0);
     context.stroke();
 
-    // 3. Crackling jagged neon-red BFG lightning tendrils radiating outward.
-    Random rng = WorldDamageProjectile.random;
+    // 3. Colorful snakes slithering outward from the blast center!
     final double lod = world.effectiveDetailScale;
-    final int activeBolts = max(4, (BOLT_COUNT * lod).round());
-    double boltReach = currentRadius * 1.18;
-    for (int i = 0; i < activeBolts; i++) {
-      double baseAngle = (2.0 * pi * i / activeBolts) + (rng.nextDouble() - 0.5) * 0.35;
-      double reach = boltReach * (0.65 + 0.45 * rng.nextDouble());
-      double px = center.x;
-      double py = center.y;
+    final int activeSnakes = max(4, (BOLT_COUNT * lod).round());
+    final double snakeReach = currentRadius * 1.15;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    for (int i = 0; i < activeSnakes; i++) {
+      final double baseAngle = (2.0 * pi * i / activeSnakes);
+      final double reach = snakeReach * (0.72 + 0.28 * ((i % 3) / 2.0));
+      final String snakeColor =
+          Hyper.SNAKE_COLORS[i % Hyper.SNAKE_COLORS.length];
+      final double nx = -sin(baseAngle);
+      final double ny = cos(baseAngle);
+      context.globalAlpha = alpha;
       context.beginPath();
-      context.moveTo(px, py);
-      const int segments = 4;
+      context.moveTo(center.x, center.y);
+      const int segments = 5;
+      double endX = center.x;
+      double endY = center.y;
       for (int s = 1; s <= segments; s++) {
-        double frac = s / segments;
-        double jitterAngle = baseAngle + (rng.nextDouble() - 0.5) * 0.45 * (1.0 - frac * 0.3);
-        px = center.x + cos(jitterAngle) * reach * frac;
-        py = center.y + sin(jitterAngle) * reach * frac;
-        context.lineTo(px, py);
+        final double frac = s / segments;
+        final double wave = sin(frac * pi * 2.5 - _age * 18.0 + i) * 6.5;
+        endX = center.x + cos(baseAngle) * reach * frac + nx * wave;
+        endY = center.y + sin(baseAngle) * reach * frac + ny * wave;
+        context.lineTo(endX, endY);
       }
-      context.strokeStyle = (i % 3 == 0)
-          ? "rgba(255, 220, 225, ${(alpha * 0.9).toStringAsFixed(2)})".toJS
-          : "rgba(255, 25, 55, ${(alpha * 0.95).toStringAsFixed(2)})".toJS;
-      context.lineWidth = (i % 3 == 0) ? (2.5 * alpha + 0.5) : (4.0 * alpha + 1.0);
+      context.strokeStyle = "#101820".toJS;
+      context.lineWidth = 5.6 * alpha + 1.2;
+      context.stroke();
+      context.strokeStyle = snakeColor.toJS;
+      context.lineWidth = 3.2 * alpha + 0.6;
       context.stroke();
     }
 
-    // 4. Brief BFG tracer arcs to nearby players during initial detonation flash.
+    // 4. Brief biting-snake lunges to nearby players during initial burst.
     if (_age < 0.25) {
       double tracerAlpha = (1.0 - _age / 0.25).clamp(0.0, 1.0);
-      context.strokeStyle = "rgba(255, 50, 80, ${tracerAlpha.toStringAsFixed(2)})".toJS;
-      context.lineWidth = 4.0 * tracerAlpha + 1.0;
+      context.globalAlpha = tracerAlpha;
+      int idx = 0;
       for (PlayerInfoProto inf in world.network().gameState.playerInfoList()) {
         Sprite? s = world.spriteIndex[inf.spriteId];
         if (s is LocalPlayerSprite && s.inGame()) {
           Vec2 target = s.centerPoint();
           if ((target - center).sum() < Hyper.EFFECTIVE_DISTANCE) {
+            final String col =
+                Hyper.SNAKE_COLORS[idx % Hyper.SNAKE_COLORS.length];
+            context.strokeStyle = col.toJS;
+            context.lineWidth = 4.0 * tracerAlpha + 1.0;
             context.beginPath();
             context.moveTo(center.x, center.y);
             context.lineTo(target.x, target.y);
             context.stroke();
+            idx++;
           }
         }
       }
     }
 
-    // 5. Glowing neon-red plasma embers shooting outward.
+    // 5. Colorful venom sparks shooting outward.
     context.lineCap = "round";
-    for (_ExplosionSpark s in _plasmaSparks) {
+    for (int i = 0; i < _plasmaSparks.length; i++) {
+      final _ExplosionSpark s = _plasmaSparks[i];
       if (s.life <= 0) continue;
       double sAlpha = (s.life / s.maxLife).clamp(0.0, 1.0);
       double sx = center.x + s.x;
       double sy = center.y + s.y;
-      context.strokeStyle = "rgba(255, ${(40 + 180 * sAlpha).toInt()}, ${(60 + 140 * sAlpha).toInt()}, ${sAlpha.toStringAsFixed(2)})".toJS;
+      context.globalAlpha = sAlpha;
+      context.strokeStyle =
+          Hyper.SNAKE_COLORS[i % Hyper.SNAKE_COLORS.length].toJS;
       context.lineWidth = 2.0 + 2.0 * sAlpha;
       context.beginPath();
       context.moveTo(sx, sy);

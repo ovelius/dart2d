@@ -900,7 +900,7 @@ void main() {
       worldB.connectTo("a", "nameB");
       worldB.network().getServerConnection()!.sendClientEnter();
 
-      for (int i = 0; i < 8; i++) {
+      for (int i = 0; i < 12; i++) {
         worldB.frameDraw(0.1);
         worldA.frameDraw(0.1);
       }
@@ -959,7 +959,7 @@ void main() {
       worldB.connectTo("a", "nameB");
       worldB.network().getServerConnection()!.sendClientEnter();
 
-      for (int i = 0; i < 8; i++) {
+      for (int i = 0; i < 12; i++) {
         worldB.frameDraw(0.1);
         worldA.frameDraw(0.1);
       }
@@ -1517,7 +1517,7 @@ void main() {
       worldB.connectTo("a", "nameB");
       worldB.network().getServerConnection()!.sendClientEnter();
 
-      for (int i = 0; i < 8; i++) {
+      for (int i = 0; i < 12; i++) {
         worldB.frameDraw(0.1);
         worldA.frameDraw(0.1);
       }
@@ -2025,9 +2025,16 @@ void main() {
 
       FakeCanvas canvas = FakeCanvas();
       bool sawDrillingOnClient = false;
-      for (int i = 0; i < 25 && !moleA.remove; i++) {
+      bool sawGravityAfterEmerge = false;
+      for (int i = 0; i < 40 && !moleA.remove; i++) {
         worldA.frameDraw(0.04);
         worldB.frameDraw(0.04);
+        if (sawDrillingOnClient &&
+            !moleA.drilling &&
+            moleA.gravityAffect == MoleDrillProjectile.AIR_GRAVITY &&
+            moleA.velocity.y > 0.0) {
+          sawGravityAfterEmerge = true;
+        }
         final MoleDrillProjectile? moleB =
             worldB.spriteIndex[moleA.networkId!] as MoleDrillProjectile?;
         if (moleB != null) {
@@ -2040,6 +2047,8 @@ void main() {
 
       expect(sawDrillingOnClient, isTrue,
           reason: "Client B must receive MoleDrillProjectile in active drilling state");
+      expect(sawGravityAfterEmerge, isTrue,
+          reason: "Mole must resume falling under gravity after emerging from terrain");
       expect(moleA.remove, isTrue,
           reason: "Mole should detonate after bursting through the bunker wall");
       expect(worldA.byteWorld.isSolid(182, 150), isFalse,
@@ -2690,6 +2699,158 @@ void main() {
             ),
         isNotEmpty,
       );
+    });
+
+    test('SkunkCloud_LandsEmits30sPoisonGasDeals20DpsAndTransfersOverNetwork', () async {
+      throwIfLoggingUnexpected = false;
+      WormWorld worldA = await createTestWorld('a');
+      WormWorld worldB = await createTestWorld('b');
+      worldA.startAsServer('playerA');
+      worldA.frameDraw(0.1);
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()!.sendClientEnter();
+
+      for (int i = 0; i < 12; i++) {
+        worldB.frameDraw(0.1);
+        worldA.frameDraw(0.1);
+      }
+
+      LocalPlayerSprite playerA =
+          worldA.spriteIndex[playerId(0)] as LocalPlayerSprite;
+      LocalPlayerSprite playerBOnA =
+          worldA.spriteIndex[playerId(1)] as LocalPlayerSprite;
+
+      // Move playerA far away and place playerBOnA right next to the skunk capsule.
+      playerA.flags |= Sprite.FLAG_NO_GRAVITY;
+      playerA.position = Vec2(2.0, 2.0);
+      playerA.velocity = Vec2.ZERO;
+
+      final double centerX = worldA.byteWorld.width / 2.0;
+      final double centerY = worldA.byteWorld.height / 2.0;
+      playerBOnA.flags |= Sprite.FLAG_NO_GRAVITY;
+      playerBOnA.position = Vec2(centerX, centerY);
+      playerBOnA.velocity = Vec2.ZERO;
+      final int initialHealthB = playerBOnA.health;
+
+      SkunkCapsuleProjectile capsuleA =
+          SkunkCapsuleProjectile.createWithOwner(worldA, playerA, playerA.gun);
+      capsuleA.position = Vec2(centerX + 4.0, centerY);
+      capsuleA.velocity = Vec2(10.0, 20.0);
+      worldA.addSprite(capsuleA);
+
+      // Simulate landing on terrain (DIR_BELOW) -> skunk pops out, 1s delay before gas.
+      capsuleA.handleWorldCollide(worldA.byteWorld, MovingSprite.DIR_BELOW);
+      expect(SkunkCapsuleProjectile.GAS_RADIUS, closeTo(92.0 * 1.10, 0.01));
+      expect(capsuleA.landed, isTrue);
+      expect(capsuleA.isGasActive, isFalse);
+
+      // Advance 0.5s: skunk is out, gas not active yet, no damage dealt.
+      for (int i = 0; i < 5; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      expect(capsuleA.isGasActive, isFalse);
+      expect(playerBOnA.health, equals(initialHealthB));
+
+      // Advance another 0.6s (past 1.0s reveal delay) -> gas cloud & fart sound activate.
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      expect(capsuleA.isGasActive, isTrue);
+
+      SkunkCapsuleProjectile? capsuleB;
+      for (final int id in worldB.spriteIndex.spriteIds()) {
+        if (worldB.spriteIndex[id] is SkunkCapsuleProjectile) {
+          capsuleB = worldB.spriteIndex[id] as SkunkCapsuleProjectile;
+        }
+      }
+      expect(capsuleB, isNotNull, reason: 'Expected SkunkCapsuleProjectile on client B');
+      expect(capsuleB!.isGasActive, isTrue);
+
+      final FakeCanvas canvas = FakeCanvas();
+      capsuleA.draw(canvas.context2D, false);
+      capsuleB.draw(canvas.context2D, false);
+
+      // Advance ~1.0s total in gas (0.1s already elapsed + 0.9s) -> ~26 damage dealt to playerBOnA.
+      for (int i = 0; i < 9; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      expect(playerBOnA.health, inInclusiveRange(initialHealthB - 30, initialHealthB - 22));
+      expect(capsuleA.remove, isFalse);
+
+      // Fast-forward past 30s cloud duration -> capsule expires and is removed.
+      capsuleA.frame(29.5, 1);
+      expect(capsuleA.remove, isTrue);
+
+      // Verify destructibility with 100 health.
+      SkunkCapsuleProjectile destructible =
+          SkunkCapsuleProjectile.createWithOwner(worldA, playerA, playerA.gun);
+      destructible.position = Vec2(centerX + 4.0, centerY);
+      worldA.addSprite(destructible);
+      worldA.frameDraw(0.05);
+      expect(destructible.health, equals(100));
+      expect(destructible.takesDamage(Mod.UNKNOWN), isTrue);
+      expect(destructible.takesDamage(Mod.SKUNK), isFalse);
+
+      destructible.takeDamage(40, playerBOnA, Mod.UNKNOWN);
+      expect(destructible.health, equals(60));
+      expect(destructible.remove, isFalse);
+      destructible.draw(canvas.context2D, false);
+
+      destructible.takeDamage(60, playerBOnA, Mod.UNKNOWN);
+      expect(destructible.health, equals(0));
+      expect(destructible.remove, isTrue);
+    });
+
+    test('SnakeCloud_NonCommanderFiresAndRendersBitingSnakeAtRemoteTarget', () async {
+      throwIfLoggingUnexpected = false;
+      WormWorld worldA = await createTestWorld('a'); // Commander
+      WormWorld worldB = await createTestWorld('b'); // Non-commander
+      worldA.startAsServer('playerA');
+      worldA.frameDraw(0.1);
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()!.sendClientEnter();
+
+      for (int i = 0; i < 12; i++) {
+        worldB.frameDraw(0.1);
+        worldA.frameDraw(0.1);
+      }
+
+      LocalPlayerSprite playerB =
+          worldB.spriteIndex[playerId(1)] as LocalPlayerSprite;
+      LocalPlayerSprite playerAOnB =
+          worldB.spriteIndex[playerId(0)] as LocalPlayerSprite;
+
+      expect(worldB.network().isCommander(), isFalse);
+      // Verify remote player has collision == false on non-commander (the root trigger).
+      expect(playerAOnB.collision, isFalse);
+
+      final double centerX = worldB.byteWorld.width / 2.0;
+      final double centerY = worldB.byteWorld.height / 2.0;
+      playerB.flags |= Sprite.FLAG_NO_GRAVITY;
+      playerB.position = Vec2(centerX - 30.0, centerY);
+      playerB.velocity = Vec2.ZERO;
+
+      playerAOnB.flags |= Sprite.FLAG_NO_GRAVITY;
+      playerAOnB.position = Vec2(centerX + 20.0, centerY);
+      playerAOnB.velocity = Vec2.ZERO;
+
+      Hyper hyperB = Hyper.createWithOwner(worldB, playerB, 30, playerB.gun);
+      hyperB.position = Vec2(centerX, centerY);
+      hyperB.velocity = Vec2.ZERO;
+      worldB.addSprite(hyperB);
+
+      worldB.frameDraw(0.05);
+
+      expect(playerAOnB.inGame(), isTrue, reason: 'playerAOnB should be inGame');
+      expect(hyperB.remove, isFalse, reason: 'hyperB should not be removed');
+      expect(hyperB.bitingTargetCount, equals(1),
+          reason: 'Non-commander Snake cloud should collect remote enemy target for biting visual');
+
+      final FakeCanvas canvas = FakeCanvas();
+      hyperB.draw(canvas.context2D, false);
     });
   });
 }

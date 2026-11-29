@@ -37,7 +37,8 @@ enum SpriteConstructor {
   PIGEON_BOMB,
   CHICKEN,
   HUNTER_SHARK,
-  SHARK_DEATH
+  SHARK_DEATH,
+  SKUNK_CAPSULE,
 }
 
 /**
@@ -136,6 +137,9 @@ class SpriteIndex {
     SpriteConstructor.SHARK_DEATH:
         (WormWorld world, int spriteId, String connectionId) =>
             new SharkDeathEffect(world, 0.0, 0.0),
+    SpriteConstructor.SKUNK_CAPSULE:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new SkunkCapsuleProjectile(world, 0.0, 0.0, 0, world.imageIndex()),
   };
 
   static MovingSprite? fromWorldByIndex(WormWorld world, int spriteId,

@@ -451,14 +451,14 @@ class Network {
     }
     if (!isCommander() &&
         newGameState.playerInfo.length >= GameState.maxPlayers &&
-        !GameState.updateContainsPlayerWithId(newGameState, peer.id!)) {
+        !GameState.updateContainsPlayerWithId(newGameState, peer.id!) &&
+        (_rejectedFullCommanders.contains(newGameState.actingCommanderId) ||
+            connection.id != newGameState.actingCommanderId ||
+            !safeLoaderCompleted())) {
       log.info(
           "Ignoring full GameState from ${connection.id} (${newGameState.playerInfo.length}/${GameState.maxPlayers}); staying in lobby.");
-      if (_rejectedFullCommanders.contains(newGameState.actingCommanderId) ||
-          connection.id != newGameState.actingCommanderId) {
-        _disconnectFromFullGamePeers(newGameState);
-        connection.close("Game full");
-      }
+      _disconnectFromFullGamePeers(newGameState);
+      connection.close("Game full");
       return;
     }
     CommanderTieBreakOutcome tieBreakOutcome = CommanderTieBreakOutcome.none;
