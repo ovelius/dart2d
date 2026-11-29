@@ -76,6 +76,8 @@ abstract class ServerChannel {
   Future<List<String>> openAndReadExistingPeers();
   sendData(String dst, String type, String payload);
   Stream<Map<String, String>> dataStream();
+  Stream<String> peerAddedStream() => const Stream.empty();
+  void setListenForNewPeers(bool enabled) {}
 
   void disconnect();
   void reconnect(String id);

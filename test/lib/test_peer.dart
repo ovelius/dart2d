@@ -23,8 +23,10 @@ class TestServerChannel extends ServerChannel {
   List<TestConnection> connections = [];
   bool connectedToServer = false;
   Completer<List<String>> _existingPeers = Completer();
+  bool listeningForNewPeers = false;
 
   late StreamController<Map<String, String>> _streamController;
+  final StreamController<String> _peerAddedController = StreamController();
 
   TestServerChannel() : this.withExplicitId(serverChannelPeerId);
 
@@ -63,6 +65,20 @@ class TestServerChannel extends ServerChannel {
 
   Stream<Map<String, String>> dataStream() {
     return _streamController.stream;
+  }
+
+  @override
+  Stream<String> peerAddedStream() => _peerAddedController.stream;
+
+  @override
+  void setListenForNewPeers(bool enabled) {
+    listeningForNewPeers = enabled;
+  }
+
+  void simulatePeerAdded(String peerId) {
+    if (listeningForNewPeers) {
+      _peerAddedController.add(peerId);
+    }
   }
 
   bool isConnected() {

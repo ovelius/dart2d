@@ -35,11 +35,14 @@ class Network {
   static const double LOW_TIMER_FPS_THRESHOLD =
       TARGET_SERVER_FRAMES_PER_SECOND / 2;
   static const double LOW_TIMER_TRANSFER_DURATION_SECONDS = 5.0;
+  static const double STABLE_COMMANDER_SERVER_DISCONNECT_SECONDS = 10.0;
   // Rolling 0.5s wall-clock window to measure actual browser timer rate before delta clamping.
   double _timerWindowSeconds = 0.0;
   int _timerWindowFrames = 0;
   double _timerFpsValue = 0.0;
   double _slowTimerDurationSeconds = 0.0;
+  String? _stableCommanderId;
+  double _stableCommanderDurationSeconds = 0.0;
   // If we are client, this indicates that the commander
   // is unable to ack our data.
   int commanderFramesBehind = 0;
@@ -624,6 +627,7 @@ class Network {
     if (peer.id == null || !peer.hasReceivedActiveIds()) {
       return false;
     }
+    peer.setListenForNewPeers(peer.connectedToServer() && !isPartOfGame());
     Map<String, ConnectionWrapper> connections = safeActiveConnections();
     List<String> closeAbleNotServer = [];
     // Active connection to the acting commander found; reject if the game is already full.
@@ -697,6 +701,67 @@ class Network {
     return commanderFramesBehind >= ConnectionWrapper.PROBLEMATIC_FRAMES_BEHIND && !isCommander();
   }
 
+  /// True once this peer is part of an active game (as commander, joinable
+  /// client, in `GameState`, or past loader completion).
+  bool isPartOfGame() {
+    if (isCommander() || hasJoinableGame() || safeLoaderCompleted()) {
+      return true;
+    }
+    final String? selfId = peer.id;
+    return selfId != null && gameState.isInGame(selfId);
+  }
+
+  /// Disconnects non-commander peers from the signaling server after the acting
+  /// commander has been continuously stable for 10s (reducing signaling load),
+  /// and reconnects them if they become commander, return to loading, or lose
+  /// their active commander connection.
+  void _updateSignalingServerConnection(double duration) {
+    if (peer.id == null) {
+      return;
+    }
+    peer.setListenForNewPeers(peer.connectedToServer() && !isPartOfGame());
+    if (isCommander()) {
+      _stableCommanderId = null;
+      _stableCommanderDurationSeconds = 0.0;
+      if (!gameState.isAtMaxPlayers() && !peer.connectedToServer()) {
+        log.info("Became commander with open slots; reconnecting to signaling server.");
+        peer.reconnect();
+      }
+      return;
+    }
+
+    final ConnectionWrapper? serverConnection = getServerConnection();
+    final String commanderId = gameState.gameStateProto.actingCommanderId;
+    if (!safeLoaderCompleted() ||
+        serverConnection == null ||
+        !serverConnection.isActiveConnection()) {
+      _stableCommanderId = null;
+      _stableCommanderDurationSeconds = 0.0;
+      if (!peer.connectedToServer() && !gameState.isAtMaxPlayers()) {
+        log.info("Lost active commander or returned to loader; reconnecting to signaling server.");
+        peer.reconnect();
+      }
+      return;
+    }
+
+    if (commanderId.isEmpty ||
+        commanderId != _stableCommanderId ||
+        !serverConnection.isValidGameConnection() ||
+        hasNetworkProblem()) {
+      _stableCommanderId = commanderId.isEmpty ? null : commanderId;
+      _stableCommanderDurationSeconds = 0.0;
+      return;
+    }
+
+    _stableCommanderDurationSeconds += duration;
+    if (_stableCommanderDurationSeconds >= STABLE_COMMANDER_SERVER_DISCONNECT_SECONDS &&
+        peer.connectedToServer()) {
+      log.info(
+          "Commander $commanderId stable for ${_stableCommanderDurationSeconds.toStringAsFixed(1)}s; disconnecting from signaling server.");
+      peer.disconnect();
+    }
+  }
+
   void sendMessage(String message, [String? dontSendTo]) {
     StateUpdate update = new StateUpdate()
       ..dataReceipt = message.hashCode
@@ -765,6 +830,7 @@ class Network {
         commanderFramesBehind = serverConnection.recipientFramesBehind();
       }
     }
+    _updateSignalingServerConnection(duration);
 
     // Transfer our commanding role if either render FPS or wall-clock timer rate is too low.
     if (!disableCommandTransferHeuristicForTest &&

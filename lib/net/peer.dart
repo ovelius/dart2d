@@ -21,6 +21,8 @@ class PeerWrapper {
   PacketListenerBindings _packetListenerBindings;
   String? id = null;
   bool _connectedToServer = false;
+  bool _listeningForNewPeers = false;
+  bool get isListeningForNewPeersForTest => _listeningForNewPeers;
   Map<String, ConnectionWrapper> connections = {};
   var _error;
 
@@ -35,9 +37,11 @@ class PeerWrapper {
 
   PeerWrapper(this._connectionFactory, this._network, this._hudMessages, this._configParams, this.serverChannel, this._packetListenerBindings, this._gaReporter) {
     serverChannel.dataStream().listen((data) => _onServerMessage(data));
+    serverChannel.peerAddedStream().listen(_onPeerAdded);
     serverChannel.openAndReadExistingPeers().then((peers) {
       _openPeer(peers[0]);
       _receivePeers(peers);
+      setListenForNewPeers(connectedToServer() && !_network.isPartOfGame());
     });
     _packetListenerBindings.bindHandler(StateUpdate_Update.negotiation, (_, StateUpdate update) {
 
@@ -110,11 +114,38 @@ class PeerWrapper {
     }
   }
 
+  void setListenForNewPeers(bool enabled) {
+    if (_listeningForNewPeers == enabled) {
+      return;
+    }
+    _listeningForNewPeers = enabled;
+    serverChannel.setListenForNewPeers(enabled);
+  }
+
+  void _onPeerAdded(String peerId) {
+    if (peerId.isEmpty ||
+        peerId == this.id ||
+        _blackListedIds.contains(peerId) ||
+        _network.isPartOfGame()) {
+      return;
+    }
+    if (_configParams.getStringList(ConfigParam.EXPLICIT_PEERS).isNotEmpty) {
+      return;
+    }
+    _activeIds ??= [];
+    if (!_activeIds!.contains(peerId)) {
+      _activeIds!.add(peerId);
+      log.info("Discovered newly arrived peer $peerId from signaling server.");
+      autoConnectToPeers();
+    }
+  }
+
   /**
    * Disconnect this peer from the server.
    */
   void disconnect() {
     _connectedToServer = false;
+    setListenForNewPeers(false);
     serverChannel.disconnect();
   }
 

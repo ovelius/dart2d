@@ -202,8 +202,36 @@
       }
     }
 
+    var _statusRef = null;
+    var _statusAddedListener = null;
+
+    function setFirebasePeerListener(enabled, peerAddedCallback) {
+      if (!firebase.apps.length) {
+        return;
+      }
+      if (!enabled) {
+        if (_statusRef && _statusAddedListener) {
+          _statusRef.off('child_added', _statusAddedListener);
+          _statusAddedListener = null;
+        }
+        return;
+      }
+      if (_statusAddedListener) {
+        return;
+      }
+      _statusRef = firebase.database().ref('/status/');
+      _statusAddedListener = (snapshot) => {
+        if (snapshot && snapshot.key) {
+          peerAddedCallback(snapshot.key);
+        }
+      };
+      _statusRef.on('child_added', _statusAddedListener);
+    }
+
     function openFirebaseChannel(selfId, existingPeersCallback, messageCallback) {
-      firebase.initializeApp(firebaseConfig);
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
       var isOnlineForDatabase = {
         state: 'online',
         last_changed: firebase.database.ServerValue.TIMESTAMP,

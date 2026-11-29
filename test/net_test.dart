@@ -1378,6 +1378,76 @@ void main() {
       expect(connSlower.closed, isTrue);
     });
 
+    test('Non-commander peer disconnects from signaling server after 10s of stable commander and reconnects when becoming commander',
+        () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.network().disableCommandTransferHeuristicForTest = true;
+      worldB.network().disableCommandTransferHeuristicForTest = true;
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+
+      // Sync both worlds into active game; <10s stays connected to signaling server.
+      for (int i = 0; i < 10; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      expect(worldA.network().isCommander(), isTrue);
+      expect(worldB.network().isCommander(), isFalse);
+      expect(worldA.network().peer.connectedToServer(), isTrue);
+      expect(worldB.network().peer.connectedToServer(), isTrue);
+
+      // Step past 10 seconds with stable commander: non-commander disconnects from signaling server.
+      for (int i = 0; i < 105; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      expect(worldA.network().peer.connectedToServer(), isTrue);
+      expect(worldB.network().peer.connectedToServer(), isFalse);
+
+      // If worldB becomes commander (e.g. command transfer) with open slots, it reconnects.
+      worldA.network().transferCommander("b");
+      worldA.frameDraw(0.1);
+      worldB.frameDraw(0.1);
+      expect(worldB.network().isCommander(), isTrue);
+      expect(worldB.network().peer.connectedToServer(), isTrue);
+    });
+
+    test('Listens for newly added peers only when not part of a game', () async {
+      logConnectionData = false;
+      WormWorld joiner = await createTestWorld(
+        "a",
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final TestServerChannel channelA =
+          joiner.network().peer.serverChannel as TestServerChannel;
+      expect(joiner.network().isPartOfGame(), isFalse);
+      expect(channelA.listeningForNewPeers, isTrue);
+
+      // A new commander ('b') arrives on the signaling server after 'a' already read /status/.
+      WormWorld commander = await createTestWorld("b");
+      commander.startAsServer("nameB");
+      commander.frameDraw(0.05);
+
+      channelA.simulatePeerAdded("b");
+      // Let stream microtask deliver the peerAdded event and trigger autoConnectToPeers().
+      await Future<void>.delayed(Duration.zero);
+      expect(joiner.network().peer.connections.containsKey("b"), isTrue);
+
+      // Ping 'b' and discover its active game; once part of a game, listener turns off.
+      for (int i = 0; i < 4; i++) {
+        commander.frameDraw(0.05);
+        joiner.frameDraw(0.05);
+      }
+      expect(joiner.network().hasJoinableGame(), isTrue);
+      expect(joiner.network().isPartOfGame(), isTrue);
+      expect(channelA.listeningForNewPeers, isFalse);
+    });
+
     test('SpriteId allocation wraps within local range and avoids player collisions', () async {
       logConnectionData = false;
       WormWorld worldA = await createTestWorld("a");

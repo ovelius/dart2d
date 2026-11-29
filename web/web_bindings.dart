@@ -27,6 +27,10 @@ external void openFirebaseChannel(String id,
     JSFunction messageCallback);
 @JS()
 external void setFireBaseConnection(bool online);
+
+@JS()
+external void setFirebasePeerListener(
+    bool enabled, JSFunction? peerAddedCallback);
 @JS()
 external void reportAnalyticsEvent(
     String action, String? category, int? value, String? label);
@@ -44,6 +48,7 @@ class WebSocketServerChannel extends ServerChannel {
   late String id;
   bool _isConnected = false;
   StreamController<Map<String, String>> _eventStream = StreamController();
+  StreamController<String> _peerAddedStream = StreamController();
   Completer<List<String>> _existingPeers = Completer();
 
   WebSocketServerChannel() {
@@ -70,6 +75,19 @@ class WebSocketServerChannel extends ServerChannel {
   void signalingMessageReceived(JSString json) {
     Map<dynamic, dynamic> message = JsonCodec().decoder.convert(json.toDart);
     _eventStream.sink.add(Map<String, String>.from(message));
+  }
+
+  void peerAddedReceived(JSString peerId) {
+    _peerAddedStream.sink.add(peerId.toDart);
+  }
+
+  @override
+  Stream<String> peerAddedStream() => _peerAddedStream.stream;
+
+  @override
+  void setListenForNewPeers(bool enabled) {
+    setFirebasePeerListener(
+        enabled, enabled ? this.peerAddedReceived.toJS : null);
   }
 
   sendData(String dst, String type, String payload) {

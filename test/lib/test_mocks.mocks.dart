@@ -942,6 +942,15 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
           as bool);
 
   @override
+  bool isPartOfGame() =>
+      (super.noSuchMethod(
+            Invocation.method(#isPartOfGame, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   void sendMessage(String? message, [String? dontSendTo]) => super.noSuchMethod(
     Invocation.method(#sendMessage, [message, dontSendTo]),
     returnValueForMissingStub: null,
@@ -1610,6 +1619,15 @@ class MockPeerWrapper extends _i1.Mock implements _i6.PeerWrapper {
       );
 
   @override
+  bool get isListeningForNewPeersForTest =>
+      (super.noSuchMethod(
+            Invocation.getter(#isListeningForNewPeersForTest),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   _i9.ConnectionWrapper connectTo(String? id) =>
       (super.noSuchMethod(
             Invocation.method(#connectTo, [id]),
@@ -1623,6 +1641,12 @@ class MockPeerWrapper extends _i1.Mock implements _i6.PeerWrapper {
             ),
           )
           as _i9.ConnectionWrapper);
+
+  @override
+  void setListenForNewPeers(bool? enabled) => super.noSuchMethod(
+    Invocation.method(#setListenForNewPeers, [enabled]),
+    returnValueForMissingStub: null,
+  );
 
   @override
   void disconnect() => super.noSuchMethod(
