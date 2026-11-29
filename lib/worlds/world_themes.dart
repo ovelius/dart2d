@@ -1,5 +1,5 @@
-/// The 8 playable ZooBlast world themes featured in the Mega Man-style
-/// 3x3 world selector and procedural cartoon world generator.
+/// The 12 playable ZooBlast world themes featured in the 4x3 world selector
+/// and procedural cartoon world generator.
 enum WorldThemeId {
   villa,
   spooky,
@@ -9,7 +9,14 @@ enum WorldThemeId {
   lunar,
   toyland,
   jungle,
+  ocean,
+  desert,
+  farm,
+  city,
 }
+
+const int DEFAULT_THEME_WIDTH = 2080;
+const int DEFAULT_THEME_HEIGHT = 900;
 
 class WorldThemeSpec {
   final WorldThemeId id;
@@ -17,6 +24,8 @@ class WorldThemeSpec {
   final String name;
   final String subtitle;
   final double gravity;
+  final int width;
+  final int height;
   final String accentColor;
   final String badgeText;
   final List<String> skyColors;
@@ -27,6 +36,8 @@ class WorldThemeSpec {
     required this.name,
     required this.subtitle,
     this.gravity = 300.0,
+    this.width = DEFAULT_THEME_WIDTH,
+    this.height = DEFAULT_THEME_HEIGHT,
     required this.accentColor,
     this.badgeText = '',
     required this.skyColors,
@@ -111,6 +122,49 @@ const List<WorldThemeSpec> WORLD_THEMES = [
     gravity: DEFAULT_WORLD_GRAVITY,
     accentColor: '#a4e644',
     skyColors: ['#2e9c9a', '#6dd8a8', '#fff0b8'],
+  ),
+  WorldThemeSpec(
+    id: WorldThemeId.ocean,
+    key: 'ocean',
+    name: 'OCEAN',
+    subtitle: 'Sunken Ruins',
+    gravity: DEFAULT_WORLD_GRAVITY,
+    accentColor: '#38d8ff',
+    badgeText: 'DEEP WATER',
+    skyColors: ['#042b42', '#0b6485', '#2ec4d4'],
+  ),
+  WorldThemeSpec(
+    id: WorldThemeId.desert,
+    key: 'desert',
+    name: 'DESERT',
+    subtitle: 'Pyramid Dunes',
+    gravity: DEFAULT_WORLD_GRAVITY,
+    width: 2704, // +30% wider
+    height: DEFAULT_THEME_HEIGHT,
+    accentColor: '#ffae42',
+    badgeText: 'WIDE',
+    skyColors: ['#1b56b0', '#489cd4', '#ffd87a'],
+  ),
+  WorldThemeSpec(
+    id: WorldThemeId.farm,
+    key: 'farm',
+    name: 'FARM',
+    subtitle: 'Barnyard Bash',
+    gravity: DEFAULT_WORLD_GRAVITY,
+    accentColor: '#f26b3a',
+    skyColors: ['#3eb0ff', '#98e2ff', '#fff7d4'],
+  ),
+  WorldThemeSpec(
+    id: WorldThemeId.city,
+    key: 'city',
+    name: 'CITY',
+    subtitle: 'Rooftops & Sewers',
+    gravity: DEFAULT_WORLD_GRAVITY,
+    width: 1872, // -10% narrower
+    height: 1800, // +100% taller (3-level sewer system)
+    accentColor: '#ff4dc4',
+    badgeText: 'TALL',
+    skyColors: ['#243566', '#724678', '#f28c54'],
   ),
 ];
 

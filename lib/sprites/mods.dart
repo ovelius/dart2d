@@ -22,6 +22,7 @@ enum Mod {
   PIGEON,
   SHARK,
   SKUNK,
+  DROWNING,
   UNKNOWN,
 }
 
@@ -121,6 +122,10 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killer's toxic Skunk cloud knocked $killed out cold!",
     (killed, killer) => "$killed couldn't hold their breath in $killer's stink zone!",
   ],
+  Mod.DROWNING: [
+    (killed, killer) => "$killed got knocked into the deep blue by $killer!",
+    (killed, killer) => "$killer sent $killed sleeping with the fishes!",
+  ],
   Mod.UNKNOWN: [
     (killed, killer) => "$killed went poof thanks to $killer!",
     (killed, killer) => "$killed met a cartoon end courtesy of $killer!",
@@ -142,7 +147,15 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.PIGEON: (p) => "$p stood right under their own Pigeon Strike!",
   Mod.SHARK: (p) => "$p got mistaken for bait by their own Mega Shark!",
   Mod.SKUNK: (p) => "$p forgot a gas mask for their own Skunk cloud!",
+  Mod.DROWNING: (p) => _drowningSelfMessages[_modRandom.nextInt(_drowningSelfMessages.length)](p),
 };
+
+final List<String Function(String player)> _drowningSelfMessages = [
+  (p) => "$p forgot their floaties!",
+  (p) => "$p slept with the fishes!",
+  (p) => "$p tried to breathe underwater!",
+  (p) => "$p sank like an anchor!",
+];
 
 final List<String Function(String player)> _genericSelfKillMessages = [
   (p) => "$p outplayed themselves!",

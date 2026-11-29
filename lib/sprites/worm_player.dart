@@ -895,6 +895,18 @@ class LocalPlayerSprite extends MovingSprite {
     if (velocity.x.abs() < 10.0) {
       this.frameIndex = 0;
     }
+    if (world.network().isCommander() &&
+        inGame() &&
+        world.byteWorld.byteWorldReady() &&
+        position.y + size.y >= world.byteWorld.height - 6.0) {
+      final ParsedGeneratedMap? activeMap =
+          parseGeneratedMapName(
+                  world.network().getGameState().gameStateProto.mapName) ??
+              parseGeneratedMapName(world.loader.selectedWorldName());
+      if (activeMap?.theme.id == WorldThemeId.ocean) {
+        takeDamage(health + _shieldPoints + 100, this, Mod.DROWNING);
+      }
+    }
   }
 
   /**

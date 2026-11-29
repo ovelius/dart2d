@@ -1,9 +1,11 @@
 import 'dart:js_interop';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/imageindex.dart';
+import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:dart2d/worlds/worlds.dart';
 import 'package:mockito/mockito.dart';
@@ -86,13 +88,13 @@ void main() {
   });
 
   group('WorldThemes and WorldGenerator tests', () {
-    test('Defines 8 distinct themes (with Villa and low-G Lunar) and 30% wider worlds', () {
+    test('Defines 12 distinct themes (with Villa, low-G Lunar, Ocean, Desert, Farm, City) and 30% wider worlds', () {
       expect(WorldGenerator.DEFAULT_WIDTH, equals(2080));
       expect(WorldGenerator.DEFAULT_HEIGHT, equals(900));
 
-      expect(WORLD_THEMES, hasLength(8));
+      expect(WORLD_THEMES, hasLength(12));
       final Set<String> keys = WORLD_THEMES.map((t) => t.key).toSet();
-      expect(keys, hasLength(8));
+      expect(keys, hasLength(12));
       expect(
           keys,
           containsAll([
@@ -104,6 +106,10 @@ void main() {
             'lunar',
             'toyland',
             'jungle',
+            'ocean',
+            'desert',
+            'farm',
+            'city',
           ]));
       for (final WorldThemeSpec t in WORLD_THEMES) {
         expect(t.key.toLowerCase(), isNot(contains('pippi')));
@@ -588,6 +594,10 @@ void main() {
       const int w = 416;
       const int h = 180;
       for (final WorldThemeSpec theme in WORLD_THEMES) {
+        if (theme.id == WorldThemeId.ocean) {
+          // Ocean intentionally has open drowning water along the bottom edge.
+          continue;
+        }
         final GeneratedWorldResult gen =
             WorldGenerator.generate(theme.id, 4242, width: w, height: h);
         final Uint8ClampedList data = gen.terrainCanvas.context2D
@@ -621,8 +631,9 @@ void main() {
       }
     });
 
-    test('Toy Land theme replaces City and populates terrain, bedrock, and animated skybox', () {
-      expect(worldThemeByKey('city'), isNull);
+    test('Toy Land theme populates terrain, bedrock, and animated skybox', () {
+      expect(worldThemeByKey('nonexistent_world'), isNull);
+      expect(worldThemeByKey('city'), isNotNull);
       final WorldThemeSpec? toyland = worldThemeByKey('toyland');
       expect(toyland, isNotNull);
       expect(toyland!.id, equals(WorldThemeId.toyland));
@@ -698,6 +709,184 @@ void main() {
         final HTMLCanvasElement preview = WorldGenerator.getThemePreview(spec);
         expect(_countOpaquePixels(preview), greaterThan(2000));
       }
+    });
+
+    test('All 12 worlds including Ocean, Desert (+30% wide), Farm, and City (+50% tall, -10% narrow) generate at expected sizes', () {
+      expect(WORLD_THEMES.length, equals(12));
+
+      final GeneratedWorldResult? ocean =
+          WorldGenerator.generateFromMapKey('gen:ocean:101');
+      expect(ocean, isNotNull);
+      expect(ocean!.terrainCanvas.width, equals(2080));
+      expect(ocean.terrainCanvas.height, equals(900));
+      expect(_countOpaquePixels(ocean.terrainCanvas), greaterThan(50000));
+
+      final GeneratedWorldResult? desert =
+          WorldGenerator.generateFromMapKey('gen:desert:202');
+      expect(desert, isNotNull);
+      expect(desert!.terrainCanvas.width, equals(2704)); // +30% wider
+      expect(desert.terrainCanvas.height, equals(900));
+      expect(_countOpaquePixels(desert.terrainCanvas), greaterThan(50000));
+
+      final GeneratedWorldResult? farm =
+          WorldGenerator.generateFromMapKey('gen:farm:303');
+      expect(farm, isNotNull);
+      expect(farm!.terrainCanvas.width, equals(2080));
+      expect(farm.terrainCanvas.height, equals(900));
+      expect(_countOpaquePixels(farm.terrainCanvas), greaterThan(50000));
+
+      final GeneratedWorldResult? city =
+          WorldGenerator.generateFromMapKey('gen:city:404');
+      expect(city, isNotNull);
+      expect(city!.terrainCanvas.width, equals(1872)); // -10% narrower
+      expect(city.terrainCanvas.height, equals(1800)); // +100% taller
+      expect(_countOpaquePixels(city.terrainCanvas), greaterThan(50000));
+
+      for (final WorldThemeId id in const [
+        WorldThemeId.ocean,
+        WorldThemeId.desert,
+        WorldThemeId.farm,
+        WorldThemeId.city,
+      ]) {
+        final HTMLCanvasElement preview =
+            WorldGenerator.getThemePreview(worldThemeById(id));
+        expect(_countOpaquePixels(preview), greaterThan(2000));
+      }
+    });
+
+    test('Ocean world kills player with Mod.DROWNING self-death when falling below the water surface', () async {
+      final WormWorld world = await createTestWorld('ocean_drown_1');
+      world.startAsServer('diver');
+      final String oceanKey = encodeGeneratedMapName(WorldThemeId.ocean, 101);
+      world.network().getGameState().gameStateProto.mapName = oceanKey;
+      world.byteWorld.setWorldImage(
+          world.imageIndex().imageFactory.createWithSize(416, 180));
+      while (!world.byteWorld.bedrockComputed()) {
+        world.byteWorld.bedrockStep();
+      }
+
+      final LocalPlayerSprite player = world.playerSprite!;
+      player.info.inGame = true;
+      player.position = Vec2(208.0, world.byteWorld.height - player.size.y - 1.0);
+      player.velocity = Vec2(0.0, 20.0);
+
+      player.frame(0.05, 1, Vec2.ZERO);
+
+      expect(player.health, lessThanOrEqualTo(0));
+      expect(player.inGame(), isFalse);
+      expect(selfKillMessage('diver', Mod.DROWNING), isNotEmpty);
+    });
+
+    test('City world has an explorable 3-level underground sewer tunnel system with open vertical access shafts', () {
+      final GeneratedWorldResult? city =
+          WorldGenerator.generateFromMapKey('gen:city:404');
+      expect(city, isNotNull);
+      final int w = city!.terrainCanvas.width;
+      final int h = city.terrainCanvas.height;
+      final Uint8ClampedList data =
+          city.terrainCanvas.context2D.getImageData(0, 0, w, h).data.toDart;
+
+      bool isOpen(int x, int y) => data[(y * w + x) * 4 + 3] == 0;
+
+      // All 3 stacked horizontal walkable sewer corridors (levels 1, 2, 3).
+      final List<int> levelMidYs = [
+        (h * 0.548).round(),
+        (h * 0.692).round(),
+        (h * 0.836).round(),
+      ];
+      for (final int midY in levelMidYs) {
+        for (int x = (w * 0.14).round(); x <= (w * 0.92).round(); x += 8) {
+          expect(isOpen(x, midY), isTrue,
+              reason: 'Expected open walkable sewer corridor at x=$x, y=$midY');
+        }
+      }
+
+      // Open vertical manhole shafts (138px wide) dropping from street level (0.46 * h) down into Level 2.
+      for (final double frac in [0.22, 0.46, 0.70, 0.945]) {
+        final int sx = (w * frac).round();
+        for (int y = (h * 0.46).round(); y <= levelMidYs[1]; y += 6) {
+          for (final int dx in const [-40, 0, 40]) {
+            expect(isOpen(sx + dx, y), isTrue,
+                reason: 'Expected wide open upper sewer shaft at x=${sx + dx}, y=$y');
+          }
+        }
+      }
+
+      // Open staggered deep vertical shafts (138px wide) connecting Level 2 down into Level 3.
+      for (final double frac in [0.14, 0.35, 0.58, 0.83]) {
+        final int sx = (w * frac).round();
+        for (int y = levelMidYs[1]; y <= levelMidYs[2]; y += 6) {
+          for (final int dx in const [-40, 0, 40]) {
+            expect(isOpen(sx + dx, y), isTrue,
+                reason: 'Expected wide open deep sewer shaft at x=${sx + dx}, y=$y');
+          }
+        }
+      }
+    });
+
+    test('Ocean world places a sunken statue of seeded random size in the bottom water', () {
+      const int w = 520;
+      const int h = 225;
+      final GeneratedWorldResult a =
+          WorldGenerator.generate(WorldThemeId.ocean, 101, width: w, height: h);
+      final GeneratedWorldResult b =
+          WorldGenerator.generate(WorldThemeId.ocean, 2026, width: w, height: h);
+
+      // Left (0.324) or right (0.676) bottom water channel should contain the sunken statue's pixels.
+      final int leftChannelPixels = _countOpaquePixels(
+        a.terrainCanvas,
+        startX: (w * 0.305).round(),
+        endX: (w * 0.343).round(),
+      );
+      final int rightChannelPixels = _countOpaquePixels(
+        a.terrainCanvas,
+        startX: (w * 0.657).round(),
+        endX: (w * 0.695).round(),
+      );
+      final int channelPixels = leftChannelPixels > rightChannelPixels
+          ? leftChannelPixels
+          : rightChannelPixels;
+      expect(channelPixels, greaterThan(200),
+          reason: 'Ocean water channel should feature the sunken statue');
+      expect(_countPixelDifferences(a.terrainCanvas, b.terrainCanvas),
+          greaterThan(150),
+          reason: 'Sunken statue size/channel should vary randomly by seed');
+    });
+
+    test('Player selector lays out all 12 fighters (including Pig, Gorilla, Wolf, Raccoon) in 3 rows of 4', () async {
+      expect(PlayerWorldSelector.PLAYER_SPRITES, containsAll([
+        'pig98.png',
+        'gorilla98.png',
+        'wolf98.png',
+        'raccoon98.png',
+      ]));
+      expect(PlayerWorldSelector.PLAYER_SPRITES.length, equals(12));
+      expect(PlayerWorldSelector.PLAYER_SPRITE_SIZES.length, equals(12));
+      for (final String sprite in PlayerWorldSelector.PLAYER_SPRITES) {
+        expect(PLAYER_SOURCES, contains(sprite));
+        expect(PlayerWorldSelector.playerSpriteWidth(sprite), greaterThan(0));
+      }
+
+      await createTestWorld(
+        'selector_test',
+        signalPeerOpen: true,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final PlayerWorldSelector selector = getIt<PlayerWorldSelector>();
+      selector.reset();
+      selector.frame(0.05);
+
+      final List<Rectangle<double>> cards = selector.playerCardRectsForTest!;
+      expect(cards.length, equals(12));
+      final Set<int> rowTops = cards.map((c) => c.top.round()).toSet();
+      final Set<int> colLefts = cards.map((c) => c.left.round()).toSet();
+      expect(rowTops.length, equals(3), reason: '12 players must form 3 rows');
+      expect(colLefts.length, equals(4), reason: '12 players must form 4 columns');
     });
   });
 }

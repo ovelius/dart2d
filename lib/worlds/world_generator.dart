@@ -14,6 +14,10 @@ enum _BedrockStyle {
   titaniumHazard,
   toyBrick,
   mayanGold,
+  coralBasalt,
+  sandstoneTomb,
+  barnStone,
+  subwayConcrete,
 }
 
 class GeneratedWorldResult {
@@ -59,8 +63,8 @@ class WorldGenerator {
   /// Generates (or returns cached) deterministic world for [mapKey] (`gen:<theme>:<seed>`).
   static GeneratedWorldResult? generateFromMapKey(
     String mapKey, {
-    int width = DEFAULT_WIDTH,
-    int height = DEFAULT_HEIGHT,
+    int? width,
+    int? height,
   }) {
     final ParsedGeneratedMap? parsed = parseGeneratedMapName(mapKey);
     if (parsed == null) return null;
@@ -71,66 +75,80 @@ class WorldGenerator {
   static GeneratedWorldResult generate(
     WorldThemeId themeId,
     int seed, {
-    int width = DEFAULT_WIDTH,
-    int height = DEFAULT_HEIGHT,
+    int? width,
+    int? height,
     String? mapKey,
   }) {
+    final WorldThemeSpec theme = worldThemeById(themeId);
+    final int outWidth = width ?? theme.width;
+    final int outHeight = height ?? theme.height;
     final String key = mapKey ?? encodeGeneratedMapName(themeId, seed);
     final GeneratedWorldResult? existing = _cache[key];
     if (existing != null &&
-        existing.terrainCanvas.width == width &&
-        existing.terrainCanvas.height == height) {
+        existing.terrainCanvas.width == outWidth &&
+        existing.terrainCanvas.height == outHeight) {
       return existing;
     }
 
-    final WorldThemeSpec theme = worldThemeById(themeId);
     final Random rng = Random(seed);
 
     final HTMLCanvasElement terrain = HTMLCanvasElement()
-      ..width = width
-      ..height = height;
+      ..width = outWidth
+      ..height = outHeight;
     final HTMLCanvasElement bedrock = HTMLCanvasElement()
-      ..width = width
-      ..height = height;
+      ..width = outWidth
+      ..height = outHeight;
 
     final CanvasRenderingContext2D tCtx = terrain.context2D;
     final CanvasRenderingContext2D bCtx = bedrock.context2D;
-    tCtx.clearRect(0, 0, width, height);
-    bCtx.clearRect(0, 0, width, height);
+    tCtx.clearRect(0, 0, outWidth, outHeight);
+    bCtx.clearRect(0, 0, outWidth, outHeight);
 
-    final double sx = width / DEFAULT_WIDTH;
-    final double sy = height / DEFAULT_HEIGHT;
+    final double sx = outWidth / theme.width;
+    final double sy = outHeight / theme.height;
     tCtx.save();
     bCtx.save();
-    if (width != DEFAULT_WIDTH || height != DEFAULT_HEIGHT) {
+    if (outWidth != theme.width || outHeight != theme.height) {
       tCtx.scale(sx, sy);
       bCtx.scale(sx, sy);
     }
 
     switch (themeId) {
       case WorldThemeId.villa:
-        _generateVilla(tCtx, bCtx, DEFAULT_WIDTH, DEFAULT_HEIGHT, rng);
+        _generateVilla(tCtx, bCtx, theme.width, theme.height, rng);
         break;
       case WorldThemeId.spooky:
-        _generateSpooky(tCtx, bCtx, DEFAULT_WIDTH, DEFAULT_HEIGHT, rng);
+        _generateSpooky(tCtx, bCtx, theme.width, theme.height, rng);
         break;
       case WorldThemeId.volcano:
-        _generateVolcano(tCtx, bCtx, DEFAULT_WIDTH, DEFAULT_HEIGHT, rng);
+        _generateVolcano(tCtx, bCtx, theme.width, theme.height, rng);
         break;
       case WorldThemeId.glacier:
-        _generateGlacier(tCtx, bCtx, DEFAULT_WIDTH, DEFAULT_HEIGHT, rng);
+        _generateGlacier(tCtx, bCtx, theme.width, theme.height, rng);
         break;
       case WorldThemeId.candy:
-        _generateCandy(tCtx, bCtx, DEFAULT_WIDTH, DEFAULT_HEIGHT, rng);
+        _generateCandy(tCtx, bCtx, theme.width, theme.height, rng);
         break;
       case WorldThemeId.lunar:
-        _generateLunar(tCtx, bCtx, DEFAULT_WIDTH, DEFAULT_HEIGHT, rng);
+        _generateLunar(tCtx, bCtx, theme.width, theme.height, rng);
         break;
       case WorldThemeId.toyland:
-        _generateToyland(tCtx, bCtx, DEFAULT_WIDTH, DEFAULT_HEIGHT, rng);
+        _generateToyland(tCtx, bCtx, theme.width, theme.height, rng);
         break;
       case WorldThemeId.jungle:
-        _generateJungle(tCtx, bCtx, DEFAULT_WIDTH, DEFAULT_HEIGHT, rng);
+        _generateJungle(tCtx, bCtx, theme.width, theme.height, rng);
+        break;
+      case WorldThemeId.ocean:
+        _generateOcean(tCtx, bCtx, theme.width, theme.height, rng);
+        break;
+      case WorldThemeId.desert:
+        _generateDesert(tCtx, bCtx, theme.width, theme.height, rng);
+        break;
+      case WorldThemeId.farm:
+        _generateFarm(tCtx, bCtx, theme.width, theme.height, rng);
+        break;
+      case WorldThemeId.city:
+        _generateCity(tCtx, bCtx, theme.width, theme.height, rng);
         break;
     }
 
@@ -199,6 +217,18 @@ class WorldGenerator {
         break;
       case WorldThemeId.jungle:
         _drawPreviewJungle(ctx, w, h);
+        break;
+      case WorldThemeId.ocean:
+        _drawPreviewOcean(ctx, w, h);
+        break;
+      case WorldThemeId.desert:
+        _drawPreviewDesert(ctx, w, h);
+        break;
+      case WorldThemeId.farm:
+        _drawPreviewFarm(ctx, w, h);
+        break;
+      case WorldThemeId.city:
+        _drawPreviewCity(ctx, w, h);
         break;
     }
 
@@ -311,6 +341,33 @@ class WorldGenerator {
       case WorldThemeId.jungle:
         _drawSkyClouds(ctx, w, h, compact ? 0.32 : 0.82, time * 0.52, '#fff8de',
             0.64, seed,
+            detailScale: skyLod);
+        break;
+      case WorldThemeId.ocean:
+        _drawOceanSunbeams(ctx, w, h, time, compact, detailScale: skyLod);
+        _drawSchoolingFish(ctx, w, h, time, seed, compact, detailScale: skyLod);
+        _drawOceanCreatures(ctx, w, h, time, compact, detailScale: skyLod);
+        if (!compact) {
+          _drawOceanBubbles(ctx, w, h, time, seed, detailScale: skyLod);
+        }
+        break;
+      case WorldThemeId.desert:
+        _drawSkyClouds(ctx, w, h, compact ? 0.28 : 0.65, time * 0.45, '#fff4d6',
+            0.48, seed,
+            detailScale: skyLod);
+        if (!compact) {
+          _drawDesertHeatHaze(ctx, w, h, time, detailScale: skyLod);
+        }
+        break;
+      case WorldThemeId.farm:
+        _drawSkyClouds(ctx, w, h, compact ? 0.34 : 0.88, time * 0.75, '#ffffff',
+            0.88, seed,
+            detailScale: skyLod);
+        _drawDistantWindmills(ctx, w, h, time, compact, detailScale: skyLod);
+        break;
+      case WorldThemeId.city:
+        _drawSkyClouds(ctx, w, h, compact ? 0.30 : 0.78, time * 0.55, '#ffb58a',
+            0.48, seed,
             detailScale: skyLod);
         break;
     }
@@ -506,6 +563,87 @@ class WorldGenerator {
             'rgba(32, 122, 98, 0.26)', rng);
         _drawHorizonRidge(ctx, w, h, h * 0.78, compact ? 12 : 34,
             'rgba(22, 96, 74, 0.30)', rng);
+        break;
+      case WorldThemeId.ocean:
+        // Bright aqua surface shimmer band at top of underwater vista + distant kelp/reef ridges.
+        final CanvasGradient surfGrad = ctx.createLinearGradient(0, 0, 0, h * 0.24);
+        surfGrad.addColorStop(0.0, 'rgba(130, 255, 240, 0.38)');
+        surfGrad.addColorStop(1.0, 'rgba(46, 196, 212, 0.0)');
+        ctx.fillStyle = surfGrad;
+        ctx.fillRect(0, 0, w, h * 0.24);
+        _drawHorizonRidge(ctx, w, h, h * 0.72, compact ? 14 : 34,
+            'rgba(6, 52, 74, 0.42)', rng);
+        _drawHorizonRidge(ctx, w, h, h * 0.84, compact ? 10 : 26,
+            'rgba(4, 34, 52, 0.50)', rng);
+        break;
+      case WorldThemeId.desert:
+        _drawSkySun(ctx, w * 0.78, h * 0.20, compact ? 18 : 54, '#ffe169');
+        // Towering distant pyramids on the horizon!
+        for (final List<double> dp in [
+          [w * 0.22, h * 0.76, compact ? 42.0 : 120.0, compact ? 36.0 : 108.0],
+          [w * 0.42, h * 0.76, compact ? 54.0 : 155.0, compact ? 48.0 : 138.0],
+          [w * 0.70, h * 0.76, compact ? 36.0 : 105.0, compact ? 30.0 : 92.0],
+        ]) {
+          ctx.fillStyle = 'rgba(196, 114, 52, 0.36)'.toJS;
+          ctx.beginPath();
+          ctx.moveTo(dp[0], dp[1] - dp[3]);
+          ctx.lineTo(dp[0] + dp[2], dp[1]);
+          ctx.lineTo(dp[0] - dp[2], dp[1]);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Distant date palm silhouettes along the oasis ridge!
+        for (final double px in [w * 0.10, w * 0.14, w * 0.86, w * 0.90]) {
+          final double baseY = h * 0.76;
+          final double palmH = compact ? 16.0 : 44.0;
+          ctx.strokeStyle = 'rgba(138, 72, 28, 0.45)'.toJS;
+          ctx.lineWidth = compact ? 1.8 : 4.0;
+          ctx.beginPath();
+          ctx.moveTo(px, baseY);
+          ctx.lineTo(px + (px < w * 0.5 ? 4 : -4), baseY - palmH);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(138, 72, 28, 0.45)'.toJS;
+          for (int f = 0; f < 5; f++) {
+            final double fa = -pi * 0.85 + f * 0.42;
+            ctx.beginPath();
+            ctx.ellipse(px + cos(fa) * palmH * 0.28, baseY - palmH + sin(fa) * palmH * 0.2,
+                palmH * 0.32, palmH * 0.08, fa, 0, pi * 2.0);
+            ctx.fill();
+          }
+        }
+        _drawHorizonRidge(ctx, w, h, h * 0.76, compact ? 10 : 28,
+            'rgba(218, 128, 56, 0.36)', rng);
+        _drawHorizonRidge(ctx, w, h, h * 0.84, compact ? 8 : 20,
+            'rgba(184, 96, 40, 0.40)', rng);
+        break;
+      case WorldThemeId.farm:
+        _drawSkySun(ctx, w * 0.16, h * 0.16, compact ? 15 : 42, '#ffe966');
+        _drawHorizonRidge(ctx, w, h, h * 0.74, compact ? 14 : 38,
+            'rgba(104, 194, 88, 0.34)', rng);
+        _drawHorizonRidge(ctx, w, h, h * 0.83, compact ? 10 : 26,
+            'rgba(74, 162, 64, 0.40)', rng);
+        break;
+      case WorldThemeId.city:
+        _drawSkySun(ctx, w * 0.80, h * 0.22, compact ? 16 : 46, '#ffd278');
+        // Two-layer distant city skyline silhouettes (skyscrapers + water towers + antennas).
+        final int backCount = compact ? 10 : 22;
+        final double btw = w / backCount;
+        ctx.fillStyle = 'rgba(34, 30, 68, 0.44)'.toJS;
+        for (int i = 0; i < backCount; i++) {
+          final double th = h * (0.28 + rng.nextDouble() * 0.34);
+          ctx.fillRect(i * btw, h - th, btw * 0.90, th);
+        }
+        ctx.fillStyle = 'rgba(20, 22, 46, 0.58)'.toJS;
+        for (int i = 0; i < backCount; i++) {
+          final double bx = i * btw + btw * 0.12;
+          final double th = h * (0.18 + rng.nextDouble() * 0.28);
+          final double bw = btw * 0.82;
+          ctx.fillRect(bx, h - th, bw, th);
+          if (i % 3 == 0) {
+            ctx.fillRect(bx + bw * 0.48, h - th - (compact ? 10 : 28), 2,
+                compact ? 10 : 28);
+          }
+        }
         break;
     }
   }
@@ -955,6 +1093,38 @@ class WorldGenerator {
           'trim': '#ffd238',
           'rivet': '#fff099',
           'accent': '#4fd974',
+        };
+      case _BedrockStyle.coralBasalt:
+        return {
+          'top': '#2a6f97',
+          'bottom': '#133c55',
+          'trim': '#48cae4',
+          'rivet': '#90e0ef',
+          'accent': '#ff758f',
+        };
+      case _BedrockStyle.sandstoneTomb:
+        return {
+          'top': '#d8a65a',
+          'bottom': '#8a5a26',
+          'trim': '#ffd166',
+          'rivet': '#fff0a8',
+          'accent': '#e07a38',
+        };
+      case _BedrockStyle.barnStone:
+        return {
+          'top': '#a87c56',
+          'bottom': '#5e3c23',
+          'trim': '#f4a261',
+          'rivet': '#ffe0a3',
+          'accent': '#e63946',
+        };
+      case _BedrockStyle.subwayConcrete:
+        return {
+          'top': '#5c677d',
+          'bottom': '#2b3242',
+          'trim': '#ff4dc4',
+          'rivet': '#5ce6ff',
+          'accent': '#ffbe2e',
         };
     }
   }
@@ -1415,11 +1585,17 @@ class WorldGenerator {
 
     // White wooden garden picket fence stretches!
     _drawPicketFence(ctx, heights, step, w * 0.08, w * 0.21);
-    _drawPicketFence(ctx, heights, step, w * 0.47, w * 0.58);
+    _drawPicketFence(ctx, heights, step, w * 0.50, w * 0.59);
 
-    // HERO CENTERPIECE: Crooked Multi-Story Colorful Wooden Villa + Spotted Horse on Porch!
+    // HERO CENTERPIECE: Crooked Multi-Story Colorful Wooden Villa + Spotted Horse + Pippi's Monkey!
     _drawCrookedVilla(ctx, villaX, villaGroundY + 6.0);
     _drawSpottedHorse(ctx, villaX + 112, villaGroundY - 2.0, 1.0);
+    _drawVillaMonkey(ctx, villaX + 118, villaGroundY - 91.0, 1.15,
+        facingLeft: true);
+    final double carX = villaX + 210.0;
+    _drawVillaHypercar(
+        ctx, carX, _sampleHeight(heights, carX, step) + 2.0, 1.08,
+        facingLeft: true);
 
     // GIMMICK 2: Giant Gnarled Lemonade/Soda Tree with dangling glass bottles & hollow hideout!
     final double treeX = w * (0.64 + rng.nextDouble() * 0.04);
@@ -1760,6 +1936,294 @@ class WorldGenerator {
     ctx.moveTo(35, -47);
     ctx.lineTo(38, -56);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  /// Draws Pippi-style cheeky squirrel monkey wearing a blue vest and yellow
+  /// straw boater hat, anchored at bottom-center ([x], [baseY]).
+  static void _drawVillaMonkey(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = true,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Long playful curled squirrel-monkey tail with dark tuft tip.
+    ctx.strokeStyle = '#241406'.toJS;
+    ctx.lineWidth = 6.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-7, -10);
+    ctx.quadraticCurveTo(-24, -10, -25, -26);
+    ctx.quadraticCurveTo(-25, -39, -15, -36);
+    ctx.stroke();
+    ctx.strokeStyle = '#9a5b28'.toJS;
+    ctx.lineWidth = 3.4;
+    ctx.stroke();
+    ctx.fillStyle = '#3b1e08'.toJS;
+    ctx.beginPath();
+    ctx.arc(-14, -36, 2.8, 0, pi * 2.0);
+    ctx.fill();
+
+    // Agile little monkey feet & tan legs gripping the perch.
+    ctx.fillStyle = '#f2c18d'.toJS;
+    ctx.strokeStyle = '#2e1607'.toJS;
+    ctx.lineWidth = 2.0;
+    for (final double fx in const [-6.0, 6.0]) {
+      ctx.beginPath();
+      ctx.ellipse(fx, -2, 5.2, 2.8, 0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Fur body dressed in Pippi monkey's bright blue waistcoat + gold buttons!
+    ctx.fillStyle = '#9a5b28'.toJS;
+    ctx.strokeStyle = '#2e1607'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 10.5, 11.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#2563eb'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.roundRect(-8.5, -23, 17, 15, 5.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#facc15'.toJS;
+    for (final double by in const [-18.5, -13.0]) {
+      ctx.beginPath();
+      ctx.arc(3.5, by, 1.4, 0, pi * 2.0);
+      ctx.fill();
+    }
+
+    // Waving front monkey arm + little tan hand.
+    ctx.strokeStyle = '#2e1607'.toJS;
+    ctx.lineWidth = 5.4;
+    ctx.beginPath();
+    ctx.moveTo(6, -18);
+    ctx.quadraticCurveTo(15, -22, 16, -31);
+    ctx.stroke();
+    ctx.strokeStyle = '#9a5b28'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.stroke();
+    ctx.fillStyle = '#f2c18d'.toJS;
+    ctx.strokeStyle = '#2e1607'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(16, -32, 3.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Big round monkey ears.
+    for (final double ex in const [-10.0, 9.5]) {
+      ctx.fillStyle = '#9a5b28'.toJS;
+      ctx.strokeStyle = '#2e1607'.toJS;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(ex, -34, 4.4, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f2c18d'.toJS;
+      ctx.beginPath();
+      ctx.arc(ex, -34, 2.3, 0, pi * 2.0);
+      ctx.fill();
+    }
+
+    // Squirrel-monkey head with cream-white facial mask & cute dark muzzle!
+    ctx.fillStyle = '#9a5b28'.toJS;
+    ctx.strokeStyle = '#2e1607'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(1, -33, 9.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cream face mask.
+    ctx.fillStyle = '#fff5df'.toJS;
+    ctx.beginPath();
+    ctx.arc(-1, -34, 4.6, 0, pi * 2.0);
+    ctx.arc(5, -34, 4.6, 0, pi * 2.0);
+    ctx.ellipse(2, -29, 6.2, 4.5, 0, 0, pi * 2.0);
+    ctx.fill();
+
+    // Dark expressive muzzle, rosy smile & mischievous eyes!
+    ctx.fillStyle = '#4a2c16'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(3.5, -28.5, 4.4, 3.0, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(-0.5, -34.2, 2.2, 0, pi * 2.0);
+    ctx.arc(5.5, -34.2, 2.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(0.0, -34.2, 1.2, 0, pi * 2.0);
+    ctx.arc(6.0, -34.2, 1.2, 0, pi * 2.0);
+    ctx.fill();
+
+    // Iconic yellow straw boater hat with red ribbon tilted cheekily on head!
+    ctx.save();
+    ctx.translate(1, -41);
+    ctx.rotate(-0.12);
+    ctx.fillStyle = '#fde047'.toJS;
+    ctx.strokeStyle = '#78350f'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12.5, 3.2, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-7, -7, 14, 7, 2.5.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.fillRect(-7, -2.5, 14, 2.5);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  /// Draws a sleek orange-and-carbon Swedish-style mid-engine hypercar
+  /// with a teardrop wraparound canopy and swan-neck wing.
+  static void _drawVillaHypercar(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Top-mounted swan-neck carbon rear wing!
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.strokeStyle = '#090d14'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.fillRect(-46, -34, 4, 14);
+    ctx.beginPath();
+    ctx.moveTo(-60, -37);
+    ctx.lineTo(-34, -34);
+    ctx.lineTo(-36, -30);
+    ctx.lineTo(-58, -32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ff6b1a'.toJS;
+    ctx.fillRect(-60, -38, 4, 8);
+
+    // Low teardrop sculpted orange hypercar body!
+    final CanvasGradient bodyGrad = ctx.createLinearGradient(-56, -28, 58, -4);
+    bodyGrad.addColorStop(0.0, '#ff8a3d');
+    bodyGrad.addColorStop(0.55, '#f95a0c');
+    bodyGrad.addColorStop(1.0, '#c2410c');
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = '#1e1b18'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-54, -8);
+    ctx.lineTo(-56, -22);
+    ctx.quadraticCurveTo(-24, -27, -4, -28);
+    ctx.quadraticCurveTo(22, -26, 48, -19);
+    ctx.quadraticCurveTo(60, -15, 58, -7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Exposed carbon-fiber lower front splitter, side skirt & rear diffuser.
+    ctx.fillStyle = '#111827'.toJS;
+    ctx.fillRect(-55, -10, 114, 4.5);
+    ctx.beginPath();
+    ctx.moveTo(48, -10);
+    ctx.lineTo(62, -7.5);
+    ctx.lineTo(48, -5.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Fighter-jet wraparound glass cockpit canopy!
+    final CanvasGradient glassGrad = ctx.createLinearGradient(-22, -37, 24, -18);
+    glassGrad.addColorStop(0.0, '#0f172a');
+    glassGrad.addColorStop(0.55, '#334155');
+    glassGrad.addColorStop(1.0, '#93c5fd');
+    ctx.fillStyle = glassGrad;
+    ctx.strokeStyle = '#090d14'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-26, -24);
+    ctx.quadraticCurveTo(-12, -39, 6, -37);
+    ctx.quadraticCurveTo(22, -35, 32, -21);
+    ctx.quadraticCurveTo(10, -18, -26, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Glossy diagonal windshield glare + signature dihedral door seam.
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(10, -33);
+    ctx.lineTo(22, -24);
+    ctx.stroke();
+
+    // Deep sculpted carbon side air intake scoop & dihedral door line.
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-22, -21);
+    ctx.lineTo(-4, -22);
+    ctx.lineTo(-8, -12);
+    ctx.lineTo(-24, -13);
+    ctx.closePath();
+    ctx.fill();
+
+    // Swept LED headlight blade & red rear tail-light accent.
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(42, -17);
+    ctx.lineTo(54, -14);
+    ctx.lineTo(48, -12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ef4444'.toJS;
+    ctx.fillRect(-55, -20, 4, 7);
+
+    // Twin 5-spoke carbon hypercar wheels with orange brake calipers!
+    for (final double wx in const [-33.0, 34.0]) {
+      const double wy = -10.0;
+      ctx.fillStyle = '#0f172a'.toJS;
+      ctx.strokeStyle = '#05070a'.toJS;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 10.5, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#cbd5e1'.toJS;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 6.2, 0, pi * 2.0);
+      ctx.fill();
+      // 5 spoke cutouts.
+      ctx.strokeStyle = '#1e293b'.toJS;
+      ctx.lineWidth = 1.6;
+      for (int s = 0; s < 5; s++) {
+        final double a = s * (2 * pi / 5.0);
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + cos(a) * 6.0, wy + sin(a) * 6.0);
+        ctx.stroke();
+      }
+      // Signature orange brake caliper glint!
+      ctx.fillStyle = '#ff6b1a'.toJS;
+      ctx.beginPath();
+      ctx.arc(wx + 2.2, wy - 2.0, 2.2, 0, pi * 2.0);
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 
@@ -3243,6 +3707,10 @@ class WorldGenerator {
       }
     }
 
+    // Hero Polar Landmark: Santa's ornate gold-and-crimson sleigh led by 3
+    // leaping jingle-bell reindeer (with Rudolph up front) soaring across the aurora sky!
+    _drawGlacierSantaSleigh(ctx, w * 0.62, h * 0.14, 1.02, facingLeft: false);
+
     // THEMATIC INDESTRUCTIBLE BEDROCK (7 CLEAR SECTIONS):
     // 1-3. Faceted diamond-ice crystal pillars locked in steel frames!
     for (final double frac in const [0.18, 0.50, 0.84]) {
@@ -3291,6 +3759,341 @@ class WorldGenerator {
       h: 28,
       style: _BedrockStyle.frostCrystal,
     );
+  }
+
+  /// Draws Santa's ornate gold-trimmed crimson sleigh overflowing with toys,
+  /// candy canes & gift boxes, pulled by three galloping jingle-bell reindeer
+  /// (with red-nosed Rudolph in the lead) across the glacier aurora sky.
+  static void _drawGlacierSantaSleigh(
+    CanvasRenderingContext2D ctx,
+    double cx,
+    double y,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(cx, y);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+    ctx.rotate(-0.07);
+
+    // 1. Magical glittering gold stardust trail streaming behind the sleigh!
+    for (final List<double> star in const [
+      [-172.0, 4.0, 5.2],
+      [-156.0, -6.0, 3.8],
+      [-146.0, 12.0, 4.6],
+      [-126.0, 18.0, 3.2],
+      [-186.0, -2.0, 3.0],
+    ]) {
+      final double sx = star[0];
+      final double sy = star[1];
+      final double sr = star[2];
+      ctx.fillStyle = '#fef08a'.toJS;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - sr);
+      ctx.lineTo(sx + sr * 0.35, sy - sr * 0.35);
+      ctx.lineTo(sx + sr, sy);
+      ctx.lineTo(sx + sr * 0.35, sy + sr * 0.35);
+      ctx.lineTo(sx, sy + sr);
+      ctx.lineTo(sx - sr * 0.35, sy + sr * 0.35);
+      ctx.lineTo(sx - sr, sy);
+      ctx.lineTo(sx - sr * 0.35, sy - sr * 0.35);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 2. Flowing leather reins & jingle-bell harnesses linking Santa to all 3 reindeer!
+    ctx.strokeStyle = '#92400e'.toJS;
+    ctx.lineWidth = 2.2;
+    for (final List<double> reinEnd in const [
+      [18.0, -14.0],
+      [76.0, -22.0],
+      [134.0, -30.0],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(-42, -26);
+      ctx.quadraticCurveTo(
+          (-42 + reinEnd[0]) * 0.5, -6, reinEnd[0], reinEnd[1]);
+      ctx.stroke();
+    }
+
+    // 3. Three staggered galloping reindeer (Wheel, Dasher & glowing red-nosed lead Rudolph)!
+    const List<List<double>> team = [
+      [12.0, 2.0, 0.0],
+      [68.0, -7.0, 0.0],
+      [126.0, -16.0, 1.0],
+    ];
+    for (final List<double> r in team) {
+      final double rx = r[0];
+      final double ry = r[1];
+      final bool isLead = r[2] > 0.5;
+      ctx.save();
+      ctx.translate(rx, ry);
+
+      // Leaping front & hind reindeer legs + dark hooves.
+      ctx.strokeStyle = '#3b200c'.toJS;
+      ctx.lineWidth = 6.2;
+      ctx.lineCap = 'round';
+      for (final List<double> leg in const [
+        [-12.0, -2.0, -24.0, 10.0],
+        [-8.0, -2.0, -18.0, 13.0],
+        [10.0, -4.0, 22.0, 6.0],
+        [14.0, -4.0, 26.0, 2.0],
+      ]) {
+        ctx.strokeStyle = '#3b200c'.toJS;
+        ctx.lineWidth = 6.2;
+        ctx.beginPath();
+        ctx.moveTo(leg[0], leg[1]);
+        ctx.lineTo(leg[2], leg[3]);
+        ctx.stroke();
+        ctx.strokeStyle = '#8b5a2b'.toJS;
+        ctx.lineWidth = 3.4;
+        ctx.stroke();
+      }
+
+      // Sleek chestnut-brown torso + white fluffy scut tail & cream chest!
+      ctx.fillStyle = '#f8fafc'.toJS;
+      ctx.beginPath();
+      ctx.ellipse(-20, -10, 5.5, 3.2, -0.5, 0, pi * 2.0);
+      ctx.fill();
+
+      ctx.fillStyle = '#9c6230'.toJS;
+      ctx.strokeStyle = '#3b200c'.toJS;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, -8, 19, 10, -0.1, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+
+      // Festive red & green saddle blanket + jingle bell collar!
+      ctx.fillStyle = '#dc2626'.toJS;
+      ctx.fillRect(-8, -17, 14, 9);
+      ctx.strokeRect(-8, -17, 14, 9);
+      ctx.fillStyle = '#16a34a'.toJS;
+      ctx.fillRect(-8, -12, 14, 4);
+
+      // Upright reindeer neck + harness collar studded with gold jingle bells.
+      ctx.strokeStyle = '#3b200c'.toJS;
+      ctx.lineWidth = 10.5;
+      ctx.beginPath();
+      ctx.moveTo(12, -10);
+      ctx.lineTo(20, -24);
+      ctx.stroke();
+      ctx.strokeStyle = '#9c6230'.toJS;
+      ctx.lineWidth = 6.8;
+      ctx.stroke();
+
+      ctx.strokeStyle = '#dc2626'.toJS;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(9, -15);
+      ctx.lineTo(21, -17);
+      ctx.stroke();
+      ctx.fillStyle = '#facc15'.toJS;
+      for (final double bx in const [11.5, 16.0, 20.5]) {
+        ctx.beginPath();
+        ctx.arc(bx, -14, 2.1, 0, pi * 2.0);
+        ctx.fill();
+      }
+
+      // Branching golden-cream antlers!
+      ctx.strokeStyle = '#4a2c11'.toJS;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(19, -29);
+      ctx.quadraticCurveTo(16, -42, 8, -46);
+      ctx.moveTo(15, -36);
+      ctx.lineTo(22, -44);
+      ctx.moveTo(12, -41);
+      ctx.lineTo(14, -49);
+      ctx.stroke();
+      ctx.strokeStyle = '#fde68a'.toJS;
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+
+      // Reindeer head, perky ear, bright eye & glowing red Rudolph nose!
+      ctx.fillStyle = '#a86f38'.toJS;
+      ctx.strokeStyle = '#3b200c'.toJS;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(23, -25, 9, 6.2, 0.15, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff'.toJS;
+      ctx.beginPath();
+      ctx.arc(23.5, -26.5, 2.2, 0, pi * 2.0);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a'.toJS;
+      ctx.beginPath();
+      ctx.arc(24.2, -26.5, 1.1, 0, pi * 2.0);
+      ctx.fill();
+      if (isLead) {
+        // Soft red Rudolph glow halo + shiny ruby nose!
+        ctx.fillStyle = 'rgba(255, 64, 96, 0.42)'.toJS;
+        ctx.beginPath();
+        ctx.arc(32, -24, 6.2, 0, pi * 2.0);
+        ctx.fill();
+        ctx.fillStyle = '#ff2244'.toJS;
+        ctx.strokeStyle = '#7f1d1d'.toJS;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(32, -24, 3.2, 0, pi * 2.0);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#1e1b18'.toJS;
+        ctx.beginPath();
+        ctx.arc(31, -24, 2.3, 0, pi * 2.0);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 4. Overflowing gift sack, wrapped presents & peppermint candy cane in sleigh back!
+    ctx.fillStyle = '#b45309'.toJS;
+    ctx.strokeStyle = '#451a03'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(-104, -36, 23, 20, -0.15, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    // Colorful wrapped gifts poking out above toy sack!
+    ctx.fillStyle = '#16a34a'.toJS;
+    ctx.fillRect(-124, -56, 18, 18);
+    ctx.strokeRect(-124, -56, 18, 18);
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.fillRect(-117, -56, 4, 18);
+    ctx.fillRect(-124, -49, 18, 4);
+
+    ctx.fillStyle = '#3b82f6'.toJS;
+    ctx.fillRect(-104, -60, 16, 16);
+    ctx.strokeRect(-104, -60, 16, 16);
+    ctx.fillStyle = '#ef4444'.toJS;
+    ctx.fillRect(-98, -60, 4, 16);
+    // Candy cane hook curving out of sack.
+    ctx.strokeStyle = '#ffffff'.toJS;
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-88, -36);
+    ctx.lineTo(-84, -62);
+    ctx.arc(-89, -62, 5.0, 0, pi, true);
+    ctx.stroke();
+    ctx.strokeStyle = '#ef4444'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    // 5. Jolly Santa Claus holding the reins!
+    ctx.save();
+    ctx.translate(-68, -28);
+    // Red coat torso + black belt + gold buckle.
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.strokeStyle = '#450a0a'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 17, 16, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#111827'.toJS;
+    ctx.fillRect(-16, -2, 32, 5.5);
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.fillRect(-3, -3, 7, 7);
+    // Rosy Santa head + fluffy white beard & red pom-pom hat!
+    ctx.fillStyle = '#fecaca'.toJS;
+    ctx.strokeStyle = '#450a0a'.toJS;
+    ctx.beginPath();
+    ctx.arc(1, -19, 10, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-9, -18);
+    ctx.quadraticCurveTo(2, -1, 13, -16);
+    ctx.quadraticCurveTo(3, -12, -9, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Red floppy Santa hat + white trim + pom-pom.
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-9, -24);
+    ctx.quadraticCurveTo(-2, -38, -16, -34);
+    ctx.quadraticCurveTo(-4, -28, 10, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.roundRect(-10, -27, 21, 5.5, 3.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-16, -34, 3.8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    // Mittened hand reaching forward onto reins!
+    ctx.fillStyle = '#16a34a'.toJS;
+    ctx.beginPath();
+    ctx.arc(18, -4, 4.8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 6. Ornate Crimson & Gold Carved Sleigh Hull + Swirling Golden Runners!
+    // Golden runners & scroll stanchions beneath sleigh!
+    ctx.strokeStyle = '#854d0e'.toJS;
+    ctx.lineWidth = 6.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-142, 12);
+    ctx.lineTo(-26, 12);
+    ctx.quadraticCurveTo(-6, 12, -4, -4);
+    ctx.moveTo(-120, 12);
+    ctx.lineTo(-114, -4);
+    ctx.moveTo(-54, 12);
+    ctx.lineTo(-48, -4);
+    ctx.stroke();
+    ctx.strokeStyle = '#facc15'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+
+    // Crimson sleigh body with gold scalloped scrollwork & glowing front brass lantern!
+    final CanvasGradient sleighGrad = ctx.createLinearGradient(-142, -36, -24, 6);
+    sleighGrad.addColorStop(0.0, '#ef4444');
+    sleighGrad.addColorStop(0.6, '#dc2626');
+    sleighGrad.addColorStop(1.0, '#991b1b');
+    ctx.fillStyle = sleighGrad;
+    ctx.strokeStyle = '#450a0a'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-142, -36);
+    ctx.quadraticCurveTo(-132, 6, -112, 4);
+    ctx.lineTo(-34, 4);
+    ctx.quadraticCurveTo(-18, 2, -20, -24);
+    ctx.quadraticCurveTo(-36, -28, -44, -14);
+    ctx.lineTo(-86, -14);
+    ctx.quadraticCurveTo(-112, -42, -142, -36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gold decorative sleigh trim rail!
+    ctx.strokeStyle = '#fde047'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-138, -32);
+    ctx.quadraticCurveTo(-110, -37, -86, -12);
+    ctx.lineTo(-42, -12);
+    ctx.quadraticCurveTo(-34, -24, -22, -22);
+    ctx.stroke();
+
+    // Warm glowing brass lantern hanging from the sleigh bow!
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.strokeStyle = '#854d0e'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.fillRect(-19, -18, 8, 11);
+    ctx.strokeRect(-19, -18, 8, 11);
+
+    ctx.restore();
   }
 
   static void _drawFrozenShip(CanvasRenderingContext2D ctx, double x, double y) {
@@ -4221,10 +5024,12 @@ class WorldGenerator {
       _drawMoonAsteroid(ctx, a[0], a[1], a[2], a[3]);
     }
 
-    // GIMMICK 1: Retro Red-and-White Cartoon Rocket Ship standing on a launchpad!
+    // GIMMICK 1: Towering Apollo Saturn V Rocket on the central titanium launchpad
+    // + Retro Red-and-White Rocket Ship on the left outpost!
     final double rocketX = w * 0.50;
     final double rocketY = _sampleHeight(heights, rocketX, step) + 4.0;
-    _drawLunarRocket(ctx, rocketX, rocketY);
+    _drawSaturnVRocket(ctx, rocketX, rocketY, 1.0);
+    _drawLunarRocket(ctx, w * 0.065, _sampleHeight(heights, w * 0.065, step) + 4.0);
 
     // GIMMICK 2: 2 Glass-Domed Lunar Colony Habitats + Moon Rover + Radar Dishes + Flag!
     final double dome1X = w * 0.24;
@@ -4366,6 +5171,223 @@ class WorldGenerator {
     ctx.arc(0, -82, 13, 0, 2 * pi);
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+  }
+
+  /// Draws a towering Apollo Saturn V rocket with 5 F-1 engine nozzles,
+  /// iconic black-and-white roll patterns, vertical "USA" stencil, tapered
+  /// interstage, Apollo command/service module, and launch escape tower.
+  static void _drawSaturnVRocket(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale,
+  ) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale, scale);
+
+    // 1. Five heavy steel F-1 rocket engine bells along the bottom skirt!
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.4;
+    for (final double ex in const [-23.0, -11.5, 0.0, 11.5, 23.0]) {
+      final CanvasGradient nozGrad =
+          ctx.createLinearGradient(ex - 6, -12, ex + 6, 8);
+      nozGrad.addColorStop(0.0, '#64748b');
+      nozGrad.addColorStop(0.6, '#334155');
+      nozGrad.addColorStop(1.0, '#1e293b');
+      ctx.fillStyle = nozGrad;
+      ctx.beginPath();
+      ctx.moveTo(ex - 4.0, -12);
+      ctx.lineTo(ex + 4.0, -12);
+      ctx.lineTo(ex + 7.2, 6);
+      ctx.lineTo(ex - 7.2, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Center & outer F-1 delta stabilizer tail fins!
+    ctx.fillStyle = '#111827'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-31, -64);
+    ctx.lineTo(-56, -4);
+    ctx.lineTo(-32, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(31, -64);
+    ctx.lineTo(56, -4);
+    ctx.lineTo(32, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // White fairing highlight stripes on the left/right tail fins.
+    ctx.fillStyle = '#f8fafc'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-32, -52);
+    ctx.lineTo(-47, -11);
+    ctx.lineTo(-33, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(32, -52);
+    ctx.lineTo(47, -11);
+    ctx.lineTo(33, -14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp metallic cylinder shading helper gradient across rocket stages.
+    final CanvasGradient bodyGrad = ctx.createLinearGradient(-34, 0, 34, 0);
+    bodyGrad.addColorStop(0.0, '#ffffff');
+    bodyGrad.addColorStop(0.55, '#eef2f7');
+    bodyGrad.addColorStop(1.0, '#cbd5e1');
+
+    // 2. S-IC First Stage (-180 .. -10) with flared aft engine skirt (-34 .. -10).
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(-30, -180);
+    ctx.lineTo(30, -180);
+    ctx.lineTo(30, -34);
+    ctx.lineTo(35, -10);
+    ctx.lineTo(-35, -10);
+    ctx.lineTo(-30, -34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Lower & upper S-IC black-and-white roll pattern panels!
+    ctx.fillStyle = '#111827'.toJS;
+    ctx.fillRect(-30, -76, 16, 42);
+    ctx.fillRect(14, -76, 16, 42);
+    ctx.fillRect(-33, -34, 18, 24);
+    ctx.fillRect(15, -34, 18, 24);
+    ctx.fillRect(-10, -180, 20, 26);
+
+    // Classic vertical red/navy USA stencil + mini US flag banner on S-IC!
+    ctx.save();
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.font = '900 12px "Arial Black", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('U', 0, -140);
+    ctx.fillText('S', 0, -126);
+    ctx.fillText('A', 0, -112);
+    // Tiny crisp red-white-blue flag emblem below USA.
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(-9, -98, 18, 11);
+    ctx.strokeRect(-9, -98, 18, 11);
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.fillRect(-9, -96, 18, 2.2);
+    ctx.fillRect(-9, -91, 18, 2.2);
+    ctx.fillStyle = '#1d4ed8'.toJS;
+    ctx.fillRect(-9, -98, 8, 6);
+    ctx.restore();
+
+    // Dark interstage ring (-196 .. -180).
+    ctx.fillStyle = '#1f2937'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.fillRect(-30, -196, 60, 16);
+    ctx.strokeRect(-30, -196, 60, 16);
+
+    // 3. S-II Second Stage (-280 .. -196) + Tapered S-IVB Interstage (-304 .. -280).
+    ctx.fillStyle = bodyGrad;
+    ctx.fillRect(-28, -280, 56, 84);
+    ctx.strokeRect(-28, -280, 56, 84);
+    ctx.fillStyle = '#111827'.toJS;
+    ctx.fillRect(-28, -212, 56, 14);
+    ctx.fillRect(-28, -280, 14, 14);
+    ctx.fillRect(14, -280, 14, 14);
+
+    // Conical S-II -> S-IVB adapter frustum.
+    ctx.fillStyle = '#111827'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-28, -280);
+    ctx.lineTo(-19, -304);
+    ctx.lineTo(19, -304);
+    ctx.lineTo(28, -280);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-10, -280);
+    ctx.lineTo(-7, -304);
+    ctx.lineTo(7, -304);
+    ctx.lineTo(10, -280);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. S-IVB Third Stage (-354 .. -304) with black instrument-unit ring.
+    ctx.fillStyle = bodyGrad;
+    ctx.fillRect(-19, -354, 38, 50);
+    ctx.strokeRect(-19, -354, 38, 50);
+    ctx.fillStyle = '#111827'.toJS;
+    ctx.fillRect(-19, -316, 10, 12);
+    ctx.fillRect(9, -316, 10, 12);
+    ctx.fillRect(-19, -354, 38, 10);
+
+    // 5. Apollo Service Module (-382 .. -354), Command Module (-402 .. -382),
+    // and needle Launch Escape System tower (-446 .. -402)!
+    ctx.fillStyle = '#94a3b8'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-19, -354);
+    ctx.lineTo(-14, -382);
+    ctx.lineTo(14, -382);
+    ctx.lineTo(19, -354);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Metallic Apollo Command Module cone.
+    ctx.fillStyle = '#e2e8f0'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-14, -382);
+    ctx.lineTo(-5, -402);
+    ctx.lineTo(5, -402);
+    ctx.lineTo(14, -382);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Launch Escape System lattice truss & pointed tip!
+    ctx.strokeStyle = '#dc2626'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-6, -402);
+    ctx.lineTo(-3, -424);
+    ctx.moveTo(6, -402);
+    ctx.lineTo(3, -424);
+    ctx.moveTo(-5, -412);
+    ctx.lineTo(5, -412);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-4.5, -422);
+    ctx.lineTo(0, -446);
+    ctx.lineTo(4.5, -422);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Vertical dark umbilical fuel line & crisp section seam accent.
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(22, -18);
+    ctx.lineTo(22, -196);
+    ctx.stroke();
+
     ctx.restore();
   }
 
@@ -5899,7 +6921,9 @@ class WorldGenerator {
     ctx.scale(0.32, 0.32);
     _drawCrookedVilla(ctx, 0, 0);
     _drawSpottedHorse(ctx, 114, -4, 1.15);
+    _drawVillaMonkey(ctx, 118, -97.0, 1.40, facingLeft: true);
     ctx.restore();
+    _drawVillaHypercar(ctx, w * 0.80, h * 0.86, 0.34, facingLeft: true);
   }
 
   static void _drawPreviewSpooky(CanvasRenderingContext2D ctx, double w, double h) {
@@ -5964,6 +6988,7 @@ class WorldGenerator {
         turfOutline: '#2a75b8');
     _drawIgloo(ctx, w * 0.46, h * 0.60, 0.55);
     _drawSnowman(ctx, w * 0.70, h * 0.60, 0.55);
+    _drawGlacierSantaSleigh(ctx, w * 0.49, h * 0.24, 0.38, facingLeft: false);
   }
 
   static void _drawPreviewCandy(CanvasRenderingContext2D ctx, double w, double h) {
@@ -5977,9 +7002,10 @@ class WorldGenerator {
   static void _drawPreviewLunar(CanvasRenderingContext2D ctx, double w, double h) {
     _drawMoonAsteroid(ctx, w * 0.5, h * 0.78, 66, 26);
     _drawMoonAsteroid(ctx, w * 0.20, h * 0.34, 22, 13);
+    _drawSaturnVRocket(ctx, w * 0.52, h * 0.72, 0.20);
     ctx.save();
-    ctx.translate(w * 0.52, h * 0.64);
-    ctx.scale(0.36, 0.36);
+    ctx.translate(w * 0.26, h * 0.70);
+    ctx.scale(0.26, 0.26);
     _drawLunarRocket(ctx, 0, 0);
     ctx.restore();
   }
@@ -6036,5 +7062,4218 @@ class WorldGenerator {
     );
     _drawStrangeTotemColumn(ctx, w * 0.28, h * 0.90, 3);
     _drawStrangeMoaiFrogIdol(ctx, w * 0.72, h * 0.88, 0.42, facingLeft: true);
+  }
+
+  // =========================================================================
+  // 9. OCEAN / REEF / SUNKEN SHIP (2080x900) + BOTTOM WATER HAZARD
+  // =========================================================================
+
+  static void drawOceanWater(
+    CanvasRenderingContext2D ctx,
+    double w,
+    double h,
+    double time, {
+    double detailScale = 1.0,
+  }) {
+    final double baseY = h - 22.0;
+    final double amp = 5.5;
+    final double freq = 0.018;
+    final double step = detailScale < 0.5 ? 28.0 : 16.0;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 162, 224, 0.86)'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (double x = 0; x <= w + step; x += step) {
+      final double wy = baseY + sin(x * freq + time * -2.4) * amp;
+      ctx.lineTo(x, wy);
+    }
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    for (double x = 0; x <= w + step; x += step) {
+      final double wy = baseY + sin(x * freq + time * -2.4) * amp;
+      if (x == 0) {
+        ctx.moveTo(x, wy);
+      } else {
+        ctx.lineTo(x, wy);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  static void _drawOceanSunbeams(
+    CanvasRenderingContext2D ctx,
+    double w,
+    double h,
+    double time,
+    bool compact, {
+    double detailScale = 1.0,
+  }) {
+    final int beamCount = max(3, ((compact ? 4 : 7) * detailScale).round());
+    ctx.save();
+    for (int i = 0; i < beamCount; i++) {
+      final double bx = w * (0.08 + i * (0.86 / beamCount)) +
+          sin(time * 0.45 + i * 1.3) * (compact ? 6.0 : 24.0);
+      final double topW = (compact ? 12.0 : 38.0);
+      final double botW = (compact ? 36.0 : 120.0);
+      final double sway = (compact ? 22.0 : 88.0) + sin(time * 0.35 + i) * 14.0;
+      final CanvasGradient beam = ctx.createLinearGradient(bx, 0, bx + sway, h * 0.85);
+      beam.addColorStop(0.0, 'rgba(170, 255, 245, 0.22)');
+      beam.addColorStop(0.55, 'rgba(90, 225, 235, 0.08)');
+      beam.addColorStop(1.0, 'rgba(40, 180, 210, 0.0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(bx - topW * 0.5, 0);
+      ctx.lineTo(bx + topW * 0.5, 0);
+      ctx.lineTo(bx + sway + botW * 0.5, h * 0.88);
+      ctx.lineTo(bx + sway - botW * 0.5, h * 0.88);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  static void _drawSchoolingFish(
+    CanvasRenderingContext2D ctx,
+    double w,
+    double h,
+    double time,
+    int seed,
+    bool compact, {
+    double detailScale = 1.0,
+  }) {
+    final int fishCount = max(6, ((compact ? 8 : 22) * detailScale).round());
+    const List<String> reefFishColors = [
+      'rgba(6, 42, 66, 0.36)',
+      '#ff8c42', // Clownfish orange
+      '#ffd166', // Yellow tang
+      '#4cc9f0', // Blue chromis
+      '#ff6f91', // Coral wrasse
+    ];
+    ctx.save();
+    for (int i = 0; i < fishCount; i++) {
+      final bool goRight = i < fishCount ~/ 2;
+      final double speed = (goRight ? 28.0 : -24.0) * (0.80 + (i % 4) * 0.14);
+      final double baseX = ((seed * 37 + i * 137) % w.toInt()).toDouble();
+      final double x = ((baseX + time * speed) % (w + 60.0) + (w + 60.0)) % (w + 60.0) - 30.0;
+      final double y = h * (0.18 + ((i * 0.11 + (goRight ? 0.0 : 0.16)) % 0.54)) +
+          sin(time * 2.5 + i * 0.9) * (compact ? 2.5 : 8.0);
+      final double fLen = compact ? 8.0 : (14.0 + (i % 3) * 3.5);
+      final double fH = fLen * 0.45;
+      final double dir = goRight ? 1.0 : -1.0;
+
+      final bool isSilhouette = i % 3 == 0;
+      ctx.globalAlpha = isSilhouette ? 0.42 : 0.78;
+      ctx.fillStyle = reefFishColors[isSilhouette ? 0 : (1 + (i % 4))].toJS;
+      ctx.beginPath();
+      ctx.ellipse(x, y, fLen * 0.5, fH * 0.5, 0, 0, pi * 2.0);
+      ctx.moveTo(x - dir * fLen * 0.42, y);
+      ctx.lineTo(x - dir * fLen * 0.80, y - fH * 0.58);
+      ctx.lineTo(x - dir * fLen * 0.80, y + fH * 0.58);
+      ctx.closePath();
+      ctx.fill();
+
+      if (!isSilhouette && !compact) {
+        // White clownfish stripe or bright eye dot.
+        if (i % 4 == 0) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'.toJS;
+          ctx.fillRect(x - 1.5, y - fH * 0.42, 3.0, fH * 0.84);
+        }
+        ctx.fillStyle = '#081b26'.toJS;
+        ctx.beginPath();
+        ctx.arc(x + dir * fLen * 0.25, y - fH * 0.08, 1.5, 0, pi * 2.0);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  static void _drawOceanCreatures(
+    CanvasRenderingContext2D ctx,
+    double w,
+    double h,
+    double time,
+    bool compact, {
+    double detailScale = 1.0,
+  }) {
+    if (detailScale < 0.4) return;
+    final double s = compact ? 0.46 : 1.0;
+
+    // 0. Large Majestic Blue Whale gliding through the upper underwater depths!
+    final double whaleX = ((w * 0.15 + time * 11.0) % (w + 340.0)) - 170.0;
+    final double whaleY = h * 0.21 + sin(time * 1.1) * 10.0 * s;
+    ctx.save();
+    ctx.globalAlpha = 0.90;
+    _drawCartoonWhale(ctx, whaleX, whaleY, s * 1.05, time, facingLeft: false);
+    ctx.restore();
+
+    // 1. Swimming Cartoon Purple Octopus with 6 waving tentacles!
+    final double octX = ((w * 0.22 + time * 18.0) % (w + 140.0)) - 70.0;
+    final double octY = h * 0.34 + sin(time * 2.1) * 18.0 * s;
+    _drawCartoonOctopus(ctx, octX, octY, s * 0.88, time, '#a855f7', '#3b0764');
+
+    // 2. Pulsing Spiky Pufferfish cruising mid-right water!
+    final double pufX = w - (((w * 0.30 + time * 14.0) % (w + 140.0)) - 70.0);
+    final double pufY = h * 0.46 + cos(time * 1.8) * 14.0 * s;
+    _drawCartoonPufferfish(ctx, pufX, pufY, s * 0.85, time, facingLeft: true);
+
+    // 3. Drifting Bioluminescent Jellyfish!
+    if (!compact) {
+      for (int j = 0; j < 2; j++) {
+        final double jx = w * (0.28 + j * 0.44) + sin(time * 0.7 + j * 2.0) * 28.0;
+        final double jy = h * (0.20 + j * 0.12) + cos(time * 1.6 + j) * 14.0;
+        ctx.save();
+        ctx.translate(jx, jy);
+        ctx.globalAlpha = 0.65;
+        ctx.fillStyle = (j == 0 ? '#ff85c0' : '#72efdd').toJS;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14.0, pi, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = (j == 0 ? '#ffc2e2' : '#b8fff3').toJS;
+        ctx.lineWidth = 2.0;
+        for (int t = -2; t <= 2; t++) {
+          ctx.beginPath();
+          ctx.moveTo(t * 4.5, 0);
+          ctx.quadraticCurveTo(
+              t * 4.5 + sin(time * 4.0 + t) * 5.0, 12.0, t * 5.0, 24.0);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  static void _drawOceanBubbles(
+    CanvasRenderingContext2D ctx,
+    double w,
+    double h,
+    double time,
+    int seed, {
+    double detailScale = 1.0,
+  }) {
+    final int count = max(6, (18 * detailScale).round());
+    ctx.save();
+    for (int i = 0; i < count; i++) {
+      final double bx = ((seed * 53 + i * 119) % w.toInt()).toDouble() +
+          sin(time * 2.2 + i) * 6.0;
+      final double speed = 32.0 + (i % 4) * 11.0;
+      final double by = h - (((time * speed + i * 73.0) % (h * 0.92)));
+      final double r = 2.5 + (i % 4) * 1.6;
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = '#d8ffff'.toJS;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(bx, by, r, 0, pi * 2.0);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'.toJS;
+      ctx.beginPath();
+      ctx.arc(bx - r * 0.3, by - r * 0.3, r * 0.25, 0, pi * 2.0);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /// Draws a large friendly cartoon blue/humpback whale with pleated belly,
+  /// sweeping pectoral flipper, undulating tail flukes, and blowhole bubbles.
+  static void _drawCartoonWhale(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double y,
+    double scale,
+    double time, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    final double tailBob = sin(time * 2.6) * 8.0;
+
+    // Sweeping horizontal tail flukes undulating at the back.
+    ctx.fillStyle = '#1e40af'.toJS;
+    ctx.strokeStyle = '#071630'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(-78, -4 + tailBob * 0.4);
+    ctx.quadraticCurveTo(-110, -28 + tailBob, -122, -22 + tailBob);
+    ctx.quadraticCurveTo(-102, -4 + tailBob * 0.7, -96, 2 + tailBob * 0.5);
+    ctx.quadraticCurveTo(-108, 18 + tailBob, -118, 26 + tailBob);
+    ctx.quadraticCurveTo(-96, 24 + tailBob, -76, 8 + tailBob * 0.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Small curved dorsal fin along upper back ridge.
+    ctx.fillStyle = '#1d4ed8'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-34, -30);
+    ctx.quadraticCurveTo(-48, -48, -56, -40);
+    ctx.quadraticCurveTo(-48, -28, -50, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Huge sleek whale body!
+    final CanvasGradient whaleGrad =
+        ctx.createLinearGradient(0, -44, 0, 38);
+    whaleGrad.addColorStop(0.0, '#3b82f6');
+    whaleGrad.addColorStop(0.55, '#1d4ed8');
+    whaleGrad.addColorStop(1.0, '#0f2b5b');
+    ctx.fillStyle = whaleGrad;
+    ctx.beginPath();
+    ctx.moveTo(-84, 2 + tailBob * 0.3);
+    ctx.quadraticCurveTo(-42, -44, 42, -42);
+    ctx.quadraticCurveTo(106, -40, 112, -2);
+    ctx.quadraticCurveTo(108, 34, 42, 34);
+    ctx.quadraticCurveTo(-24, 34, -84, 2 + tailBob * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Pale-blue & cream pleated baleen throat/belly!
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#dbeafe'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(114, 6);
+    ctx.quadraticCurveTo(54, 4, 8, 12);
+    ctx.quadraticCurveTo(-36, 22, -74, 14);
+    ctx.lineTo(-74, 44);
+    ctx.lineTo(116, 44);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#93c5fd'.toJS;
+    ctx.lineWidth = 1.8;
+    for (final double gy in const [15.0, 21.0, 27.0]) {
+      ctx.beginPath();
+      ctx.moveTo(104, gy - 4);
+      ctx.quadraticCurveTo(44, gy + 4, -10, gy);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Re-stroke crisp outer whale silhouette.
+    ctx.strokeStyle = '#071630'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(-84, 2 + tailBob * 0.3);
+    ctx.quadraticCurveTo(-42, -44, 42, -42);
+    ctx.quadraticCurveTo(106, -40, 112, -2);
+    ctx.quadraticCurveTo(108, 34, 42, 34);
+    ctx.quadraticCurveTo(-24, 34, -84, 2 + tailBob * 0.3);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Sweeping humpback pectoral flipper!
+    ctx.fillStyle = '#2563eb'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(14, 10);
+    ctx.quadraticCurveTo(-4, 44, -22, 52);
+    ctx.quadraticCurveTo(-2, 50, 24, 26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Friendly cartoon whale eye, smile line, barnacles & blowhole bubbles!
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(70, -6, 6.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(72, -6, 3.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.strokeStyle = '#071630'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(64, 10);
+    ctx.quadraticCurveTo(88, 12, 106, 2);
+    ctx.stroke();
+
+    // Subtle cream barnacle spots on brow & tiny blowhole bubbles.
+    ctx.fillStyle = 'rgba(219, 234, 254, 0.72)'.toJS;
+    for (final List<double> b in const [
+      [58.0, -48.0, 3.6],
+      [64.0, -58.0, 2.8],
+      [54.0, -67.0, 2.2],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(b[0], b[1] - (sin(time * 2.4 + b[0]) * 2.0), b[2], 0, pi * 2.0);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  static void _drawCartoonOctopus(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double y,
+    double scale,
+    double time,
+    String bodyColor,
+    String outlineColor,
+  ) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // 6 Waving tentacles underneath!
+    ctx.strokeStyle = outlineColor.toJS;
+    ctx.lineWidth = 7.5;
+    ctx.lineCap = 'round';
+    for (int pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = (pass == 0 ? outlineColor : bodyColor).toJS;
+      ctx.lineWidth = pass == 0 ? 8.2 : 4.8;
+      for (int i = -2; i <= 2; i++) {
+        final double wave = sin(time * 4.2 + i * 0.9) * 8.0;
+        ctx.beginPath();
+        ctx.moveTo(i * 5.0, 4);
+        ctx.quadraticCurveTo(i * 8.0 + wave, 18, i * 11.0 - wave * 0.6, 28);
+        ctx.stroke();
+      }
+    }
+
+    // Bulbous octopus head!
+    ctx.fillStyle = bodyColor.toJS;
+    ctx.strokeStyle = outlineColor.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -4, 16, 14, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cute cartoon eyes + spots.
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'.toJS;
+    ctx.beginPath();
+    ctx.arc(-6, -10, 3.2, 0, pi * 2.0);
+    ctx.arc(5, -12, 2.4, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(-5, -2, 4.2, 0, pi * 2.0);
+    ctx.arc(5, -2, 4.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#08101c'.toJS;
+    ctx.beginPath();
+    ctx.arc(-4.5, -2, 2.1, 0, pi * 2.0);
+    ctx.arc(5.5, -2, 2.1, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  static void _drawCartoonPufferfish(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double y,
+    double scale,
+    double time, {
+    bool facingLeft = false,
+  }) {
+    final double puff = 1.0 + 0.14 * (0.5 + 0.5 * sin(time * 3.0));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0) * puff, scale * puff);
+
+    // Tail fin.
+    ctx.fillStyle = '#ff9f1c'.toJS;
+    ctx.strokeStyle = '#4a2605'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-13, 0);
+    ctx.lineTo(-22, -7);
+    ctx.lineTo(-22, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Radial spiky puffer spines!
+    ctx.strokeStyle = '#5c3108'.toJS;
+    ctx.lineWidth = 2.2;
+    for (int i = 0; i < 10; i++) {
+      final double a = (2.0 * pi * i) / 10.0;
+      ctx.beginPath();
+      ctx.moveTo(cos(a) * 12, sin(a) * 12);
+      ctx.lineTo(cos(a) * 19, sin(a) * 19);
+      ctx.stroke();
+    }
+
+    // Round puffer body + cream belly!
+    ctx.fillStyle = '#ffd166'.toJS;
+    ctx.strokeStyle = '#4a2605'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff5d6'.toJS;
+    ctx.beginPath();
+    ctx.arc(2, 4, 9, 0.1, pi - 0.1);
+    ctx.fill();
+
+    // Big round eye + surprised "O" mouth!
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(6, -4, 4.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0a1018'.toJS;
+    ctx.beginPath();
+    ctx.arc(7, -4, 2.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#ff6f91'.toJS;
+    ctx.beginPath();
+    ctx.arc(12, 2, 2.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  static void _drawKelpStalk(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double height,
+    String color,
+    String outlineColor,
+  ) {
+    ctx.save();
+    for (int pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = (pass == 0 ? outlineColor : color).toJS;
+      ctx.lineWidth = pass == 0 ? 11.0 : 6.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, baseY);
+      ctx.bezierCurveTo(
+        x - 16,
+        baseY - height * 0.35,
+        x + 18,
+        baseY - height * 0.70,
+        x - 6,
+        baseY - height,
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  static void _drawGiantClamAndStarfish(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double y,
+  ) {
+    ctx.save();
+    ctx.translate(x, y);
+    // Pastel lavender-pink giant clam with gleaming pearl!
+    ctx.fillStyle = '#f48fb1'.toJS;
+    ctx.strokeStyle = '#5c1432'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 22, 12, -0.25, pi, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 22, 9, 0, 0, pi);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff9f0'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, -6, 6.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Bright orange 5-arm starfish next to clam!
+    ctx.translate(34, -4);
+    ctx.fillStyle = '#ff7b3b'.toJS;
+    ctx.strokeStyle = '#592007'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (int i = 0; i < 10; i++) {
+      final double a = (pi * 2.0 * i / 10.0) - pi * 0.5;
+      final double r = i.isEven ? 11.0 : 4.8;
+      if (i == 0) {
+        ctx.moveTo(cos(a) * r, sin(a) * r);
+      } else {
+        ctx.lineTo(cos(a) * r, sin(a) * r);
+      }
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  static void _drawDesertHeatHaze(
+    CanvasRenderingContext2D ctx,
+    double w,
+    double h,
+    double time, {
+    double detailScale = 1.0,
+  }) {
+    if (detailScale < 0.45) return;
+    ctx.save();
+    for (int band = 0; band < 3; band++) {
+      final double baseY = h * (0.64 + band * 0.08);
+      ctx.strokeStyle = 'rgba(255, 244, 195, ${0.14 - band * 0.03})'.toJS;
+      ctx.lineWidth = 4.0 + band * 2.0;
+      ctx.beginPath();
+      for (double x = 0; x <= w; x += 36.0) {
+        final double y = baseY + sin(x * 0.015 + time * 3.2 + band * 1.7) * 5.5;
+        if (x == 0) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  static void _drawDistantWindmills(
+    CanvasRenderingContext2D ctx,
+    double w,
+    double h,
+    double time,
+    bool compact, {
+    double detailScale = 1.0,
+  }) {
+    final List<List<double>> mills = compact
+        ? [
+            [w * 0.72, h * 0.74, 0.45],
+          ]
+        : [
+            [w * 0.14, h * 0.72, 0.85],
+            [w * 0.64, h * 0.75, 1.0],
+            [w * 0.88, h * 0.71, 0.72],
+          ];
+    ctx.save();
+    for (int i = 0; i < mills.length; i++) {
+      final double mx = mills[i][0];
+      final double baseY = mills[i][1];
+      final double s = mills[i][2];
+      final double towerH = (compact ? 24.0 : 72.0) * s;
+      // Steel lattice pylon tower.
+      ctx.strokeStyle = 'rgba(72, 114, 96, 0.58)'.toJS;
+      ctx.lineWidth = compact ? 1.5 : 2.6;
+      ctx.beginPath();
+      ctx.moveTo(mx - 10 * s, baseY);
+      ctx.lineTo(mx, baseY - towerH);
+      ctx.lineTo(mx + 10 * s, baseY);
+      ctx.stroke();
+
+      // Slowly turning rotor blades!
+      final double hubY = baseY - towerH;
+      final double r = (compact ? 11.0 : 32.0) * s;
+      ctx.save();
+      ctx.translate(mx, hubY);
+      ctx.rotate(time * (0.65 + i * 0.15));
+      ctx.fillStyle = 'rgba(245, 250, 255, 0.72)'.toJS;
+      for (int b = 0; b < 6; b++) {
+        ctx.rotate(pi / 3.0);
+        ctx.beginPath();
+        ctx.moveTo(0, -1.5 * s);
+        ctx.lineTo(r, -4.5 * s);
+        ctx.lineTo(r, 4.5 * s);
+        ctx.lineTo(0, 1.5 * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  static void _drawCoralCluster(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double y,
+    String fillColor,
+    String outlineColor,
+    double scale, {
+    bool brainCoral = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = fillColor.toJS;
+    ctx.strokeStyle = outlineColor.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    if (brainCoral) {
+      ctx.beginPath();
+      ctx.arc(0, -12, 24, pi, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 245, 220, 0.55)'.toJS;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(-8, -14, 7, 0.2, pi * 0.9);
+      ctx.arc(7, -15, 7, 0.1, pi * 0.9);
+      ctx.stroke();
+    } else {
+      for (final List<double> b in [
+        [0, 0, -18, -42, 11],
+        [0, 0, 0, -54, 12],
+        [0, 0, 19, -40, 10],
+      ]) {
+        ctx.beginPath();
+        ctx.moveTo(b[0] - b[4] * 0.45, b[1]);
+        ctx.quadraticCurveTo(b[2] * 0.4, b[3] * 0.55, b[2], b[3]);
+        ctx.arc(b[2], b[3], b[4] * 0.48, pi, 0);
+        ctx.quadraticCurveTo(b[2] * 0.5 + b[4] * 0.45, b[3] * 0.55,
+            b[0] + b[4] * 0.45, b[1]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  static void _drawMarbleColumnAndAmphora(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double y, {
+    bool brokenTop = true,
+    bool withAmphora = true,
+  }) {
+    ctx.save();
+    ctx.translate(x, y);
+    // Weathered cream marble column.
+    ctx.fillStyle = '#e6dec8'.toJS;
+    ctx.strokeStyle = '#3d4854'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.fillRect(-18, -110, 36, 114);
+    ctx.strokeRect(-18, -110, 36, 114);
+    // Vertical fluting lines.
+    ctx.strokeStyle = 'rgba(92, 108, 124, 0.45)'.toJS;
+    ctx.lineWidth = 2.0;
+    for (final double fx in [-9, 0, 9]) {
+      ctx.beginPath();
+      ctx.moveTo(fx, -104);
+      ctx.lineTo(fx, -4);
+      ctx.stroke();
+    }
+    // Base & capital.
+    ctx.fillStyle = '#d4cab0'.toJS;
+    ctx.strokeStyle = '#3d4854'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.fillRect(-24, -12, 48, 14);
+    ctx.strokeRect(-24, -12, 48, 14);
+    if (brokenTop) {
+      ctx.beginPath();
+      ctx.moveTo(-22, -110);
+      ctx.lineTo(-4, -124);
+      ctx.lineTo(10, -114);
+      ctx.lineTo(22, -120);
+      ctx.lineTo(22, -104);
+      ctx.lineTo(-22, -104);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (withAmphora) {
+      // Terracotta Greek amphora leaning at column base!
+      ctx.save();
+      ctx.translate(34, -14);
+      ctx.rotate(0.28);
+      ctx.fillStyle = '#d97248'.toJS;
+      ctx.strokeStyle = '#471d0c'.toJS;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 11, 16, 0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(-5, -22, 10, 8);
+      ctx.strokeRect(-5, -22, 10, 8);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /// Draws a weathered ancient sea-king marble statue draped in kelp and holding
+  /// a patina trident, partially submerged in the ocean water at ([x], [baseY]).
+  static void _drawSunkenStatue(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    double tilt = 0.0,
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.rotate(tilt);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Submerged cracked stone pedestal resting on the sea bottom.
+    final CanvasGradient pedGrad = ctx.createLinearGradient(-34, -36, 34, 0);
+    pedGrad.addColorStop(0.0, '#cbd5e1');
+    pedGrad.addColorStop(0.55, '#8fa3b3');
+    pedGrad.addColorStop(1.0, '#526575');
+    ctx.fillStyle = pedGrad;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(-34, 4);
+    ctx.lineTo(-28, -32);
+    ctx.lineTo(28, -32);
+    ctx.lineTo(34, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Pedestal cornice ledge & chisel cracks.
+    ctx.fillStyle = '#cbd5e1'.toJS;
+    ctx.fillRect(-31, -38, 62, 9);
+    ctx.strokeRect(-31, -38, 62, 9);
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-12, -29);
+    ctx.lineTo(-6, -15);
+    ctx.lineTo(-14, -4);
+    ctx.moveTo(15, -24);
+    ctx.lineTo(10, -10);
+    ctx.stroke();
+
+    // Flowing ancient marble toga robes rising from the pedestal.
+    final CanvasGradient marbleGrad =
+        ctx.createLinearGradient(-26, -145, 26, -36);
+    marbleGrad.addColorStop(0.0, '#e2e8f0');
+    marbleGrad.addColorStop(0.55, '#9fb1bf');
+    marbleGrad.addColorStop(1.0, '#64748b');
+    ctx.fillStyle = marbleGrad;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(-22, -38);
+    ctx.quadraticCurveTo(-24, -76, -19, -110);
+    ctx.lineTo(20, -110);
+    ctx.quadraticCurveTo(25, -72, 23, -38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Draped chisel robe folds & belt sashes.
+    ctx.strokeStyle = '#475569'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-12, -108);
+    ctx.quadraticCurveTo(-4, -74, -10, -40);
+    ctx.moveTo(2, -106);
+    ctx.quadraticCurveTo(10, -72, 6, -40);
+    ctx.moveTo(-18, -86);
+    ctx.quadraticCurveTo(2, -74, 20, -90);
+    ctx.stroke();
+
+    // Broken chiseled left arm stump (classic sunken ruins touch).
+    ctx.fillStyle = marbleGrad;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-19, -108);
+    ctx.lineTo(-34, -92);
+    ctx.lineTo(-28, -80);
+    ctx.lineTo(-17, -92);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Right arm raised forward holding an oxidized-bronze Poseidon Trident!
+    ctx.beginPath();
+    ctx.moveTo(18, -106);
+    ctx.lineTo(35, -122);
+    ctx.lineTo(29, -130);
+    ctx.lineTo(13, -112);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Oxidized verdigris/bronze Trident staff & 3 prongs.
+    ctx.strokeStyle = '#134e4a'.toJS;
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(33, -38);
+    ctx.lineTo(33, -162);
+    ctx.stroke();
+    ctx.strokeStyle = '#2dd4bf'.toJS;
+    ctx.lineWidth = 3.6;
+    ctx.stroke();
+    // Trident fork head.
+    ctx.strokeStyle = '#134e4a'.toJS;
+    ctx.lineWidth = 5.4;
+    ctx.beginPath();
+    ctx.moveTo(21, -158);
+    ctx.lineTo(21, -175);
+    ctx.moveTo(45, -158);
+    ctx.lineTo(45, -175);
+    ctx.moveTo(21, -158);
+    ctx.quadraticCurveTo(33, -150, 45, -158);
+    ctx.moveTo(33, -155);
+    ctx.lineTo(33, -182);
+    ctx.stroke();
+    ctx.strokeStyle = '#5eead4'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // Classical bearded marble head & spiked sea-crown.
+    ctx.fillStyle = '#cbd5e1'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(0, -128, 16, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    // Carved marble beard & wavy brow.
+    ctx.fillStyle = '#94a3b8'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-11, -123);
+    ctx.quadraticCurveTo(0, -103, 11, -123);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Three-spiked ancient sea-crown!
+    ctx.fillStyle = '#a38d4c'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-14, -140);
+    ctx.lineTo(-16, -154);
+    ctx.lineTo(-6, -145);
+    ctx.lineTo(0, -160);
+    ctx.lineTo(6, -145);
+    ctx.lineTo(16, -154);
+    ctx.lineTo(14, -140);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Draping green sea-kelp ribbons & barnacle clusters from decades underwater!
+    ctx.strokeStyle = '#10b981'.toJS;
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(-16, -108);
+    ctx.quadraticCurveTo(-24, -82, -16, -54);
+    ctx.moveTo(-26, -30);
+    ctx.quadraticCurveTo(-18, -14, -26, -2);
+    ctx.stroke();
+    ctx.fillStyle = '#fef3c7'.toJS;
+    ctx.strokeStyle = '#475569'.toJS;
+    ctx.lineWidth = 1.2;
+    for (final List<double> b in const [
+      [-14.0, -50.0, 3.0],
+      [14.0, -64.0, 2.8],
+      [18.0, -24.0, 3.2],
+      [-20.0, -18.0, 2.6],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(b[0], b[1], b[2], 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  /// Draws a large, richly detailed sunken pirate galleon shipwreck with stern
+  /// castle cabin windows, captain's wheel, cracked open hull ribs, cannons,
+  /// snapped twin masts, tattered sails, rigging ratlines, and dropped anchor.
+  static void _drawOceanShipwreck(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale,
+  ) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale, scale);
+    ctx.rotate(-0.08);
+
+    // 1. Snapped bowsprit spar & iron anchor chain dropping off the prow!
+    ctx.fillStyle = '#7c4822'.toJS;
+    ctx.strokeStyle = '#241105'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(126, -34);
+    ctx.lineTo(198, -68);
+    ctx.lineTo(203, -58);
+    ctx.lineTo(132, -20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Hanging chain & heavy rusted iron anchor down to seabed.
+    ctx.strokeStyle = '#475569'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(164, -18);
+    ctx.quadraticCurveTo(176, 8, 166, 36);
+    ctx.stroke();
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(166, 28);
+    ctx.lineTo(166, 52);
+    ctx.moveTo(156, 34);
+    ctx.lineTo(176, 34);
+    ctx.moveTo(154, 46);
+    ctx.quadraticCurveTo(166, 56, 178, 46);
+    ctx.stroke();
+
+    // 2. Twin snapped masts, yardarms, ratline shrouds & tattered sails!
+    // Main tall mast (-18) & tilted broken foremast (74).
+    ctx.strokeStyle = '#4a2a12'.toJS;
+    ctx.lineWidth = 2.0;
+    for (int r = 0; r < 6; r++) {
+      final double ry = -28.0 - r * 20.0;
+      final double hw = 26.0 - r * 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-18 - hw, ry);
+      ctx.lineTo(-18 + hw, ry);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-46, -24);
+    ctx.lineTo(-22, -148);
+    ctx.lineTo(10, -24);
+    ctx.moveTo(46, -24);
+    ctx.lineTo(74, -110);
+    ctx.lineTo(100, -24);
+    ctx.stroke();
+
+    // Main oak mast & splinters at snapped tip.
+    ctx.fillStyle = '#9c5d30'.toJS;
+    ctx.strokeStyle = '#241105'.toJS;
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(-25, -18);
+    ctx.lineTo(-23, -184);
+    ctx.lineTo(-17, -172);
+    ctx.lineTo(-11, -188);
+    ctx.lineTo(-9, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Horizontal yardarm + tattered moss-stained canvas mainsail!
+    ctx.fillStyle = '#6b3c1b'.toJS;
+    ctx.fillRect(-76, -144, 118, 9);
+    ctx.strokeRect(-76, -144, 118, 9);
+    ctx.fillStyle = 'rgba(240, 232, 206, 0.88)'.toJS;
+    ctx.strokeStyle = '#47321d'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-72, -135);
+    ctx.lineTo(36, -135);
+    ctx.quadraticCurveTo(44, -96, 30, -68);
+    ctx.lineTo(12, -78);
+    ctx.lineTo(-4, -64);
+    ctx.lineTo(-24, -84);
+    ctx.lineTo(-44, -66);
+    ctx.quadraticCurveTo(-78, -94, -72, -135);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Crow's nest lookout basket near top of mainmast!
+    ctx.fillStyle = '#5c3317'.toJS;
+    ctx.fillRect(-42, -162, 50, 16);
+    ctx.strokeRect(-42, -162, 50, 16);
+
+    // Snapped forward foremast + tattered pirate pennant!
+    ctx.save();
+    ctx.translate(74, -22);
+    ctx.rotate(0.14);
+    ctx.fillStyle = '#8c5328'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-7, 0);
+    ctx.lineTo(-5, -108);
+    ctx.lineTo(0, -96);
+    ctx.lineTo(6, -104);
+    ctx.lineTo(7, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#5c3317'.toJS;
+    ctx.fillRect(-34, -74, 68, 8);
+    ctx.strokeRect(-34, -74, 68, 8);
+    // Tattered dark pirate pennant at foremast tip.
+    ctx.fillStyle = '#1e293b'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(4, -98);
+    ctx.lineTo(44, -90);
+    ctx.lineTo(30, -82);
+    ctx.lineTo(40, -76);
+    ctx.lineTo(4, -74);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Torn-open inner wooden hull ribcage + dark sunken hold cavity!
+    ctx.fillStyle = '#291306'.toJS;
+    ctx.strokeStyle = '#1a0a02'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(-110, -24);
+    ctx.lineTo(106, -28);
+    ctx.lineTo(86, 22);
+    ctx.lineTo(-86, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Curved exposed oak hull ribs arching up from the split deck!
+    ctx.strokeStyle = '#5c3317'.toJS;
+    ctx.lineWidth = 9.0;
+    ctx.lineCap = 'round';
+    for (final double rx in const [-92.0, -64.0, -34.0, -4.0, 26.0, 56.0, 84.0]) {
+      ctx.beginPath();
+      ctx.moveTo(rx, 8);
+      ctx.quadraticCurveTo(rx + (rx < 0 ? -14 : 14), -38, rx * 0.94, -68);
+      ctx.stroke();
+    }
+
+    // 4. Raised Aft Poop-Deck Stern Castle with cabin windows, captain's wheel & gold trim!
+    ctx.fillStyle = '#7c4822'.toJS;
+    ctx.strokeStyle = '#241105'.toJS;
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(-172, -62);
+    ctx.lineTo(-88, -50);
+    ctx.lineTo(-78, -14);
+    ctx.lineTo(-158, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Ornate golden railing along poop deck!
+    ctx.strokeStyle = '#facc15'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(-172, -66);
+    ctx.lineTo(-88, -54);
+    ctx.stroke();
+    // Glowing turquoise stern cabin windows!
+    ctx.fillStyle = '#5eead4'.toJS;
+    ctx.strokeStyle = '#241105'.toJS;
+    ctx.lineWidth = 2.2;
+    for (final double wx in const [-150.0, -126.0, -104.0]) {
+      ctx.beginPath();
+      ctx.roundRect(wx - 7, -48, 14, 18, 4.0.toJS);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Tilted wooden Captain's Wheel on stern deck!
+    ctx.save();
+    ctx.translate(-92, -68);
+    ctx.strokeStyle = '#a36436'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, pi * 2.0);
+    ctx.stroke();
+    for (int s = 0; s < 6; s++) {
+      final double a = s * pi / 3.0;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(cos(a) * 15, sin(a) * 15);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 5. Large sweeping main wooden hull planking, gunports, cannons & kelp/barnacles!
+    final CanvasGradient hullGrad = ctx.createLinearGradient(0, -32, 0, 48);
+    hullGrad.addColorStop(0.0, '#a36436');
+    hullGrad.addColorStop(0.55, '#7c4822');
+    hullGrad.addColorStop(1.0, '#42220c');
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = '#241105'.toJS;
+    ctx.lineWidth = 4.0;
+    ctx.beginPath();
+    ctx.moveTo(-162, -26);
+    ctx.lineTo(164, -36);
+    ctx.quadraticCurveTo(154, 16, 118, 46);
+    ctx.lineTo(-124, 46);
+    ctx.quadraticCurveTo(-154, 18, -162, -26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Longitudinal plank seam lines across hull.
+    ctx.strokeStyle = 'rgba(36, 17, 5, 0.42)'.toJS;
+    ctx.lineWidth = 2.0;
+    for (final double py in const [-12.0, 4.0, 20.0, 34.0]) {
+      ctx.beginPath();
+      ctx.moveTo(-148, py);
+      ctx.lineTo(148, py - 6);
+      ctx.stroke();
+    }
+    // Golden trim rub-rail & black cannon gunports with protruding cannon barrels!
+    ctx.strokeStyle = '#d97706'.toJS;
+    ctx.lineWidth = 4.0;
+    ctx.beginPath();
+    ctx.moveTo(-160, -22);
+    ctx.lineTo(160, -32);
+    ctx.stroke();
+    for (final double gx in const [-68.0, -18.0, 34.0, 86.0]) {
+      const double gy = -8.0;
+      ctx.fillStyle = '#0f172a'.toJS;
+      ctx.strokeStyle = '#d97706'.toJS;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 8.5, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+      // Protruding cast-iron cannon barrel on alternating ports!
+      if (gx > -50 && gx < 60) {
+        ctx.fillStyle = '#334155'.toJS;
+        ctx.strokeStyle = '#090d14'.toJS;
+        ctx.fillRect(gx - 3, gy - 4, 16, 7);
+        ctx.strokeRect(gx - 3, gy - 4, 16, 7);
+      }
+    }
+
+    // Underwater barnacle clusters & draping green sea-kelp along the keel!
+    ctx.strokeStyle = '#10b981'.toJS;
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-120, 40);
+    ctx.quadraticCurveTo(-132, 18, -118, 2);
+    ctx.moveTo(94, 42);
+    ctx.quadraticCurveTo(106, 20, 92, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#fef3c7'.toJS;
+    ctx.strokeStyle = '#475569'.toJS;
+    ctx.lineWidth = 1.2;
+    for (final List<double> b in const [
+      [-104.0, 32.0, 3.6],
+      [-94.0, 36.0, 2.8],
+      [48.0, 30.0, 3.4],
+      [58.0, 34.0, 2.6],
+      [112.0, 22.0, 3.2],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(b[0], b[1], b[2], 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  static void _generateOcean(
+    CanvasRenderingContext2D tCtx,
+    CanvasRenderingContext2D bCtx,
+    int w,
+    int h,
+    Random rng,
+  ) {
+    final double wf = w.toDouble();
+    final double hf = h.toDouble();
+
+    // 3 Large coral & sunken-ruin landmasses with narrower open water channels between them!
+    final List<List<double>> islands = [
+      [wf * 0.16, hf * 0.72, 600, 300],
+      [wf * 0.50, hf * 0.73, 650, 290],
+      [wf * 0.84, hf * 0.71, 600, 305],
+    ];
+    for (int i = 0; i < islands.length; i++) {
+      final isl = islands[i];
+      // Darker compacted silt under warm sandy gold seabed!
+      _drawFloatingCartoonIsland(
+        tCtx,
+        cx: isl[0],
+        cy: isl[1],
+        width: isl[2],
+        height: isl[3],
+        rockTop: '#4c5c63',
+        rockBottom: '#1c2c38',
+        rockOutline: '#091521',
+        turfTop: '#f5d27a',
+        turfBottom: '#c7973e',
+        turfOutline: '#6b4714',
+      );
+      // Weathered sunken stone brick courses embedded cleanly into the seabed.
+      tCtx.save();
+      tCtx.fillStyle = '#8fa3ad'.toJS;
+      tCtx.strokeStyle = '#2d414d'.toJS;
+      tCtx.lineWidth = 2.4;
+      for (int b = -2; b <= 2; b++) {
+        tCtx.fillRect(isl[0] + b * 48 - 20, isl[1] + 22, 42, 18);
+        tCtx.strokeRect(isl[0] + b * 48 - 20, isl[1] + 22, 42, 18);
+      }
+      tCtx.restore();
+
+      _drawBedrockBlock(
+        bCtx,
+        x: isl[0] - 110,
+        y: isl[1] + 42,
+        w: 220,
+        h: 44,
+        style: _BedrockStyle.coralBasalt,
+      );
+    }
+
+    // Elevated reef ledges & sunken marble temple arches!
+    for (final List<double> plat in [
+      [wf * 0.25, hf * 0.36, 305, 105],
+      [wf * 0.51, hf * 0.28, 325, 110],
+      [wf * 0.77, hf * 0.37, 295, 102],
+    ]) {
+      _drawFloatingCartoonIsland(
+        tCtx,
+        cx: plat[0],
+        cy: plat[1],
+        width: plat[2],
+        height: plat[3],
+        rockTop: '#4f6570',
+        rockBottom: '#1e3240',
+        rockOutline: '#0b1926',
+        turfTop: '#f2ca6b',
+        turfBottom: '#bf8b32',
+        turfOutline: '#634112',
+      );
+    }
+
+    // Large richly detailed sunken pirate galleon shipwreck resting on the center reef!
+    _drawOceanShipwreck(tCtx, wf * 0.50, hf * 0.625, 1.08);
+
+    // Sunken ancient sea-king statue of seeded random size (larger by default) partially submerged IN the water channel!
+    final double statueScale = 1.08 + rng.nextDouble() * 0.84;
+    final double statueX = rng.nextBool() ? wf * 0.324 : wf * 0.676;
+    final double statueTilt = (rng.nextDouble() - 0.5) * 0.18;
+    _drawSunkenStatue(
+      tCtx,
+      statueX,
+      hf + 4.0,
+      statueScale,
+      tilt: statueTilt,
+      facingLeft: rng.nextBool(),
+    );
+
+    // Sunken ruins: broken marble fluted columns, amphorae, treasure chest, & lush coral reef!
+    _drawMarbleColumnAndAmphora(tCtx, wf * 0.09, hf * 0.59, brokenTop: true, withAmphora: true);
+    _drawMarbleColumnAndAmphora(tCtx, wf * 0.22, hf * 0.59, brokenTop: false, withAmphora: false);
+    _drawMarbleColumnAndAmphora(tCtx, wf * 0.90, hf * 0.58, brokenTop: true, withAmphora: true);
+    _drawTreasureChest(tCtx, wf * 0.78, hf * 0.57, 1.15);
+
+    // Tall swaying kelp stalks & giant pearl clams with starfish!
+    for (final List<double> k in [
+      [wf * 0.05, hf * 0.62, 118.0],
+      [wf * 0.26, hf * 0.60, 96.0],
+      [wf * 0.41, hf * 0.61, 108.0],
+      [wf * 0.59, hf * 0.61, 112.0],
+      [wf * 0.74, hf * 0.59, 98.0],
+      [wf * 0.94, hf * 0.60, 122.0],
+    ]) {
+      _drawKelpStalk(tCtx, k[0], k[1], k[2], '#2ed988', '#094a2d');
+    }
+    _drawGiantClamAndStarfish(tCtx, wf * 0.14, hf * 0.58);
+    _drawGiantClamAndStarfish(tCtx, wf * 0.85, hf * 0.57);
+
+    // Rich multicolored corals across ALL lower & upper reef tiers!
+    _drawCoralCluster(tCtx, wf * 0.07, hf * 0.60, '#ff6f91', '#59122d', 1.15);
+    _drawCoralCluster(tCtx, wf * 0.18, hf * 0.58, '#c77dff', '#3c096c', 1.05, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.28, hf * 0.60, '#ff914d', '#5e2306', 1.10);
+    _drawCoralCluster(tCtx, wf * 0.37, hf * 0.61, '#ffd166', '#5c3c08', 1.05, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.62, hf * 0.60, '#3ee8b5', '#0a4d3a', 1.20);
+    _drawCoralCluster(tCtx, wf * 0.66, hf * 0.61, '#ff6f91', '#59122d', 0.95, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.73, hf * 0.59, '#ff914d', '#5e2306', 1.05);
+    _drawCoralCluster(tCtx, wf * 0.82, hf * 0.58, '#c77dff', '#3c096c', 1.10, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.92, hf * 0.58, '#3ee8b5', '#0a4d3a', 1.05);
+
+    // Upper coral reef ledges decorated with perched corals, octopus & pufferfish!
+    _drawCoralCluster(tCtx, wf * 0.21, hf * 0.31, '#3ee8b5', '#0a4d3a', 0.92);
+    _drawCoralCluster(tCtx, wf * 0.29, hf * 0.31, '#ff6f91', '#59122d', 0.88, brainCoral: true);
+    _drawCartoonPufferfish(tCtx, wf * 0.25, hf * 0.26, 1.15, 0.4, facingLeft: false);
+
+    _drawCoralCluster(tCtx, wf * 0.47, hf * 0.23, '#ff914d', '#5e2306', 0.95);
+    _drawCoralCluster(tCtx, wf * 0.55, hf * 0.23, '#c77dff', '#3c096c', 0.90, brainCoral: true);
+    _drawCartoonOctopus(tCtx, wf * 0.51, hf * 0.19, 1.20, 0.6, '#ff5ca8', '#590d38');
+
+    _drawCoralCluster(tCtx, wf * 0.73, hf * 0.32, '#ffd166', '#5c3c08', 0.90, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.81, hf * 0.32, '#3ee8b5', '#0a4d3a', 0.92);
+  }
+
+  static void _drawPreviewOcean(CanvasRenderingContext2D ctx, double w, double h) {
+    _drawFloatingCartoonIsland(
+      ctx,
+      cx: w * 0.50,
+      cy: h * 0.68,
+      width: w * 0.78,
+      height: h * 0.30,
+      rockTop: '#4c5c63',
+      rockBottom: '#1c2c38',
+      rockOutline: '#091521',
+      turfTop: '#f5d27a',
+      turfBottom: '#c7973e',
+      turfOutline: '#6b4714',
+    );
+    _drawCoralCluster(ctx, w * 0.18, h * 0.56, '#ff6f91', '#59122d', 0.44);
+    _drawCoralCluster(ctx, w * 0.30, h * 0.58, '#c77dff', '#3c096c', 0.38, brainCoral: true);
+    _drawCoralCluster(ctx, w * 0.72, h * 0.56, '#ff914d', '#5e2306', 0.40);
+    _drawCoralCluster(ctx, w * 0.82, h * 0.58, '#3ee8b5', '#0a4d3a', 0.42, brainCoral: true);
+    _drawOceanShipwreck(ctx, w * 0.50, h * 0.55, 0.25);
+    _drawCartoonWhale(ctx, w * 0.54, h * 0.16, 0.44, 1.2, facingLeft: true);
+    _drawCartoonOctopus(ctx, w * 0.28, h * 0.35, 0.56, 0.5, '#ff5ca8', '#590d38');
+    _drawCartoonPufferfish(ctx, w * 0.78, h * 0.36, 0.56, 0.4, facingLeft: true);
+    _drawSunkenStatue(ctx, w * 0.12, h + 2.0, 0.48, tilt: -0.06, facingLeft: false);
+    drawOceanWater(ctx, w, h, 1.2, detailScale: 1.0);
+  }
+
+  // =========================================================================
+  // 10. DESERT / PYRAMID / SPHINX / MUMMIES (2704x900, +30% WIDER)
+  // =========================================================================
+
+  static void _drawObelisk(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double height,
+  ) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    final double wBot = height * 0.24;
+    final double wTop = height * 0.14;
+    ctx.fillStyle = '#e6bd70'.toJS;
+    ctx.strokeStyle = '#522c0c'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-wBot * 0.5, 0);
+    ctx.lineTo(-wTop * 0.5, -height * 0.84);
+    ctx.lineTo(0, -height);
+    ctx.lineTo(wTop * 0.5, -height * 0.84);
+    ctx.lineTo(wBot * 0.5, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Turquoise & terracotta hieroglyph inlays!
+    ctx.fillStyle = '#24a8b8'.toJS;
+    ctx.fillRect(-wTop * 0.35, -height * 0.72, wTop * 0.70, 8);
+    ctx.fillStyle = '#b84e24'.toJS;
+    for (double hy = -height * 0.58; hy < -18.0; hy += 18.0) {
+      ctx.fillRect(-4, hy, 8, 9);
+    }
+    ctx.restore();
+  }
+
+  static void _drawDesertPyramid(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double halfW,
+    double peakY, {
+    int stoneCourses = 8,
+    bool hasCapstone = true,
+  }) {
+    ctx.save();
+    final CanvasGradient pyrGrad =
+        ctx.createLinearGradient(x - halfW, peakY, x + halfW, baseY);
+    pyrGrad.addColorStop(0.0, '#ffe896');
+    pyrGrad.addColorStop(0.55, '#dfa046');
+    pyrGrad.addColorStop(1.0, '#a66220');
+    ctx.fillStyle = pyrGrad;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(x, peakY);
+    ctx.lineTo(x + halfW, baseY);
+    ctx.lineTo(x - halfW, baseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(74, 36, 8, 0.28)'.toJS;
+    ctx.lineWidth = 2.0;
+    for (int stepRow = 1; stepRow <= stoneCourses; stepRow++) {
+      final double u = stepRow / (stoneCourses + 1);
+      final double sy = peakY + (baseY - peakY) * u;
+      final double sx = halfW * u;
+      ctx.beginPath();
+      ctx.moveTo(x - sx, sy);
+      ctx.lineTo(x + sx, sy);
+      ctx.stroke();
+    }
+
+    if (hasCapstone) {
+      final double capFrac = 0.16;
+      ctx.fillStyle = '#ffd54f'.toJS;
+      ctx.strokeStyle = '#4a2408'.toJS;
+      ctx.beginPath();
+      ctx.moveTo(x, peakY);
+      ctx.lineTo(x + halfW * capFrac, peakY + (baseY - peakY) * capFrac);
+      ctx.lineTo(x - halfW * capFrac, peakY + (baseY - peakY) * capFrac);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    final double doorW = max(34.0, halfW * 0.22);
+    final double doorH = max(36.0, (baseY - peakY) * 0.16);
+    ctx.fillStyle = '#522c0c'.toJS;
+    ctx.fillRect(x - doorW * 0.5, baseY - doorH, doorW, doorH);
+    ctx.fillStyle = '#24a8b8'.toJS;
+    ctx.fillRect(x - doorW * 0.58, baseY - doorH - 10, doorW * 1.16, 10);
+    ctx.restore();
+  }
+
+  /// Draws the torchlit royal tomb chamber & enthroned Golden Pharaoh inside
+  /// the Great Pyramid, anchored at bottom-center ([x], [chamberBottomY]).
+  static void _drawDesertPharaohChamber(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double chamberBottomY,
+  ) {
+    ctx.save();
+    ctx.translate(x, chamberBottomY);
+
+    // Ornate carved sandstone, lapis-blue & gold chamber frame.
+    ctx.fillStyle = '#1d5bb8'.toJS;
+    ctx.strokeStyle = '#3b1c06'.toJS;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.roundRect(-88, -138, 176, 138, 10.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner torchlit burial room with warm amber glow.
+    final CanvasGradient glow = ctx.createRadialGradient(0, -68, 10, 0, -68, 96);
+    glow.addColorStop(0.0, '#854d16');
+    glow.addColorStop(0.55, '#4a230a');
+    glow.addColorStop(1.0, '#210e04');
+    ctx.fillStyle = glow;
+    ctx.strokeStyle = '#ffd166'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(-78, -128, 156, 120, 7.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Winged sun-disc emblem centered atop the tomb lintel.
+    ctx.fillStyle = '#ffd166'.toJS;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-28, -133);
+    ctx.quadraticCurveTo(-12, -138, 0, -131);
+    ctx.quadraticCurveTo(12, -138, 28, -133);
+    ctx.quadraticCurveTo(12, -127, 0, -131);
+    ctx.quadraticCurveTo(-12, -127, -28, -133);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, -132, 5.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Twin flaming brass wall sconces flanking the Pharaoh.
+    for (final double tx in const [-58.0, 58.0]) {
+      ctx.fillStyle = '#d97706'.toJS;
+      ctx.fillRect(tx - 3, -72, 6, 18);
+      ctx.fillStyle = '#ff6b00'.toJS;
+      ctx.beginPath();
+      ctx.ellipse(tx, -80, 6.5, 10.0, 0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.fillStyle = '#fff176'.toJS;
+      ctx.beginPath();
+      ctx.ellipse(tx, -78, 3.2, 5.8, 0, 0, pi * 2.0);
+      ctx.fill();
+    }
+
+    // Golden canopic jars on the chamber floor beside the Pharaoh.
+    for (final double jx in const [-44.0, 44.0]) {
+      ctx.fillStyle = '#f59e0b'.toJS;
+      ctx.strokeStyle = '#4a2408'.toJS;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(jx - 7, -28, 14, 20, 4.0.toJS);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffd54f'.toJS;
+      ctx.beginPath();
+      ctx.arc(jx, -31, 5.0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Royal Golden Pharaoh standing in the center of the tomb chamber!
+    // Golden base plinth & crisp pleated royal linen skirt.
+    ctx.fillStyle = '#d97706'.toJS;
+    ctx.strokeStyle = '#3b1c06'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.fillRect(-24, -14, 48, 8);
+    ctx.strokeRect(-24, -14, 48, 8);
+
+    ctx.fillStyle = '#fef3c7'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-16, -54);
+    ctx.lineTo(16, -54);
+    ctx.lineTo(19, -14);
+    ctx.lineTo(-19, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Gold belt & royal sash apron.
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.fillRect(-17, -55, 34, 7);
+    ctx.strokeRect(-17, -55, 34, 7);
+    ctx.fillRect(-5, -48, 10, 34);
+    ctx.strokeRect(-5, -48, 10, 34);
+
+    // Bronze upper torso + jeweled turquoise-and-gold Usekh collar.
+    ctx.fillStyle = '#c68642'.toJS;
+    ctx.fillRect(-15, -76, 30, 22);
+    ctx.strokeRect(-15, -76, 30, 22);
+    ctx.fillStyle = '#22d3ee'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, -76, 17, 0, pi);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#facc15'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, -76, 12, 0.15, pi - 0.15);
+    ctx.stroke();
+
+    // Crossed Pharaoh arms holding golden Crook & Flail!
+    ctx.strokeStyle = '#facc15'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-11, -54);
+    ctx.lineTo(10, -78);
+    ctx.arc(13, -78, 4.5, pi, 0.2);
+    ctx.moveTo(11, -54);
+    ctx.lineTo(-10, -78);
+    ctx.lineTo(-15, -70);
+    ctx.stroke();
+
+    // Blue-and-gold striped Nemes headdress with lappets over shoulders.
+    ctx.fillStyle = '#1d4ed8'.toJS;
+    ctx.strokeStyle = '#1e1b4b'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-22, -74);
+    ctx.quadraticCurveTo(-24, -108, 0, -110);
+    ctx.quadraticCurveTo(24, -108, 22, -74);
+    ctx.lineTo(14, -70);
+    ctx.lineTo(11, -94);
+    ctx.lineTo(-11, -94);
+    ctx.lineTo(-14, -70);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#facc15'.toJS;
+    ctx.lineWidth = 2.0;
+    for (final double sy in const [-102.0, -95.0, -87.0]) {
+      ctx.beginPath();
+      ctx.moveTo(-19, sy);
+      ctx.lineTo(19, sy);
+      ctx.stroke();
+    }
+
+    // Sun-kissed Pharaoh face, kohl eyes, braided false beard & cobra uraeus.
+    ctx.fillStyle = '#c68642'.toJS;
+    ctx.strokeStyle = '#3b1c06'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, -91, 11.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    // Ceremonial striped Pharaoh false beard.
+    ctx.fillStyle = '#1e293b'.toJS;
+    ctx.fillRect(-3.5, -80, 7, 13);
+    ctx.strokeRect(-3.5, -80, 7, 13);
+    // Kohl-lined cartoon eyes.
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-4.5, -92, 3.0, 2.0, 0, 0, pi * 2.0);
+    ctx.ellipse(4.5, -92, 3.0, 2.0, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(-4.5, -92, 1.3, 0, pi * 2.0);
+    ctx.arc(4.5, -92, 1.3, 0, pi * 2.0);
+    ctx.fill();
+    // Golden cobra uraeus crest on the Pharaoh's brow!
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, -104, 3.6, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  static void _drawDesertCamelWithPrimate(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // 4 Spindly cartoon legs!
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 9.0;
+    ctx.lineCap = 'round';
+    for (final double lx in [-24.0, -14.0, 14.0, 24.0]) {
+      ctx.strokeStyle = '#4a2408'.toJS;
+      ctx.lineWidth = 9.0;
+      ctx.beginPath();
+      ctx.moveTo(lx, -28);
+      ctx.lineTo(lx + (lx.abs() > 20 ? 3 : -2), 0);
+      ctx.stroke();
+      ctx.strokeStyle = '#d99b43'.toJS;
+      ctx.lineWidth = 5.0;
+      ctx.stroke();
+    }
+
+    // Plump sandy body + two cartoon humps!
+    ctx.fillStyle = '#e0a54b'.toJS;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(0, -38, 36, 18, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    // Twin humps.
+    ctx.beginPath();
+    ctx.arc(-14, -52, 13, pi, 0);
+    ctx.arc(10, -52, 13, pi, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Red-and-gold woven saddle blanket!
+    ctx.fillStyle = '#d63031'.toJS;
+    ctx.fillRect(-16, -48, 28, 16);
+    ctx.strokeRect(-16, -48, 28, 16);
+    ctx.fillStyle = '#ffd166'.toJS;
+    ctx.fillRect(-16, -37, 28, 4);
+
+    // Sweeping camel neck & head with cheerful pirate bandana!
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 14.0;
+    ctx.beginPath();
+    ctx.moveTo(28, -36);
+    ctx.quadraticCurveTo(44, -40, 44, -68);
+    ctx.stroke();
+    ctx.strokeStyle = '#e0a54b'.toJS;
+    ctx.lineWidth = 9.0;
+    ctx.stroke();
+
+    ctx.fillStyle = '#e8b35e'.toJS;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.ellipse(50, -70, 14, 9, 0.1, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    // Pirate red head bandana & eye!
+    ctx.fillStyle = '#d63031'.toJS;
+    ctx.beginPath();
+    ctx.arc(46, -74, 9, pi, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(52, -71, 3.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(53, -71, 1.5, 0, pi * 2.0);
+    ctx.fill();
+
+    // Cute desert primate / monkey perched cheerfully between the camel's humps!
+    ctx.save();
+    ctx.translate(-2, -62);
+    ctx.fillStyle = '#7c4a26'.toJS;
+    ctx.strokeStyle = '#2e1607'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9, 10, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(1, -13, 8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    //Tan monkey face & curled tail.
+    ctx.fillStyle = '#f2c18d'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(2, -12, 5.5, 5.0, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.strokeStyle = '#7c4a26'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-7, 2);
+    ctx.quadraticCurveTo(-18, -6, -15, -18);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  /// Draws a richly sculpted Great Sphinx with lion haunches, extended paws,
+  /// striped lapis-and-gold Nemes headdress, uraeus cobra, carved masonry, and
+  /// Dream Stele tablet, anchored at ([x], [baseY]).
+  static void _drawDesertSphinx(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale,
+  ) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale, scale);
+
+    // Carved sandstone pedestal plinth buried in the desert dune.
+    final CanvasGradient plinthGrad =
+        ctx.createLinearGradient(-136, -12, 98, 22);
+    plinthGrad.addColorStop(0.0, '#eab668');
+    plinthGrad.addColorStop(0.65, '#c9853b');
+    plinthGrad.addColorStop(1.0, '#99581c');
+    ctx.fillStyle = plinthGrad;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.roundRect(-134, -8, 232, 30, 8.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sandstone body gradient for recumbent lion torso & haunches.
+    final CanvasGradient stoneGrad =
+        ctx.createLinearGradient(-110, -120, 96, 8);
+    stoneGrad.addColorStop(0.0, '#ffdf91');
+    stoneGrad.addColorStop(0.50, '#dfa048');
+    stoneGrad.addColorStop(1.0, '#a66220');
+
+    // Curled lion tail wrapping along the right hind flank!
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 10.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(86, -18);
+    ctx.quadraticCurveTo(108, -32, 94, -56);
+    ctx.stroke();
+    ctx.strokeStyle = '#d4903d'.toJS;
+    ctx.lineWidth = 5.4;
+    ctx.stroke();
+    ctx.fillStyle = '#a66220'.toJS;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(93, -58, 6.0, 4.5, -0.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sculpted lion back, raised shoulders & rear haunch curve!
+    ctx.fillStyle = stoneGrad;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(-88, -6);
+    ctx.quadraticCurveTo(-88, -66, -48, -68);
+    ctx.quadraticCurveTo(4, -56, 56, -64);
+    ctx.quadraticCurveTo(96, -64, 92, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Carved rear haunch crease & weathered limestone block masonry lines!
+    ctx.strokeStyle = 'rgba(74, 36, 8, 0.34)'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(62, -26, 26, -2.5, -0.2);
+    ctx.stroke();
+    for (final double my in const [-48.0, -32.0, -18.0]) {
+      ctx.beginPath();
+      ctx.moveTo(-42, my);
+      ctx.lineTo(84, my);
+      ctx.stroke();
+    }
+    for (final List<double> seam in const [
+      [-10.0, -48.0, -10.0, -32.0],
+      [28.0, -48.0, 28.0, -32.0],
+      [10.0, -32.0, 10.0, -18.0],
+      [48.0, -32.0, 48.0, -18.0],
+      [-26.0, -18.0, -26.0, -6.0],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(seam[0], seam[1]);
+      ctx.lineTo(seam[2], seam[3]);
+      ctx.stroke();
+    }
+
+    // Far front lion paw + near giant outstretched lion paw!
+    for (final List<double> paw in const [
+      [-132.0, -20.0, 62.0, 18.0],
+      [-124.0, -12.0, 74.0, 22.0],
+    ]) {
+      ctx.fillStyle = stoneGrad;
+      ctx.strokeStyle = '#4a2408'.toJS;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.roundRect(paw[0], paw[1], paw[2], paw[3], 9.0.toJS);
+      ctx.fill();
+      ctx.stroke();
+      // Chiseled lion toe joints at front edge of paw.
+      ctx.strokeStyle = '#4a2408'.toJS;
+      ctx.lineWidth = 1.8;
+      for (final double ty in [paw[1] + 6, paw[1] + 12]) {
+        ctx.beginPath();
+        ctx.moveTo(paw[0] + 2, ty);
+        ctx.lineTo(paw[0] + 14, ty);
+        ctx.stroke();
+      }
+    }
+
+    // Carved Dream Stele hieroglyph tablet between the giant front paws!
+    ctx.fillStyle = '#c8873c'.toJS;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-90, -34, 24, 30, 8.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#24a8b8'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-84, -24);
+    ctx.lineTo(-72, -24);
+    ctx.moveTo(-84, -18);
+    ctx.lineTo(-72, -18);
+    ctx.moveTo(-84, -12);
+    ctx.lineTo(-72, -12);
+    ctx.stroke();
+
+    // Royal blue-and-gold striped Nemes headdress wings & chest lappets!
+    ctx.fillStyle = '#1d5bb8'.toJS;
+    ctx.strokeStyle = '#1e1b4b'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-98, -74);
+    ctx.quadraticCurveTo(-104, -118, -62, -122);
+    ctx.quadraticCurveTo(-22, -118, -26, -70);
+    ctx.lineTo(-34, -44);
+    ctx.lineTo(-50, -44);
+    ctx.lineTo(-52, -62);
+    ctx.lineTo(-76, -62);
+    ctx.lineTo(-78, -44);
+    ctx.lineTo(-92, -44);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Alternating golden sandstone stripes across the Nemes headdress!
+    ctx.strokeStyle = '#ffd166'.toJS;
+    ctx.lineWidth = 2.6;
+    for (final double sy in const [-111.0, -101.0, -91.0, -81.0]) {
+      ctx.beginPath();
+      ctx.moveTo(-94, sy);
+      ctx.lineTo(-30, sy);
+      ctx.stroke();
+    }
+    for (final double ly in const [-68.0, -58.0, -50.0]) {
+      ctx.beginPath();
+      ctx.moveTo(-92, ly);
+      ctx.lineTo(-80, ly);
+      ctx.moveTo(-48, ly);
+      ctx.lineTo(-36, ly);
+      ctx.stroke();
+    }
+
+    // Jeweled turquoise-and-gold Usekh collar across chest below chin.
+    ctx.fillStyle = '#24a8b8'.toJS;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(-64, -64, 18, 0.1, pi - 0.1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Chiseled Sandstone Sphinx Face!
+    final CanvasGradient faceGrad =
+        ctx.createLinearGradient(-84, -108, -44, -64);
+    faceGrad.addColorStop(0.0, '#ffe39c');
+    faceGrad.addColorStop(0.65, '#e8ad4a');
+    faceGrad.addColorStop(1.0, '#ba7628');
+    ctx.fillStyle = faceGrad;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.ellipse(-64, -85, 22, 23, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Carved brow ridge, kohl eyes, broken sandstone nose scar & serene mouth!
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-80, -93);
+    ctx.quadraticCurveTo(-73, -96, -67, -92);
+    ctx.moveTo(-61, -92);
+    ctx.quadraticCurveTo(-55, -96, -48, -93);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-73, -89, 4.2, 2.6, 0, 0, pi * 2.0);
+    ctx.ellipse(-55, -89, 4.2, 2.6, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#1e293b'.toJS;
+    ctx.beginPath();
+    ctx.arc(-74, -89, 1.8, 0, pi * 2.0);
+    ctx.arc(-56, -89, 1.8, 0, pi * 2.0);
+    ctx.fill();
+    // Iconic weathered broken-nose chisel notch + calm carved lips.
+    ctx.fillStyle = '#a86420'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-68, -87);
+    ctx.lineTo(-63, -87);
+    ctx.lineTo(-62, -79);
+    ctx.lineTo(-69, -79);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-72, -73);
+    ctx.quadraticCurveTo(-64, -71, -56, -73);
+    ctx.stroke();
+
+    // Braided stone Pharaoh beard under the chin.
+    ctx.fillStyle = '#1d5bb8'.toJS;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.fillRect(-68, -64, 8, 15);
+    ctx.strokeRect(-68, -64, 8, 15);
+
+    // Rearing Golden Cobra Uraeus crest centered on the headdress!
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.strokeStyle = '#4a2408'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(-64, -112, 4.5, 7.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-66, -120, 4.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  static void _generateDesert(
+    CanvasRenderingContext2D tCtx,
+    CanvasRenderingContext2D bCtx,
+    int w,
+    int h,
+    Random rng,
+  ) {
+    final double wf = w.toDouble();
+    final double hf = h.toDouble();
+
+    // Sculpted rolling desert dunes over carved sandstone & ancient tomb brick!
+    const int step = 20;
+    final List<double> heights = _buildHeightfield(
+      w,
+      hf * 0.70,
+      78.0,
+      rng,
+      step: step,
+      edgeDrop: 40.0,
+      minY: hf * 0.52,
+      maxY: hf * 0.80,
+    );
+
+    _drawCartoonGround(
+      tCtx,
+      w,
+      h,
+      heights,
+      step,
+      rng,
+      fillTop: '#c97838',
+      fillMid: '#9c5222',
+      fillBottom: '#612d10',
+      outlineColor: '#3d1906',
+      turfTop: '#ffe384',
+      turfBottom: '#e09d3e',
+      turfOutline: '#874c14',
+      pebbleColor: 'rgba(255, 226, 150, 0.32)',
+      turfThickness: 36.0,
+    );
+
+    // Carved sandstone brick mortar lines across the subterranean tomb layer!
+    tCtx.save();
+    tCtx.strokeStyle = 'rgba(61, 25, 6, 0.30)'.toJS;
+    tCtx.lineWidth = 2.4;
+    for (int row = 0; row < 6; row++) {
+      final double ry = hf * 0.78 + row * 28.0;
+      tCtx.beginPath();
+      tCtx.moveTo(0, ry);
+      tCtx.lineTo(wf, ry);
+      tCtx.stroke();
+      for (double bx = (row.isEven ? 0.0 : 32.0); bx < wf; bx += 64.0) {
+        tCtx.beginPath();
+        tCtx.moveTo(bx, ry);
+        tCtx.lineTo(bx, ry + 28.0);
+        tCtx.stroke();
+      }
+    }
+    tCtx.restore();
+
+    // Crumbling sandstone cliffs & hieroglyph-carved temple blocks in upper tiers!
+    for (final List<double> plat in [
+      [wf * 0.13, hf * 0.40, 310, 96],
+      [wf * 0.30, hf * 0.27, 240, 82],
+      [wf * 0.70, hf * 0.27, 240, 82],
+      [wf * 0.87, hf * 0.38, 310, 98],
+    ]) {
+      _drawFloatingCartoonIsland(
+        tCtx,
+        cx: plat[0],
+        cy: plat[1],
+        width: plat[2],
+        height: plat[3],
+        rockTop: '#c97838',
+        rockBottom: '#783b16',
+        rockOutline: '#3d1906',
+        turfTop: '#ffe384',
+        turfBottom: '#e09d3e',
+        turfOutline: '#874c14',
+      );
+      // Warm pouring sand-fall ribbon cascading from sandstone cliff edge!
+      tCtx.save();
+      tCtx.fillStyle = 'rgba(255, 224, 128, 0.55)'.toJS;
+      tCtx.fillRect(plat[0] + plat[2] * 0.24, plat[1] + 20, 14, 150);
+      tCtx.restore();
+    }
+
+    // LARGE Central Great Pyramid + Two Mini Pyramids flanking the desert expanse!
+    final double pyrX = wf * 0.50;
+    final double pyrBaseY = _sampleHeight(heights, pyrX, step) + 26.0;
+    _drawDesertPyramid(
+      tCtx,
+      pyrX,
+      pyrBaseY,
+      330.0,
+      hf * 0.16,
+      stoneCourses: 10,
+      hasCapstone: true,
+    );
+    _drawDesertPharaohChamber(tCtx, pyrX, pyrBaseY - 106.0);
+    _drawDesertPyramid(
+      tCtx,
+      wf * 0.21,
+      _sampleHeight(heights, wf * 0.21, step) + 18.0,
+      135.0,
+      hf * 0.44,
+      stoneCourses: 5,
+      hasCapstone: true,
+    );
+    _drawDesertPyramid(
+      tCtx,
+      wf * 0.72,
+      _sampleHeight(heights, wf * 0.72, step) + 18.0,
+      118.0,
+      hf * 0.48,
+      stoneCourses: 4,
+      hasCapstone: true,
+    );
+
+    // Pirate Camel + Perched Primate & Caravan Companion across the dunes!
+    _drawDesertCamelWithPrimate(
+      tCtx,
+      wf * 0.34,
+      _sampleHeight(heights, wf * 0.34, step) + 4.0,
+      1.05,
+      facingLeft: false,
+    );
+    _drawDesertCamelWithPrimate(
+      tCtx,
+      wf * 0.90,
+      _sampleHeight(heights, wf * 0.90, step) + 4.0,
+      0.88,
+      facingLeft: true,
+    );
+
+    // Weathered Obelisks + Date Palms + Sphinx + Mummies across the wide 2704px expanse!
+    _drawObelisk(tCtx, wf * 0.16, _sampleHeight(heights, wf * 0.16, step) + 8, 165);
+    _drawObelisk(tCtx, wf * 0.88, _sampleHeight(heights, wf * 0.88, step) + 8, 155);
+    _drawPalmTree(tCtx, wf * 0.08, _sampleHeight(heights, wf * 0.08, step) + 8, 1.0, 16);
+    _drawPalmTree(tCtx, wf * 0.93, _sampleHeight(heights, wf * 0.93, step) + 8, 0.95, -18);
+
+    // Detailed Great Sphinx guarding the right desert dunes!
+    _drawDesertSphinx(
+      tCtx,
+      wf * 0.805,
+      _sampleHeight(heights, wf * 0.805, step) + 8.0,
+      1.05,
+    );
+
+    // Cartoon Mummies guarding left & right tombs!
+    for (final double mx in [wf * 0.24, wf * 0.65]) {
+      final double my = _sampleHeight(heights, mx, step) + 6;
+      tCtx.save();
+      tCtx.fillStyle = '#f5eedc'.toJS;
+      tCtx.strokeStyle = '#4a3c28'.toJS;
+      tCtx.lineWidth = 3.0;
+      tCtx.beginPath();
+      tCtx.roundRect(mx - 17, my - 50, 34, 54, 12.0.toJS);
+      tCtx.fill();
+      tCtx.stroke();
+      tCtx.beginPath();
+      tCtx.arc(mx, my - 62, 16, 0, pi * 2.0);
+      tCtx.fill();
+      tCtx.stroke();
+      tCtx.strokeStyle = '#9c8f73'.toJS;
+      tCtx.lineWidth = 2.2;
+      for (double by = my - 42; by < my; by += 10.0) {
+        tCtx.beginPath();
+        tCtx.moveTo(mx - 15, by);
+        tCtx.lineTo(mx + 15, by + 4);
+        tCtx.stroke();
+      }
+      tCtx.fillStyle = '#76ff03'.toJS;
+      tCtx.beginPath();
+      tCtx.arc(mx - 5, my - 62, 3.2, 0, pi * 2.0);
+      tCtx.arc(mx + 5, my - 62, 3.2, 0, pi * 2.0);
+      tCtx.fill();
+      tCtx.restore();
+    }
+
+    // Sandstone Tomb Bedrock Foundations!
+    _drawBedrockBlock(
+      bCtx,
+      x: wf * 0.20 - 110,
+      y: hf * 0.82,
+      w: 220,
+      h: 44,
+      style: _BedrockStyle.sandstoneTomb,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: pyrX - 110,
+      y: pyrBaseY - 46,
+      w: 220,
+      h: 44,
+      style: _BedrockStyle.sandstoneTomb,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: wf * 0.80 - 110,
+      y: hf * 0.82,
+      w: 220,
+      h: 44,
+      style: _BedrockStyle.sandstoneTomb,
+    );
+  }
+
+  static void _drawPreviewDesert(CanvasRenderingContext2D ctx, double w, double h) {
+    ctx.fillStyle = '#e5a448'.toJS;
+    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+    _drawDesertPyramid(ctx, w * 0.42, h * 0.76, w * 0.26, h * 0.20, stoneCourses: 4);
+    _drawDesertPyramid(ctx, w * 0.69, h * 0.76, w * 0.12, h * 0.46, stoneCourses: 2);
+    _drawDesertCamelWithPrimate(ctx, w * 0.19, h * 0.73, 0.36, facingLeft: false);
+    _drawDesertSphinx(ctx, w * 0.84, h * 0.77, 0.24);
+  }
+
+  // =========================================================================
+  // 11. FARM / BARNYARD (2080x900)
+  // =========================================================================
+
+  static void _drawWoodenFenceSpan(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    double startX,
+    double endX,
+  ) {
+    ctx.save();
+    for (double x = startX; x <= endX; x += 28.0) {
+      final double y = _sampleHeight(heights, x, step);
+      ctx.fillStyle = '#9c6638'.toJS;
+      ctx.strokeStyle = '#3b220e'.toJS;
+      ctx.lineWidth = 2.4;
+      ctx.fillRect(x - 4, y - 34, 8, 38);
+      ctx.strokeRect(x - 4, y - 34, 8, 38);
+    }
+    for (final double railOff in [-26.0, -14.0]) {
+      ctx.beginPath();
+      for (double x = startX; x <= endX; x += 14.0) {
+        final double y = _sampleHeight(heights, x, step) + railOff;
+        if (x == startX) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.strokeStyle = '#3b220e'.toJS;
+      ctx.lineWidth = 7.0;
+      ctx.stroke();
+      ctx.strokeStyle = '#b57b47'.toJS;
+      ctx.lineWidth = 4.0;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /// Draws a friendly cartoon Holstein dairy cow anchored at ([x], [baseY]).
+  static void _drawFarmCow(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Swishing cow tail & black tail tuft.
+    ctx.strokeStyle = '#1f2937'.toJS;
+    ctx.lineWidth = 4.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-30, -39);
+    ctx.quadraticCurveTo(-43, -34, -40, -18);
+    ctx.stroke();
+    ctx.fillStyle = '#1f2937'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-40, -16, 4.0, 6.0, 0.25, 0, pi * 2.0);
+    ctx.fill();
+
+    // Four sturdy cartoon legs with dark hooves.
+    for (final List<double> leg in const [
+      [-21.0, 1.0],
+      [-11.0, 0.0],
+      [11.0, 1.0],
+      [21.0, 0.0],
+    ]) {
+      final double lx = leg[0];
+      final bool isBack = leg[1] > 0.5;
+      ctx.fillStyle = (isBack ? '#e2e8f0' : '#ffffff').toJS;
+      ctx.strokeStyle = '#1f2937'.toJS;
+      ctx.lineWidth = 2.8;
+      ctx.fillRect(lx - 4.0, -24, 8.0, 24);
+      ctx.strokeRect(lx - 4.0, -24, 8.0, 24);
+      ctx.fillStyle = '#1f2937'.toJS;
+      ctx.fillRect(lx - 4.2, -5, 8.4, 5);
+    }
+
+    // Pink udder tucked underneath.
+    ctx.fillStyle = '#f9a8d4'.toJS;
+    ctx.strokeStyle = '#9d174d'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(-8, -21, 9.5, 6.5, 0, 0, pi);
+    ctx.fill();
+    ctx.stroke();
+
+    // Plump white body with bold Holstein spots.
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, -37, 32, 19, 0, 0, pi * 2.0);
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#1f2937'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-15, -43, 12, 9, -0.35, 0, pi * 2.0);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(7, -33, 11, 8, 0.4, 0, pi * 2.0);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(-2, -52, 8, 6, 0.1, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#1f2937'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+    ctx.restore();
+
+    // Red collar & golden brass cowbell!
+    ctx.strokeStyle = '#dc2626'.toJS;
+    ctx.lineWidth = 4.6;
+    ctx.beginPath();
+    ctx.moveTo(22, -48);
+    ctx.lineTo(27, -31);
+    ctx.stroke();
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.strokeStyle = '#854d0e'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(23, -31);
+    ctx.lineTo(31, -31);
+    ctx.lineTo(33, -22);
+    ctx.lineTo(21, -22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Floppy cow ear & cream horns behind the head.
+    ctx.fillStyle = '#1f2937'.toJS;
+    ctx.strokeStyle = '#1f2937'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(21, -52, 8.5, 4.2, -0.4, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#fef3c7'.toJS;
+    ctx.strokeStyle = '#78350f'.toJS;
+    ctx.lineWidth = 2.2;
+    for (final double hx in const [27.0, 38.0]) {
+      ctx.beginPath();
+      ctx.moveTo(hx - 2, -57);
+      ctx.quadraticCurveTo(hx, -68, hx + (hx > 30 ? 5 : -5), -66);
+      ctx.quadraticCurveTo(hx + 3, -61, hx + 2, -57);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Friendly white cow head + pink muzzle + expressive eye.
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.strokeStyle = '#1f2937'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.ellipse(34, -48, 14, 12, 0.1, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    // Black eye-patch spot.
+    ctx.fillStyle = '#1f2937'.toJS;
+    ctx.beginPath();
+    ctx.arc(34, -52, 5.2, 0, pi * 2.0);
+    ctx.fill();
+    // Big pink snout.
+    ctx.fillStyle = '#fbcfe8'.toJS;
+    ctx.strokeStyle = '#9d174d'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(42, -41, 10.5, 7.2, 0.08, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#831843'.toJS;
+    ctx.beginPath();
+    ctx.arc(39, -42, 1.8, 0, pi * 2.0);
+    ctx.arc(46, -41.5, 1.8, 0, pi * 2.0);
+    ctx.fill();
+    // Cheerful eye.
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(35, -52, 3.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(36, -52, 1.6, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /// Draws a proud cartoon barnyard turkey with fanned autumn tail feathers.
+  static void _drawFarmTurkey(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Big fanned harvest tail feathers behind the turkey!
+    const List<String> featherColors = [
+      '#dc2626',
+      '#ea580c',
+      '#f59e0b',
+      '#dc2626',
+      '#ea580c',
+      '#f59e0b',
+      '#b91c1c',
+    ];
+    for (int i = 0; i < featherColors.length; i++) {
+      final double angle = -2.92 + i * 0.30;
+      ctx.save();
+      ctx.translate(-8, -22);
+      ctx.rotate(angle);
+      ctx.fillStyle = featherColors[i].toJS;
+      ctx.strokeStyle = '#451a03'.toJS;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(17, 0, 17, 6.0, 0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde68a'.toJS;
+      ctx.beginPath();
+      ctx.ellipse(27, 0, 4.2, 3.4, 0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Two orange clawed turkey legs.
+    ctx.strokeStyle = '#f97316'.toJS;
+    ctx.lineWidth = 3.6;
+    ctx.lineCap = 'round';
+    for (final double lx in const [-5.0, 6.0]) {
+      ctx.beginPath();
+      ctx.moveTo(lx, -13);
+      ctx.lineTo(lx, -1);
+      ctx.lineTo(lx + 5, 0);
+      ctx.moveTo(lx, -1);
+      ctx.lineTo(lx - 4, 0);
+      ctx.stroke();
+    }
+
+    // Plump chestnut turkey body & scalloped wing.
+    ctx.fillStyle = '#8b4513'.toJS;
+    ctx.strokeStyle = '#3e1c06'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(1, -21, 17, 14, -0.08, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#b45309'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-2, -20, 10, 7, 0.25, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Upright neck & slate-blue head + bright red wattle & yellow beak.
+    ctx.strokeStyle = '#3e1c06'.toJS;
+    ctx.lineWidth = 10.5;
+    ctx.beginPath();
+    ctx.moveTo(11, -26);
+    ctx.quadraticCurveTo(16, -33, 15, -40);
+    ctx.stroke();
+    ctx.strokeStyle = '#6d3611'.toJS;
+    ctx.lineWidth = 6.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#5b7fa6'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(15, -41, 7.8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Red dangling wattle under chin & snood over beak.
+    ctx.fillStyle = '#ef4444'.toJS;
+    ctx.strokeStyle = '#7f1d1d'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(18.5, -32.5, 3.2, 5.2, 0.15, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Yellow triangular beak.
+    ctx.fillStyle = '#fbbf24'.toJS;
+    ctx.strokeStyle = '#78350f'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(21, -42);
+    ctx.lineTo(31, -39.5);
+    ctx.lineTo(21, -36.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Red snood draped over upper beak.
+    ctx.fillStyle = '#ef4444'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(22.5, -42.5, 2.5, 4.2, -0.3, 0, pi * 2.0);
+    ctx.fill();
+
+    // Alert cartoon eye.
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(17.5, -43, 2.8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(18.2, -43, 1.4, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /// Draws a wooden farm warning sign reading "DO NOT ENTER PASTURE".
+  static void _drawPastureWarningSign(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale,
+  ) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale, scale);
+    ctx.rotate(-0.04);
+
+    // Sturdy timber post driven into the barnyard turf.
+    ctx.fillStyle = '#8b5a2b'.toJS;
+    ctx.strokeStyle = '#3b220e'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.fillRect(-7, -118, 14, 122);
+    ctx.strokeRect(-7, -118, 14, 122);
+
+    // Weathered cream signboard backed by a warm brown wooden frame.
+    ctx.fillStyle = '#a46b39'.toJS;
+    ctx.beginPath();
+    ctx.roundRect(-50, -116, 100, 66, 6.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff8e1'.toJS;
+    ctx.strokeStyle = '#7c2d12'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.roundRect(-45, -111, 90, 56, 4.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Red top warning header banner!
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.beginPath();
+    ctx.roundRect(-44, -110, 88, 20, 3.0.toJS);
+    ctx.fill();
+
+    // Silver nailheads securing the signboard to the post.
+    ctx.fillStyle = '#cbd5e1'.toJS;
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.lineWidth = 1.2;
+    for (final double ny in const [-113.0, -54.0]) {
+      ctx.beginPath();
+      ctx.arc(0, ny, 2.2, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Crisp warning lettering: DO NOT / ENTER / PASTURE!
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.font = '900 13px "Arial Black", "Trebuchet MS", sans-serif';
+    ctx.fillText('DO NOT', 0, -100);
+
+    ctx.fillStyle = '#991b1b'.toJS;
+    ctx.font = '900 15px "Arial Black", "Trebuchet MS", sans-serif';
+    ctx.fillText('ENTER', 0, -80);
+
+    ctx.fillStyle = '#1e293b'.toJS;
+    ctx.font = '900 13px "Arial Black", "Trebuchet MS", sans-serif';
+    ctx.fillText('PASTURE', 0, -63);
+
+    ctx.restore();
+  }
+
+  /// Draws a tall static timber-and-stone barnyard windmill with giant
+  /// cross-lattice canvas sails, anchored at bottom-center ([x], [baseY]).
+  static void _drawFarmStaticWindmill(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    double towerHeight = 350.0,
+    double bladeLength = 122.0,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale, scale);
+
+    // Tapered octagonal cream-plaster & timber tower body.
+    const double baseHalfW = 46.0;
+    const double topHalfW = 24.0;
+    final CanvasGradient towerGrad =
+        ctx.createLinearGradient(-baseHalfW, 0, baseHalfW, 0);
+    towerGrad.addColorStop(0.0, '#fff7e6');
+    towerGrad.addColorStop(0.6, '#eadbc0');
+    towerGrad.addColorStop(1.0, '#bfa982');
+    ctx.fillStyle = towerGrad;
+    ctx.strokeStyle = '#3b220e'.toJS;
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(-baseHalfW, 8);
+    ctx.lineTo(-topHalfW, -towerHeight);
+    ctx.lineTo(topHalfW, -towerHeight);
+    ctx.lineTo(baseHalfW, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Stone masonry base & arched oak mill door.
+    ctx.fillStyle = '#7c8b99'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-baseHalfW - 4, 10);
+    ctx.lineTo(-42, -52);
+    ctx.lineTo(42, -52);
+    ctx.lineTo(baseHalfW + 4, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5c3c24'.toJS;
+    ctx.strokeStyle = '#291709'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.roundRect(-14, -40, 28, 44, 10.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Decorative horizontal wooden balcony collars & warm mill windows!
+    ctx.fillStyle = '#9c6334'.toJS;
+    for (final double frac in const [0.36, 0.68, 0.94]) {
+      final double wy = -towerHeight * frac;
+      final double hw = baseHalfW + (topHalfW - baseHalfW) * frac + 6.0;
+      ctx.fillRect(-hw, wy, hw * 2, 10);
+      ctx.strokeRect(-hw, wy, hw * 2, 10);
+    }
+    for (final double wy in [
+      -towerHeight * 0.24,
+      -towerHeight * 0.52,
+      -towerHeight * 0.80,
+    ]) {
+      ctx.fillStyle = '#ffe066'.toJS;
+      ctx.strokeStyle = '#291709'.toJS;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(-10, wy, 20, 24, 6.0.toJS);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Classic barn-red conical cap roof & little arrow weathervane.
+    ctx.fillStyle = '#d63031'.toJS;
+    ctx.strokeStyle = '#471010'.toJS;
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(-topHalfW - 10, -towerHeight);
+    ctx.lineTo(0, -towerHeight - 46);
+    ctx.lineTo(topHalfW + 10, -towerHeight);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Brass finial / arrow vane on cap tip.
+    ctx.strokeStyle = '#facc15'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -towerHeight - 46);
+    ctx.lineTo(0, -towerHeight - 66);
+    ctx.moveTo(-14, -towerHeight - 60);
+    ctx.lineTo(14, -towerHeight - 60);
+    ctx.stroke();
+
+    // Giant 4-blade static wooden lattice windmill sails angled at a crisp X-tilt!
+    final double hubY = -towerHeight + 16.0;
+    ctx.save();
+    ctx.translate(0, hubY);
+    ctx.rotate(pi * 0.21);
+    for (int i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.rotate(i * pi * 0.5);
+      // Cream canvas sailcloth panel + brown lattice rungs.
+      ctx.fillStyle = 'rgba(255, 248, 224, 0.94)'.toJS;
+      ctx.strokeStyle = '#3b220e'.toJS;
+      ctx.lineWidth = 2.4;
+      ctx.fillRect(2, -16, bladeLength - 18, 22);
+      ctx.strokeRect(2, -16, bladeLength - 18, 22);
+      // Lattice grid ribs inside sail.
+      ctx.strokeStyle = '#7c4d25'.toJS;
+      ctx.lineWidth = 1.6;
+      for (double lx = 18; lx < bladeLength - 16; lx += 16.0) {
+        ctx.beginPath();
+        ctx.moveTo(lx, -16);
+        ctx.lineTo(lx, 6);
+        ctx.stroke();
+      }
+      // Heavy wooden sail spar beam.
+      ctx.fillStyle = '#6b4423'.toJS;
+      ctx.strokeStyle = '#291709'.toJS;
+      ctx.lineWidth = 2.6;
+      ctx.fillRect(-3, -3, bladeLength, 7);
+      ctx.strokeRect(-3, -3, bladeLength, 7);
+      ctx.restore();
+    }
+    // Center rotor hub with gold cap.
+    ctx.fillStyle = '#475569'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  /// Draws a classic green-and-yellow cartoon farm tractor anchored at ([x], [baseY]).
+  static void _drawFarmTractor(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Tall vertical exhaust stack & little puff cloud on engine hood.
+    ctx.fillStyle = '#334155'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.fillRect(22, -76, 7, 30);
+    ctx.strokeRect(22, -76, 7, 30);
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.60)'.toJS;
+    ctx.beginPath();
+    ctx.arc(22, -84, 5.5, 0, pi * 2.0);
+    ctx.arc(15, -90, 7.0, 0, pi * 2.0);
+    ctx.fill();
+
+    // Green engine hood & yellow racing stripe!
+    ctx.fillStyle = '#16a34a'.toJS;
+    ctx.strokeStyle = '#052e16'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.roundRect(-8, -50, 56, 28, 6.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.fillRect(-4, -39, 48, 6);
+
+    // Front radiator grille & bright round headlight.
+    ctx.fillStyle = '#1e293b'.toJS;
+    ctx.fillRect(42, -46, 6, 20);
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.strokeStyle = '#854d0e'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(50, -39, 4.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tractor glass cab / canopy over rear axle.
+    ctx.fillStyle = '#93c5fd'.toJS;
+    ctx.strokeStyle = '#052e16'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.roundRect(-36, -78, 34, 34, 5.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    // Green tractor cab roof & orange hazard strobe.
+    ctx.fillStyle = '#16a34a'.toJS;
+    ctx.beginPath();
+    ctx.roundRect(-40, -84, 42, 9, 4.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fb923c'.toJS;
+    ctx.beginPath();
+    ctx.arc(-19, -87, 4.0, 0, pi * 2.0);
+    ctx.fill();
+
+    // Rear mudguard fender.
+    ctx.fillStyle = '#15803d'.toJS;
+    ctx.strokeStyle = '#052e16'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(-22, -24, 30, pi, -0.15);
+    ctx.lineTo(-22, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Giant rugged rear tire + smaller front tire with bright yellow hubs!
+    for (final List<double> wheel in const [
+      [-22.0, -24.0, 24.0, 12.0],
+      [34.0, -14.0, 14.0, 7.0],
+    ]) {
+      final double wx = wheel[0];
+      final double wy = wheel[1];
+      final double r = wheel[2];
+      final double rimR = wheel[3];
+      ctx.fillStyle = '#1f2937'.toJS;
+      ctx.strokeStyle = '#090d14'.toJS;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(wx, wy, r, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15'.toJS;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(wx, wy, rimR, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  /// Draws a large red-and-gold combine harvester with rotating front header
+  /// reel, panoramic cab, and elevated grain unloading auger.
+  static void _drawFarmCombine(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = true,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? 1.0 : -1.0), scale);
+
+    // Sweeping elevated grain-unloading auger pipe extending out the back/top.
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 12.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(24, -64);
+    ctx.lineTo(84, -92);
+    ctx.lineTo(94, -82);
+    ctx.stroke();
+    ctx.strokeStyle = '#e2e8f0'.toJS;
+    ctx.lineWidth = 7.0;
+    ctx.stroke();
+
+    // Main crimson harvester grain hopper & engine body!
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.strokeStyle = '#450a0a'.toJS;
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(-42, -58);
+    ctx.lineTo(54, -72);
+    ctx.lineTo(74, -44);
+    ctx.lineTo(68, -20);
+    ctx.lineTo(-42, -20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Golden-yellow combine livery stripe & side cooling louver vents.
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.fillRect(-36, -42, 98, 9);
+    ctx.fillStyle = '#1f2937'.toJS;
+    ctx.fillRect(18, -56, 28, 12);
+
+    // Elevated panoramic glass operator cab & roof beacon!
+    ctx.fillStyle = '#93c5fd'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(-44, -56);
+    ctx.lineTo(-38, -94);
+    ctx.lineTo(4, -94);
+    ctx.lineTo(10, -58);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.beginPath();
+    ctx.roundRect(-42, -102, 50, 9, 4.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.beginPath();
+    ctx.arc(-16, -106, 4.5, 0, pi * 2.0);
+    ctx.fill();
+
+    // Front header feeder throat + serrated sickle cutterbar + pickup reel!
+    ctx.fillStyle = '#475569'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-38, -42);
+    ctx.lineTo(-68, -22);
+    ctx.lineTo(-64, -8);
+    ctx.lineTo(-36, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Header trough + toothed silver cutter blade along ground.
+    ctx.fillStyle = '#b91c1c'.toJS;
+    ctx.beginPath();
+    ctx.roundRect(-94, -22, 34, 18, 4.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e2e8f0'.toJS;
+    ctx.fillRect(-98, -7, 26, 5);
+
+    // Yellow spoked front harvest pickup reel!
+    const double rx = -84.0;
+    const double ry = -28.0;
+    ctx.strokeStyle = '#b45309'.toJS;
+    ctx.lineWidth = 4.6;
+    for (int spoke = 0; spoke < 6; spoke++) {
+      final double ang = spoke * pi / 3.0 + 0.2;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx + cos(ang) * 19.0, ry + sin(ang) * 19.0);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#facc15'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(rx, ry, 18.0, 0, pi * 2.0);
+    ctx.stroke();
+    ctx.fillStyle = '#f59e0b'.toJS;
+    ctx.beginPath();
+    ctx.arc(rx, ry, 5.5, 0, pi * 2.0);
+    ctx.fill();
+
+    // Heavy treaded front drive wheel + smaller rear steerable wheel!
+    for (final List<double> wheel in const [
+      [-24.0, -23.0, 23.0, 11.5],
+      [48.0, -14.0, 14.0, 7.0],
+    ]) {
+      final double wx = wheel[0];
+      final double wy = wheel[1];
+      final double r = wheel[2];
+      final double rimR = wheel[3];
+      ctx.fillStyle = '#1f2937'.toJS;
+      ctx.strokeStyle = '#090d14'.toJS;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(wx, wy, r, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15'.toJS;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(wx, wy, rimR, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  static void _generateFarm(
+    CanvasRenderingContext2D tCtx,
+    CanvasRenderingContext2D bCtx,
+    int w,
+    int h,
+    Random rng,
+  ) {
+    final double wf = w.toDouble();
+    final double hf = h.toDouble();
+
+    // Rich rolling barnyard hills with topsoil, meadow grass & central mud pit!
+    const int step = 20;
+    final List<double> heights = _buildHeightfield(
+      w,
+      hf * 0.68,
+      74.0,
+      rng,
+      step: step,
+      edgeDrop: 40.0,
+      minY: hf * 0.54,
+      maxY: hf * 0.78,
+    );
+    // Dip central mud pit basin.
+    for (int i = 0; i < heights.length; i++) {
+      final double u = (i * step) / wf;
+      if ((u - 0.50).abs() < 0.09) {
+        final double t = cos(((u - 0.50) / 0.09) * pi * 0.5);
+        heights[i] += t * 54.0;
+      }
+    }
+
+    _drawCartoonGround(
+      tCtx,
+      w,
+      h,
+      heights,
+      step,
+      rng,
+      fillTop: '#9c6839',
+      fillMid: '#734824',
+      fillBottom: '#472a12',
+      outlineColor: '#291709',
+      turfTop: '#7fe64c',
+      turfBottom: '#3e9e26',
+      turfOutline: '#1a5210',
+      pebbleColor: 'rgba(64, 38, 16, 0.35)',
+      turfThickness: 30.0,
+    );
+
+    // Mud pit puddle fill in the center dip!
+    final double mudY = _sampleHeight(heights, wf * 0.50, step);
+    tCtx.save();
+    tCtx.fillStyle = '#6b4426'.toJS;
+    tCtx.strokeStyle = '#2e1a0c'.toJS;
+    tCtx.lineWidth = 3.5;
+    tCtx.beginPath();
+    tCtx.ellipse(wf * 0.50, mudY + 8, 145, 22, 0, 0, pi * 2.0);
+    tCtx.fill();
+    tCtx.stroke();
+    tCtx.restore();
+
+    // Wooden post-and-rail fences along the sunny meadows!
+    _drawWoodenFenceSpan(tCtx, heights, step, wf * 0.06, wf * 0.14);
+    _drawWoodenFenceSpan(tCtx, heights, step, wf * 0.34, wf * 0.43);
+    _drawWoodenFenceSpan(tCtx, heights, step, wf * 0.57, wf * 0.68);
+
+    // Classic Big Red Barn with white trim, gambrel roof & X-doors!
+    final double barnX = wf * 0.23;
+    final double barnY = _sampleHeight(heights, barnX, step) + 8;
+    tCtx.save();
+    tCtx.fillStyle = '#d63031'.toJS;
+    tCtx.strokeStyle = '#471010'.toJS;
+    tCtx.lineWidth = 4.2;
+    tCtx.fillRect(barnX - 96, barnY - 102, 192, 114);
+    tCtx.strokeRect(barnX - 96, barnY - 102, 192, 114);
+    tCtx.fillStyle = '#5c3c24'.toJS;
+    tCtx.beginPath();
+    tCtx.moveTo(barnX - 112, barnY - 102);
+    tCtx.lineTo(barnX - 66, barnY - 154);
+    tCtx.lineTo(barnX, barnY - 174);
+    tCtx.lineTo(barnX + 66, barnY - 154);
+    tCtx.lineTo(barnX + 112, barnY - 102);
+    tCtx.closePath();
+    tCtx.fill();
+    tCtx.stroke();
+    tCtx.strokeStyle = '#ffffff'.toJS;
+    tCtx.lineWidth = 4.2;
+    tCtx.strokeRect(barnX - 38, barnY - 62, 76, 74);
+    tCtx.beginPath();
+    tCtx.moveTo(barnX - 38, barnY - 62);
+    tCtx.lineTo(barnX + 38, barnY + 12);
+    tCtx.moveTo(barnX + 38, barnY - 62);
+    tCtx.lineTo(barnX - 38, barnY + 12);
+    tCtx.stroke();
+    // Upper hayloft shutter window.
+    tCtx.fillStyle = '#2e1a0e'.toJS;
+    tCtx.fillRect(barnX - 18, barnY - 134, 36, 30);
+    tCtx.strokeRect(barnX - 18, barnY - 134, 36, 30);
+    tCtx.restore();
+
+    // Twin Steel/Red Grain Silos on the right pasture!
+    for (final List<double> silo in [
+      [wf * 0.77, 178.0],
+      [wf * 0.85, 148.0],
+    ]) {
+      final double sx = silo[0];
+      final double sy = _sampleHeight(heights, sx, step) + 8;
+      final double sh = silo[1];
+      tCtx.save();
+      tCtx.fillStyle = '#cfd8dc'.toJS;
+      tCtx.strokeStyle = '#37474f'.toJS;
+      tCtx.lineWidth = 3.8;
+      tCtx.fillRect(sx - 38, sy - sh, 76, sh + 14);
+      tCtx.strokeRect(sx - 38, sy - sh, 76, sh + 14);
+      tCtx.fillStyle = '#e53935'.toJS;
+      tCtx.beginPath();
+      tCtx.arc(sx, sy - sh, 38, pi, 0);
+      tCtx.closePath();
+      tCtx.fill();
+      tCtx.stroke();
+      tCtx.restore();
+    }
+
+    // Slatted Wooden Loft Platforms & Sunny Golden Hay Bale Stacks!
+    for (final List<double> plat in [
+      [wf * 0.34, hf * 0.44, 210, 74],
+      [wf * 0.66, hf * 0.42, 210, 74],
+      [wf * 0.50, hf * 0.28, 250, 82],
+    ]) {
+      // Wooden plank deck on hay/timber!
+      _drawFloatingCartoonIsland(
+        tCtx,
+        cx: plat[0],
+        cy: plat[1],
+        width: plat[2],
+        height: plat[3],
+        rockTop: '#b87a3d',
+        rockBottom: '#6e4219',
+        rockOutline: '#381e09',
+        turfTop: '#ffe066',
+        turfBottom: '#d99e26',
+        turfOutline: '#6b440c',
+      );
+    }
+
+    // Rope bridge between left loft & center hayloft!
+    _drawRopeBridge(
+      tCtx,
+      wf * 0.34 + 90,
+      hf * 0.44 - 8,
+      wf * 0.50 - 110,
+      hf * 0.28 - 8,
+      sag: 28.0,
+    );
+
+    // Towering Static Farm Windmill on the right hillside!
+    _drawFarmStaticWindmill(
+      tCtx,
+      wf * 0.905,
+      _sampleHeight(heights, wf * 0.905, step) + 8.0,
+      1.0,
+      towerHeight: 350.0,
+      bladeLength: 122.0,
+    );
+
+    // Farm Tractor & Big Combine Harvester working the rolling fields!
+    _drawFarmTractor(
+      tCtx,
+      wf * 0.062,
+      _sampleHeight(heights, wf * 0.062, step) + 4.0,
+      1.05,
+      facingLeft: false,
+    );
+    _drawFarmCombine(
+      tCtx,
+      wf * 0.65,
+      _sampleHeight(heights, wf * 0.65, step) + 4.0,
+      1.04,
+      facingLeft: true,
+    );
+
+    // Scattered Wooden Crates & Feed Buckets on the pasture!
+    for (final double cx in [wf * 0.162, wf * 0.35, wf * 0.81]) {
+      final double cy = _sampleHeight(heights, cx, step);
+      tCtx.save();
+      tCtx.fillStyle = '#c4874b'.toJS;
+      tCtx.strokeStyle = '#3b220e'.toJS;
+      tCtx.lineWidth = 2.8;
+      tCtx.fillRect(cx - 18, cy - 32, 36, 36);
+      tCtx.strokeRect(cx - 18, cy - 32, 36, 36);
+      tCtx.beginPath();
+      tCtx.moveTo(cx - 18, cy - 32);
+      tCtx.lineTo(cx + 18, cy + 4);
+      tCtx.stroke();
+      // Metal feed bucket beside crate.
+      tCtx.fillStyle = '#90a4ae'.toJS;
+      tCtx.fillRect(cx + 22, cy - 16, 16, 18);
+      tCtx.strokeRect(cx + 22, cy - 16, 16, 18);
+      tCtx.restore();
+    }
+
+    // "DO NOT ENTER PASTURE" wooden warning sign beside the pasture fence!
+    _drawPastureWarningSign(
+      tCtx,
+      wf * 0.415,
+      _sampleHeight(heights, wf * 0.415, step) + 4.0,
+      1.05,
+    );
+
+    // Grazing Holstein Dairy Cows across the rolling farm pastures!
+    _drawFarmCow(
+      tCtx,
+      wf * 0.132,
+      _sampleHeight(heights, wf * 0.132, step) + 4.0,
+      1.08,
+      facingLeft: false,
+    );
+    _drawFarmCow(
+      tCtx,
+      wf * 0.725,
+      _sampleHeight(heights, wf * 0.725, step) + 4.0,
+      1.02,
+      facingLeft: true,
+    );
+    _drawFarmCow(
+      tCtx,
+      wf * 0.955,
+      _sampleHeight(heights, wf * 0.955, step) + 4.0,
+      0.84,
+      facingLeft: true,
+    );
+
+    // Strutting Barnyard Turkeys on the meadow & perched atop the right hayloft!
+    _drawFarmTurkey(
+      tCtx,
+      wf * 0.31,
+      _sampleHeight(heights, wf * 0.31, step) + 3.0,
+      1.05,
+      facingLeft: false,
+    );
+    _drawFarmTurkey(
+      tCtx,
+      wf * 0.59,
+      _sampleHeight(heights, wf * 0.59, step) + 3.0,
+      0.98,
+      facingLeft: true,
+    );
+    _drawFarmTurkey(
+      tCtx,
+      wf * 0.66,
+      hf * 0.42 - 12.0,
+      0.92,
+      facingLeft: false,
+    );
+
+    _drawBedrockBlock(
+      bCtx,
+      x: wf * 0.22 - 110,
+      y: hf * 0.82,
+      w: 220,
+      h: 44,
+      style: _BedrockStyle.barnStone,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: wf * 0.50 - 95,
+      y: hf * 0.82,
+      w: 190,
+      h: 40,
+      style: _BedrockStyle.barnStone,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: wf * 0.78 - 110,
+      y: hf * 0.82,
+      w: 220,
+      h: 44,
+      style: _BedrockStyle.barnStone,
+    );
+  }
+
+  static void _drawPreviewFarm(CanvasRenderingContext2D ctx, double w, double h) {
+    ctx.fillStyle = '#5ac43c'.toJS;
+    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+    ctx.fillStyle = '#d63031'.toJS;
+    ctx.strokeStyle = '#471010'.toJS;
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(w * 0.18, h * 0.36, w * 0.38, h * 0.38);
+    ctx.strokeRect(w * 0.18, h * 0.36, w * 0.38, h * 0.38);
+    ctx.fillStyle = '#cfd8dc'.toJS;
+    ctx.fillRect(w * 0.62, h * 0.34, w * 0.14, h * 0.40);
+    ctx.fillStyle = '#f0b840'.toJS;
+    ctx.fillRect(w * 0.50, h * 0.58, w * 0.14, h * 0.16);
+    _drawFarmStaticWindmill(ctx, w * 0.85, h * 0.74, 0.21, towerHeight: 310.0, bladeLength: 108.0);
+    _drawFarmTractor(ctx, w * 0.09, h * 0.78, 0.28, facingLeft: false);
+    _drawFarmCombine(ctx, w * 0.62, h * 0.78, 0.26, facingLeft: true);
+    _drawFarmCow(ctx, w * 0.25, h * 0.78, 0.38, facingLeft: false);
+    _drawFarmTurkey(ctx, w * 0.76, h * 0.78, 0.38, facingLeft: true);
+    _drawPastureWarningSign(ctx, w * 0.91, h * 0.78, 0.28);
+  }
+
+  // =========================================================================
+  // 12. CITY / ROOFTOPS / 3-LEVEL SEWERS (1872x1800, -10% NARROWER, +100% TALLER)
+  // =========================================================================
+
+  static void _drawBrickBuilding(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double topY,
+    double width,
+    double height, {
+    required String brickColor,
+    required String awningColor,
+    required Random rng,
+    bool hasWaterTower = false,
+    bool hasAntenna = false,
+  }) {
+    ctx.save();
+    // Main warm brick facade!
+    ctx.fillStyle = brickColor.toJS;
+    ctx.strokeStyle = '#241418'.toJS;
+    ctx.lineWidth = 4.0;
+    ctx.fillRect(x, topY, width, height);
+    ctx.strokeRect(x, topY, width, height);
+
+    // Brick masonry mortar courses so explosions sample warm brick + mortar tones!
+    ctx.strokeStyle = 'rgba(235, 220, 200, 0.20)'.toJS;
+    ctx.lineWidth = 1.6;
+    for (double by = topY + 28; by < topY + height - 20; by += 18.0) {
+      ctx.beginPath();
+      ctx.moveTo(x + 2, by);
+      ctx.lineTo(x + width - 2, by);
+      ctx.stroke();
+    }
+
+    // Layered tar & concrete cornice rooftop ledge!
+    ctx.fillStyle = '#474f5c'.toJS;
+    ctx.strokeStyle = '#1b1f26'.toJS;
+    ctx.lineWidth = 3.5;
+    ctx.fillRect(x - 10, topY - 14, width + 20, 22);
+    ctx.strokeRect(x - 10, topY - 14, width + 20, 22);
+    ctx.fillStyle = '#232830'.toJS;
+    ctx.fillRect(x - 6, topY - 16, width + 12, 8);
+
+    // Apartment windows!
+    for (double wy = topY + 34; wy < topY + height - 120; wy += 64.0) {
+      for (double wx = x + 28; wx < x + width - 48; wx += 58.0) {
+        ctx.fillStyle = (rng.nextInt(3) != 0 ? '#ffe478' : '#56d4ff').toJS;
+        ctx.strokeStyle = '#1b1f26'.toJS;
+        ctx.lineWidth = 2.4;
+        ctx.fillRect(wx, wy, 30, 38);
+        ctx.strokeRect(wx, wy, 30, 38);
+      }
+    }
+
+    // Fire escape zig-zag balconies on right facade edge!
+    ctx.strokeStyle = '#222833'.toJS;
+    ctx.lineWidth = 3.2;
+    for (double fy = topY + 72; fy < topY + height - 150; fy += 128.0) {
+      ctx.strokeRect(x + width - 36, fy, 48, 22);
+      ctx.beginPath();
+      ctx.moveTo(x + width - 26, fy + 22);
+      ctx.lineTo(x + width + 4, fy + 86);
+      ctx.stroke();
+    }
+
+    // Striped street-level shop awning!
+    final double awY = topY + height - 92;
+    for (int s = 0; s < 6; s++) {
+      final double sx = x + 16 + s * ((width - 32) / 6.0);
+      final double sw = (width - 32) / 6.0;
+      ctx.fillStyle = (s.isEven ? awningColor : '#ffffff').toJS;
+      ctx.strokeStyle = '#1b1f26'.toJS;
+      ctx.lineWidth = 2.0;
+      ctx.fillRect(sx, awY, sw, 26);
+      ctx.strokeRect(sx, awY, sw, 26);
+    }
+
+    // Rooftop wooden water tower on stilts!
+    if (hasWaterTower) {
+      final double wtx = x + width * 0.28;
+      ctx.strokeStyle = '#2b313d'.toJS;
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(wtx - 24, topY - 14);
+      ctx.lineTo(wtx - 16, topY - 62);
+      ctx.moveTo(wtx + 24, topY - 14);
+      ctx.lineTo(wtx + 16, topY - 62);
+      ctx.stroke();
+      ctx.fillStyle = '#a66b38'.toJS;
+      ctx.strokeStyle = '#381e0a'.toJS;
+      ctx.fillRect(wtx - 26, topY - 110, 52, 50);
+      ctx.strokeRect(wtx - 26, topY - 110, 52, 50);
+      ctx.fillStyle = '#5c6675'.toJS;
+      ctx.beginPath();
+      ctx.moveTo(wtx - 30, topY - 110);
+      ctx.lineTo(wtx, topY - 134);
+      ctx.lineTo(wtx + 30, topY - 110);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Rooftop TV Antenna!
+    if (hasAntenna) {
+      final double ax = x + width * 0.72;
+      ctx.strokeStyle = '#d4dce8'.toJS;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(ax, topY - 14);
+      ctx.lineTo(ax, topY - 82);
+      ctx.moveTo(ax - 22, topY - 66);
+      ctx.lineTo(ax + 22, topY - 66);
+      ctx.moveTo(ax - 15, topY - 50);
+      ctx.lineTo(ax + 15, topY - 50);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /// Draws a Miami-style neon rooftop billboard featuring the "Zooblast" game
+  /// title and the cool sunglasses shark leaping over synthwave surf.
+  static void _drawMiamiZooblastBillboard(
+    CanvasRenderingContext2D ctx,
+    double cx,
+    double baseY,
+    double scale,
+  ) {
+    ctx.save();
+    ctx.translate(cx, baseY);
+    ctx.scale(scale, scale);
+
+    // Steel support trusses & rooftop spotlights anchoring the billboard.
+    ctx.fillStyle = '#2b3342'.toJS;
+    ctx.strokeStyle = '#0f141c'.toJS;
+    ctx.lineWidth = 2.8;
+    for (final double px in const [-92.0, 92.0]) {
+      ctx.fillRect(px - 6, -24, 12, 30);
+      ctx.strokeRect(px - 6, -24, 12, 30);
+    }
+    ctx.fillStyle = '#475569'.toJS;
+    ctx.fillRect(-132, -26, 264, 7);
+    ctx.strokeRect(-132, -26, 264, 7);
+    for (final double lx in const [-74.0, 0.0, 74.0]) {
+      ctx.fillStyle = '#ffe066'.toJS;
+      ctx.beginPath();
+      ctx.arc(lx, -22, 3.6, 0, pi * 2.0);
+      ctx.fill();
+    }
+
+    // Outer steel & hot-neon pink/cyan Miami frame.
+    ctx.fillStyle = '#121524'.toJS;
+    ctx.strokeStyle = '#090b12'.toJS;
+    ctx.lineWidth = 4.0;
+    ctx.beginPath();
+    ctx.roundRect(-132, -158, 264, 134, 12.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ff2e93'.toJS;
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.roundRect(-127, -153, 254, 124, 9.0.toJS);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#00f5d4'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.roundRect(-122, -148, 244, 114, 7.0.toJS);
+    ctx.stroke();
+
+    // Clipped Miami Vice sunset & synthwave ocean artwork inside panel!
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(-120, -146, 240, 110, 6.0.toJS);
+    ctx.clip();
+
+    // Twilight purple -> hot magenta -> warm Miami sunset sky gradient.
+    final CanvasGradient miamiSky = ctx.createLinearGradient(0, -146, 0, -36);
+    miamiSky.addColorStop(0.0, '#160b36');
+    miamiSky.addColorStop(0.42, '#6d1360');
+    miamiSky.addColorStop(0.75, '#f43f6a');
+    miamiSky.addColorStop(1.0, '#ff9f43');
+    ctx.fillStyle = miamiSky;
+    ctx.fillRect(-120, -146, 240, 110);
+
+    // Striped retro Miami setting sun on left-center!
+    final CanvasGradient sunGrad = ctx.createLinearGradient(0, -132, 0, -56);
+    sunGrad.addColorStop(0.0, '#fff36b');
+    sunGrad.addColorStop(0.55, '#ff7b3b');
+    sunGrad.addColorStop(1.0, '#ff2e93');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(-50, -88, 38, 0, pi * 2.0);
+    ctx.fill();
+    // Classic 80s horizontal scanline cutouts across lower half of sun.
+    ctx.fillStyle = '#8b155f'.toJS;
+    for (final List<double> bar in const [
+      [-86.0, 2.5],
+      [-78.0, 3.2],
+      [-69.0, 4.0],
+      [-59.0, 4.8],
+    ]) {
+      ctx.fillRect(-92, bar[0], 84, bar[1]);
+    }
+
+    // Distant Miami Art Deco hotel silhouettes & left/right palm trees.
+    ctx.fillStyle = '#1b0c3b'.toJS;
+    for (final List<double> deco in const [
+      [-114.0, -78.0, 16.0],
+      [-94.0, -86.0, 14.0],
+      [-26.0, -76.0, 14.0],
+      [-8.0, -84.0, 16.0],
+    ]) {
+      ctx.fillRect(deco[0], deco[1], deco[2], -46 - deco[1]);
+    }
+    // Silhouetted Miami palm tree curving up on far left edge.
+    ctx.strokeStyle = '#120826'.toJS;
+    ctx.lineWidth = 4.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-114, -44);
+    ctx.quadraticCurveTo(-110, -84, -96, -110);
+    ctx.stroke();
+    ctx.fillStyle = '#120826'.toJS;
+    for (final double ang in const [-2.7, -2.0, -1.2, -0.4, 0.35]) {
+      ctx.save();
+      ctx.translate(-96, -110);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.ellipse(11, 0, 12, 3.2, 0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Neon aqua Miami ocean bay strip along the billboard bottom!
+    final CanvasGradient waterGrad = ctx.createLinearGradient(0, -56, 0, -34);
+    waterGrad.addColorStop(0.0, '#00f5d4');
+    waterGrad.addColorStop(0.5, '#0891b2');
+    waterGrad.addColorStop(1.0, '#0c2340');
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(-120, -56, 240, 22);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-120, -55);
+    for (double wx = -108; wx <= 120; wx += 18.0) {
+      ctx.quadraticCurveTo(wx - 9, -59, wx, -55);
+    }
+    ctx.stroke();
+
+    // Sunglass Shark leaping dynamically from the right Miami surf!
+    ctx.save();
+    ctx.translate(68, -74);
+    // Curved blue-grey dorsal torso & snout facing left-upward.
+    final CanvasGradient sharkGrad =
+        ctx.createLinearGradient(-46, -40, 28, 36);
+    sharkGrad.addColorStop(0.0, '#4f8cb5');
+    sharkGrad.addColorStop(0.55, '#2b5878');
+    sharkGrad.addColorStop(1.0, '#18374f');
+    ctx.fillStyle = sharkGrad;
+    ctx.strokeStyle = '#09111c'.toJS;
+    ctx.lineWidth = 2.6;
+    // Tall swept dorsal fin.
+    ctx.beginPath();
+    ctx.moveTo(8, -22);
+    ctx.quadraticCurveTo(22, -48, 34, -46);
+    ctx.quadraticCurveTo(30, -28, 32, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Main leaping shark body.
+    ctx.beginPath();
+    ctx.moveTo(42, 42);
+    ctx.quadraticCurveTo(36, -12, -8, -32);
+    ctx.quadraticCurveTo(-46, -42, -52, -26);
+    ctx.quadraticCurveTo(-44, -14, -18, -10);
+    ctx.quadraticCurveTo(-44, -2, -38, 10);
+    ctx.quadraticCurveTo(-18, 12, 2, 42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Crisp white shark underbelly + wide toothy grin!
+    ctx.fillStyle = '#f1f5f9'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(16, 40);
+    ctx.quadraticCurveTo(4, 14, -16, -2);
+    ctx.quadraticCurveTo(-4, -8, 18, 8);
+    ctx.quadraticCurveTo(26, 22, 32, 40);
+    ctx.closePath();
+    ctx.fill();
+    // Gill slits on cheek.
+    ctx.strokeStyle = '#0f2336'.toJS;
+    ctx.lineWidth = 1.8;
+    for (final double gx in const [-6.0, -1.0, 4.0]) {
+      ctx.beginPath();
+      ctx.moveTo(gx, -8);
+      ctx.quadraticCurveTo(gx + 3, -1, gx + 1, 6);
+      ctx.stroke();
+    }
+    // Pectoral fin sweeping right.
+    ctx.fillStyle = '#366f96'.toJS;
+    ctx.strokeStyle = '#09111c'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(14, 4);
+    ctx.quadraticCurveTo(38, 10, 44, 24);
+    ctx.quadraticCurveTo(24, 22, 8, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Open jaw interior + white shark teeth + pink tongue!
+    ctx.fillStyle = '#7f1d3a'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-42, -20);
+    ctx.quadraticCurveTo(-18, -12, -16, -6);
+    ctx.quadraticCurveTo(-24, 4, -36, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fb7185'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-25, 0, 7, 3.2, -0.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff'.toJS;
+    for (double tx = -42; tx <= -24; tx += 5.5) {
+      ctx.beginPath();
+      ctx.moveTo(tx, -19);
+      ctx.lineTo(tx + 2.6, -13);
+      ctx.lineTo(tx + 5.0, -18);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Iconic Black Wayfarer Sunglasses with gold rivets & Miami neon sheen!
+    ctx.save();
+    ctx.translate(-27, -27);
+    ctx.rotate(-0.18);
+    ctx.fillStyle = '#0b0e14'.toJS;
+    ctx.strokeStyle = '#05070a'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-14, -5.5, 13, 9.2, 2.5.toJS);
+    ctx.roundRect(1.5, -5.5, 12.5, 9.0, 2.5.toJS);
+    ctx.fill();
+    ctx.stroke();
+    // Nose bridge & temple arm.
+    ctx.fillRect(-2, -4.5, 4.5, 2.8);
+    ctx.fillRect(13.5, -4.5, 10.0, 2.6);
+    // Gold wayfarer rivets.
+    ctx.fillStyle = '#ffd166'.toJS;
+    ctx.fillRect(-13.0, -4.2, 2.0, 1.4);
+    ctx.fillRect(11.6, -4.2, 2.0, 1.4);
+    // Glossy cyan-white diagonal Miami lens sheen.
+    ctx.strokeStyle = '#67e8f9'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-10.5, 1.6);
+    ctx.lineTo(-5.2, -3.2);
+    ctx.moveTo(4.8, 1.6);
+    ctx.lineTo(10.0, -3.2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Neon ocean splash droplets around shark waist!
+    ctx.fillStyle = '#a5f3fc'.toJS;
+    for (final List<double> drop in const [
+      [-10.0, 22.0, 3.2],
+      [-2.0, 16.0, 2.4],
+      [34.0, 20.0, 3.0],
+      [42.0, 13.0, 2.2],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(drop[0], drop[1], drop[2], 0, pi * 2.0);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Bold Miami-style "Zooblast" neon game title!
+    ctx.save();
+    ctx.font = 'italic 900 32px "Trebuchet MS", "Arial Black", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // Hot-pink neon shadow offset.
+    ctx.fillStyle = '#ff2e93'.toJS;
+    ctx.fillText('Zooblast', -42, -108);
+    // Deep twilight outline + bright cyan-white Miami chrome fill.
+    ctx.strokeStyle = '#120826'.toJS;
+    ctx.lineWidth = 5.2;
+    ctx.strokeText('Zooblast', -45, -111);
+    final CanvasGradient titleGrad = ctx.createLinearGradient(0, -126, 0, -96);
+    titleGrad.addColorStop(0.0, '#ffffff');
+    titleGrad.addColorStop(0.55, '#67e8f9');
+    titleGrad.addColorStop(1.0, '#ff85d0');
+    ctx.fillStyle = titleGrad;
+    ctx.fillText('Zooblast', -45, -111);
+    // Neon Miami swoosh underline beneath "Zooblast".
+    ctx.strokeStyle = '#00f5d4'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-108, -92);
+    ctx.quadraticCurveTo(-45, -86, 12, -94);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  /// Draws a cheeky cartoon sewer rat perched on a ledge or pipe, optionally
+  /// next to a wedge of Swiss cheese.
+  static void _drawSewerRat(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+    bool hasCheese = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Optional Swiss cheese wedge resting by the rat's front paws!
+    if (hasCheese) {
+      ctx.fillStyle = '#fde047'.toJS;
+      ctx.strokeStyle = '#a16207'.toJS;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(19, 0);
+      ctx.lineTo(34, 0);
+      ctx.lineTo(29, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ca8a04'.toJS;
+      ctx.beginPath();
+      ctx.arc(25, -3.5, 1.5, 0, pi * 2.0);
+      ctx.arc(29, -6.0, 1.2, 0, pi * 2.0);
+      ctx.fill();
+    }
+
+    // Long curvy pink rat tail trailing behind.
+    ctx.strokeStyle = '#f48fb1'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-12, -4);
+    ctx.quadraticCurveTo(-24, -2, -26, -11);
+    ctx.quadraticCurveTo(-27, -18, -33, -15);
+    ctx.stroke();
+
+    // Cute pink paws gripping the ledge.
+    ctx.fillStyle = '#fda4af'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 1.5;
+    for (final double px in const [-6.0, 7.0]) {
+      ctx.beginPath();
+      ctx.ellipse(px, -1.5, 4.2, 2.2, 0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Plump grey-slate rat torso + lighter belly.
+    ctx.fillStyle = '#6b7280'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(-1, -8, 13, 8.2, -0.06, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#cbd5e1'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(1, -5.5, 8.5, 4.2, 0, 0, pi);
+    ctx.fill();
+
+    // Round pink-lined back ear, pointed snout, buck teeth & glowing eye!
+    ctx.fillStyle = '#64748b'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(3, -17, 5.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fda4af'.toJS;
+    ctx.beginPath();
+    ctx.arc(3, -17, 2.8, 0, pi * 2.0);
+    ctx.fill();
+
+    // Pointed rat head & snout.
+    ctx.fillStyle = '#788292'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(5, -15);
+    ctx.quadraticCurveTo(16, -15, 21, -8);
+    ctx.quadraticCurveTo(14, -3, 5, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Front pink-lined ear.
+    ctx.fillStyle = '#64748b'.toJS;
+    ctx.beginPath();
+    ctx.arc(7, -16.5, 4.6, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fda4af'.toJS;
+    ctx.beginPath();
+    ctx.arc(7, -16.5, 2.4, 0, pi * 2.0);
+    ctx.fill();
+
+    // Tiny buck tooth + bright pink twitchy nose!
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.fillRect(15.5, -6.2, 2.5, 2.4);
+    ctx.fillStyle = '#f43f5e'.toJS;
+    ctx.beginPath();
+    ctx.arc(21.2, -8.2, 2.3, 0, pi * 2.0);
+    ctx.fill();
+
+    // Glowing mischievous rat eye & whiskers.
+    ctx.fillStyle = '#fde047'.toJS;
+    ctx.beginPath();
+    ctx.arc(12.2, -11.5, 2.4, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(12.7, -11.5, 1.1, 0, pi * 2.0);
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0'.toJS;
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(18, -8.5);
+    ctx.lineTo(25, -11.5);
+    ctx.moveTo(18, -7.2);
+    ctx.lineTo(26, -6.5);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  static void _generateCity(
+    CanvasRenderingContext2D tCtx,
+    CanvasRenderingContext2D bCtx,
+    int w,
+    int h,
+    Random rng,
+  ) {
+    final double wf = w.toDouble();
+    final double hf = h.toDouble();
+    final double streetY = hf * 0.46; // 828px on 1800px tall map
+
+    // Three stacked explorable horizontal sewer corridors deep under the city!
+    final List<List<double>> sewerLevels = [
+      [hf * 0.505, hf * 0.580], // Level 1: Upper Storm Drain (909..1044)
+      [hf * 0.648, hf * 0.725], // Level 2: Mid Main Interceptor (1166..1305)
+      [hf * 0.792, hf * 0.870], // Level 3: Deep Cistern Vault (1426..1566)
+    ];
+
+    // 1. Solid subterranean asphalt, brick masonry, concrete & deep foundation slab.
+    tCtx.save();
+    final CanvasGradient underGrad =
+        tCtx.createLinearGradient(0, streetY, 0, hf);
+    underGrad.addColorStop(0.0, '#464f5e');
+    underGrad.addColorStop(0.24, '#5a3a3e');
+    underGrad.addColorStop(0.58, '#41323b');
+    underGrad.addColorStop(0.84, '#2b3240');
+    underGrad.addColorStop(1.0, '#181e29');
+    tCtx.fillStyle = underGrad;
+    tCtx.fillRect(0, streetY, wf, hf - streetY);
+
+    // Asphalt & concrete sidewalk crust along the street.
+    tCtx.fillStyle = '#2a303b'.toJS;
+    tCtx.fillRect(0, streetY, wf, 22);
+    tCtx.fillStyle = '#758296'.toJS;
+    tCtx.fillRect(0, streetY, wf, 9);
+
+    // Sewer brick masonry courses in underground walls.
+    tCtx.strokeStyle = 'rgba(20, 14, 18, 0.35)'.toJS;
+    tCtx.lineWidth = 2.0;
+    for (double by = streetY + 34; by < hf - 24; by += 22.0) {
+      tCtx.beginPath();
+      tCtx.moveTo(0, by);
+      tCtx.lineTo(wf, by);
+      tCtx.stroke();
+    }
+    tCtx.restore();
+
+    // 2. Carve the 3-level explorable sewer tunnels + wide vertical access shafts!
+    final double tunnelLeft = wf * 0.09;
+    final double tunnelRight = wf * 0.985;
+    const double shaftW = 138.0; // +50% wider (was 92.0) for roomy vertical traversal
+    const double shaftHalfW = shaftW * 0.5;
+    final List<double> upperShafts = [wf * 0.22, wf * 0.46, wf * 0.70, wf * 0.945];
+    final List<double> deepShafts = [wf * 0.14, wf * 0.35, wf * 0.58, wf * 0.83];
+
+    tCtx.save();
+    tCtx.globalCompositeOperation = 'destination-out';
+    tCtx.fillStyle = '#000000'.toJS;
+    // Carve all 3 vaulted horizontal sewer corridors.
+    for (final List<double> lvl in sewerLevels) {
+      final double topY = lvl[0];
+      final double floorY = lvl[1];
+      tCtx.beginPath();
+      tCtx.roundRect(
+        tunnelLeft,
+        topY,
+        tunnelRight - tunnelLeft,
+        floorY - topY,
+        26.0.toJS,
+      );
+      tCtx.fill();
+    }
+    // 4 Open vertical access shafts dropping from street through Level 1 & Level 2!
+    for (final double sx in upperShafts) {
+      tCtx.fillRect(
+        sx - shaftHalfW,
+        streetY - 4.0,
+        shaftW,
+        sewerLevels[1][1] - streetY + 6.0,
+      );
+    }
+    // 4 Staggered deep vertical drop-shafts linking Level 2 down into Level 3!
+    for (final double sx in deepShafts) {
+      tCtx.fillRect(
+        sx - shaftHalfW,
+        sewerLevels[1][0] - 4.0,
+        shaftW,
+        sewerLevels[2][1] - sewerLevels[1][0] + 6.0,
+      );
+    }
+    tCtx.restore();
+
+    // 3. Sewer infrastructure: manhole curbs, staggered climb steps in every shaft,
+    // green pipe outlets, toxic runoff streams, overhead pipes & sewer rats!
+    tCtx.save();
+    for (final double sx in upperShafts) {
+      // Yellow/black manhole rim bumpers flanking street shaft opening.
+      tCtx.fillStyle = '#ffbe2e'.toJS;
+      tCtx.strokeStyle = '#141821'.toJS;
+      tCtx.lineWidth = 2.5;
+      tCtx.fillRect(sx - shaftHalfW - 18.0, streetY - 6.0, 18.0, 12.0);
+      tCtx.strokeRect(sx - shaftHalfW - 18.0, streetY - 6.0, 18.0, 12.0);
+      tCtx.fillRect(sx + shaftHalfW, streetY - 6.0, 18.0, 12.0);
+      tCtx.strokeRect(sx + shaftHalfW, streetY - 6.0, 18.0, 12.0);
+
+      // Staggered steel climb-steps from Level 2 up to Street!
+      tCtx.fillStyle = '#8b99ad'.toJS;
+      bool leftStep = true;
+      for (double stepY = streetY + 38.0;
+          stepY < sewerLevels[1][1] - 28.0;
+          stepY += 48.0) {
+        final double stepX =
+            leftStep ? sx - shaftHalfW : sx + shaftHalfW - 24.0;
+        tCtx.fillRect(stepX, stepY, 24.0, 10.0);
+        tCtx.strokeRect(stepX, stepY, 24.0, 10.0);
+        leftStep = !leftStep;
+      }
+    }
+    for (final double sx in deepShafts) {
+      // Staggered steel climb-steps linking Level 3 back up into Level 2!
+      tCtx.fillStyle = '#8b99ad'.toJS;
+      tCtx.strokeStyle = '#141821'.toJS;
+      tCtx.lineWidth = 2.5;
+      bool leftStep = false;
+      for (double stepY = sewerLevels[1][1] + 24.0;
+          stepY < sewerLevels[2][1] - 26.0;
+          stepY += 46.0) {
+        final double stepX =
+            leftStep ? sx - shaftHalfW : sx + shaftHalfW - 24.0;
+        tCtx.fillRect(stepX, stepY, 24.0, 10.0);
+        tCtx.strokeRect(stepX, stepY, 24.0, 10.0);
+        leftStep = !leftStep;
+      }
+    }
+
+    // Green pipe end-caps, toxic floor runoff & overhead rat-perch pipes on every level!
+    for (int levelIdx = 0; levelIdx < sewerLevels.length; levelIdx++) {
+      final double topY = sewerLevels[levelIdx][0];
+      final double floorY = sewerLevels[levelIdx][1];
+
+      tCtx.fillStyle = '#32c759'.toJS;
+      tCtx.strokeStyle = '#124f24'.toJS;
+      tCtx.lineWidth = 3.5;
+      tCtx.fillRect(tunnelLeft - 24.0, floorY - 94.0, 26.0, 86.0);
+      tCtx.strokeRect(tunnelLeft - 24.0, floorY - 94.0, 26.0, 86.0);
+      tCtx.fillRect(tunnelRight - 2.0, floorY - 94.0, 26.0, 86.0);
+      tCtx.strokeRect(tunnelRight - 2.0, floorY - 94.0, 26.0, 86.0);
+
+      // Shallow glowing green sewer runoff stream along top of each floor slab,
+      // keeping vertical shaft openings unblocked!
+      tCtx.fillStyle = '#36d964'.toJS;
+      tCtx.fillRect(
+        tunnelLeft + 24.0,
+        floorY,
+        tunnelRight - tunnelLeft - 48.0,
+        8.0,
+      );
+      final List<double>? floorCutShafts = switch (levelIdx) {
+        0 => upperShafts,
+        1 => deepShafts,
+        _ => null,
+      };
+      if (floorCutShafts != null) {
+        tCtx.save();
+        tCtx.globalCompositeOperation = 'destination-out';
+        tCtx.fillStyle = '#000000'.toJS;
+        for (final double sx in floorCutShafts) {
+          tCtx.fillRect(sx - shaftHalfW, floorY - 1.0, shaftW, 10.0);
+        }
+        tCtx.restore();
+      }
+
+      // Rats perched atop the left/right green end-pipes cleanly clear of floor!
+      _drawSewerRat(
+        tCtx,
+        tunnelLeft - 8.0,
+        floorY - 94.0,
+        1.02,
+        facingLeft: false,
+        hasCheese: levelIdx == 2,
+      );
+      _drawSewerRat(
+        tCtx,
+        tunnelRight + 8.0,
+        floorY - 94.0,
+        0.96,
+        facingLeft: true,
+        hasCheese: levelIdx == 0,
+      );
+
+      // Overhead rust drainage pipes tucked high near ceiling with scurrying rats!
+      final List<double> pipeXs = switch (levelIdx) {
+        0 => [wf * 0.34, wf * 0.58, wf * 0.82],
+        1 => [wf * 0.285, wf * 0.64, wf * 0.765],
+        _ => [wf * 0.245, wf * 0.465, wf * 0.705],
+      };
+      for (int p = 0; p < pipeXs.length; p++) {
+        final double px = pipeXs[p];
+        final double pipeY = topY + 28.0;
+        tCtx.fillStyle = '#8d5b3e'.toJS;
+        tCtx.strokeStyle = '#361e12'.toJS;
+        tCtx.lineWidth = 2.4;
+        tCtx.fillRect(px - 36.0, pipeY, 72.0, 10.0);
+        tCtx.strokeRect(px - 36.0, pipeY, 72.0, 10.0);
+        _drawSewerRat(
+          tCtx,
+          px + (p.isEven ? -8.0 : 8.0),
+          pipeY,
+          0.95,
+          facingLeft: p.isOdd,
+          hasCheese: (levelIdx + p).isEven,
+        );
+      }
+    }
+    tCtx.restore();
+
+    // 4. Four Detailed Multi-Story Brick Rooftop Buildings flanking the alleys!
+    _drawBrickBuilding(
+      tCtx,
+      wf * 0.03,
+      hf * 0.26,
+      wf * 0.15,
+      streetY - hf * 0.26 + 4.0,
+      brickColor: '#b5493a',
+      awningColor: '#e53935',
+      rng: rng,
+      hasWaterTower: true,
+    );
+    _drawBrickBuilding(
+      tCtx,
+      wf * 0.255,
+      hf * 0.18,
+      wf * 0.165,
+      streetY - hf * 0.18 + 4.0,
+      brickColor: '#96474b',
+      awningColor: '#2ecc71',
+      rng: rng,
+      hasAntenna: true,
+    );
+    _drawBrickBuilding(
+      tCtx,
+      wf * 0.50,
+      hf * 0.23,
+      wf * 0.16,
+      streetY - hf * 0.23 + 4.0,
+      brickColor: '#a85038',
+      awningColor: '#ff9800',
+      rng: rng,
+      hasWaterTower: true,
+      hasAntenna: true,
+    );
+    _drawBrickBuilding(
+      tCtx,
+      wf * 0.74,
+      hf * 0.17,
+      wf * 0.165,
+      streetY - hf * 0.17 + 4.0,
+      brickColor: '#7a4a5e',
+      awningColor: '#e91e63',
+      rng: rng,
+      hasAntenna: true,
+    );
+
+    // 5. Giant Miami-Style "Zooblast" Sunglass-Shark Rooftop Billboard + Skybridge!
+    _drawFloatingCartoonIsland(
+      tCtx,
+      cx: wf * 0.48,
+      cy: hf * 0.105,
+      width: 310,
+      height: 76,
+      rockTop: '#636e80',
+      rockBottom: '#333945',
+      rockOutline: '#15181f',
+      turfTop: '#8e9bad',
+      turfBottom: '#576170',
+      turfOutline: '#252a33',
+    );
+    _drawMiamiZooblastBillboard(tCtx, wf * 0.48, hf * 0.105 - 10.0, 1.06);
+
+    // 6. Indestructible subway concrete bedrock girders protecting skybridge,
+    // street floor, inter-level sewer slabs & deep foundation!
+    _drawBedrockGirder(
+      bCtx,
+      x: wf * 0.30,
+      y: hf * 0.168,
+      w: 360,
+      h: 26,
+      style: _BedrockStyle.subwayConcrete,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: wf * 0.27,
+      y: streetY + 12.0,
+      w: 220,
+      h: 32,
+      style: _BedrockStyle.subwayConcrete,
+      diagonalStripes: true,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: wf * 0.52,
+      y: streetY + 12.0,
+      w: 220,
+      h: 32,
+      style: _BedrockStyle.subwayConcrete,
+      diagonalStripes: true,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: wf * 0.27,
+      y: hf * 0.598,
+      w: 220,
+      h: 30,
+      style: _BedrockStyle.subwayConcrete,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: wf * 0.52,
+      y: hf * 0.598,
+      w: 220,
+      h: 30,
+      style: _BedrockStyle.subwayConcrete,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: wf * 0.12,
+      y: hf * 0.92,
+      w: wf * 0.76,
+      h: 46,
+      style: _BedrockStyle.subwayConcrete,
+    );
+  }
+
+  static void _drawPreviewCity(CanvasRenderingContext2D ctx, double w, double h) {
+    for (final List<double> b in [
+      [w * 0.08, h * 0.36, w * 0.22, h * 0.64],
+      [w * 0.34, h * 0.46, w * 0.32, h * 0.54],
+      [w * 0.70, h * 0.32, w * 0.22, h * 0.68],
+    ]) {
+      ctx.fillStyle = '#b5493a'.toJS;
+      ctx.strokeStyle = '#241418'.toJS;
+      ctx.lineWidth = 2.0;
+      ctx.fillRect(b[0], b[1], b[2], b[3]);
+      ctx.strokeRect(b[0], b[1], b[2], b[3]);
+      ctx.fillStyle = '#ffe066'.toJS;
+      ctx.fillRect(b[0] + 6, b[1] + 8, 6, 8);
+      ctx.fillRect(b[0] + 18, b[1] + 22, 6, 8);
+    }
+    // Water tower silhouette on left roof.
+    ctx.fillStyle = '#a66b38'.toJS;
+    ctx.fillRect(w * 0.14, h * 0.22, w * 0.10, h * 0.10);
+    // Miami Zooblast sunglasses-shark billboard perched on the center roof!
+    _drawMiamiZooblastBillboard(ctx, w * 0.50, h * 0.46, 0.35);
+    ctx.fillStyle = '#32c759'.toJS;
+    ctx.fillRect(w * 0.44, h * 0.80, w * 0.14, h * 0.20);
   }
 }

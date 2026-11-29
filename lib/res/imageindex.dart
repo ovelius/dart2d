@@ -24,7 +24,11 @@ Set<String> PLAYER_SOURCES = new Set<String>.from([
   "goat93.png",
   "cock77.png",
   "dra98.png",
-  "turtle96.png"
+  "turtle96.png",
+  "pig98.png",
+  "gorilla98.png",
+  "wolf98.png",
+  "raccoon98.png"
 ]);
 
 // Required for actually running game.

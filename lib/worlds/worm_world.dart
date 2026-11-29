@@ -368,6 +368,16 @@ class WormWorld extends World {
       }
     }
     _drawSpawnTargetBeacon(_canvas);
+    if (activeMap?.theme.id == WorldThemeId.ocean &&
+        byteWorld.byteWorldReady()) {
+      WorldGenerator.drawOceanWater(
+        _canvas,
+        byteWorld.width.toDouble(),
+        byteWorld.height.toDouble(),
+        _skyTime,
+        detailScale: effectiveDetailScale,
+      );
+    }
     _canvas.restore();
 
     if (explosionFlash > 0) {

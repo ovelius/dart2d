@@ -31,27 +31,49 @@ class PlayerWorldSelector {
     "cock77.png",
     "lion88.png",
     "dra98.png",
-    "turtle96.png"
+    "turtle96.png",
+    "pig98.png",
+    "gorilla98.png",
+    "wolf98.png",
+    "raccoon98.png",
   ];
-  static final List<int> PLAYER_SPRITE_SIZES = [120, 120, 120, 116, 100, 116, 120, 120];
+  static final List<int> PLAYER_SPRITE_SIZES = [
+    120,
+    120,
+    120,
+    116,
+    100,
+    116,
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+  ];
 
   static final List<String> AVAILABLE_MAPS =
       WORLD_THEMES.map((t) => t.key).toList();
 
-  /// Clockwise 3x3 Mega Man grid positions (col, row) for the 8 world themes
-  /// surrounding the player sprite in the center cell (1, 1):
-  ///   [0: Villa   ] [1: Spooky] [2: Volcano]
-  ///   [7: Jungle  ] [ PLAYER  ] [3: Glacier]
-  ///   [6: Toy Land] [5: Lunar ] [4: Candy  ]
+  /// 4x3 grid positions (col, row) for all 12 world themes:
+  ///   [0: Villa ] [1: Spooky ] [2: Volcano] [3: Glacier]
+  ///   [4: Candy ] [5: Lunar  ] [6: ToyLand] [7: Jungle ]
+  ///   [8: Ocean ] [9: Desert ] [10: Farm  ] [11: City  ]
+  static const int _GRID_COLS = 4;
+  static const int _GRID_ROWS = 3;
   static const List<Point<int>> _GRID_COORDS = [
     Point(0, 0),
     Point(1, 0),
     Point(2, 0),
-    Point(2, 1),
-    Point(2, 2),
-    Point(1, 2),
-    Point(0, 2),
+    Point(3, 0),
     Point(0, 1),
+    Point(1, 1),
+    Point(2, 1),
+    Point(3, 1),
+    Point(0, 2),
+    Point(1, 2),
+    Point(2, 2),
+    Point(3, 2),
   ];
 
   static int playerSpriteWidth(String name) {
@@ -326,16 +348,11 @@ class PlayerWorldSelector {
     }
   }
 
-  /// Moves the Mega Man 3x3 selection cursor by (dx, dy), wrapping cleanly and
-  /// hopping across the center player square (1, 1).
+  /// Moves the 4x3 world selection cursor by (dx, dy), wrapping cleanly.
   void _moveGridSelection(int dx, int dy) {
     final Point<int> cur = _GRID_COORDS[_selectedMap % _GRID_COORDS.length];
-    int col = (cur.x + dx + 3) % 3;
-    int row = (cur.y + dy + 3) % 3;
-    if (col == 1 && row == 1) {
-      col = (col + dx + 3) % 3;
-      row = (row + dy + 3) % 3;
-    }
+    final int col = (cur.x + dx + _GRID_COLS) % _GRID_COLS;
+    final int row = (cur.y + dy + _GRID_ROWS) % _GRID_ROWS;
     for (int i = 0; i < _GRID_COORDS.length; i++) {
       if (_GRID_COORDS[i].x == col && _GRID_COORDS[i].y == row) {
         _selectedMap = i;
@@ -848,17 +865,17 @@ class PlayerWorldSelector {
       }
     }
     const int cols = 4;
-    const int rows = 2;
-    final double topMargin = max(82.0, _height * 0.21);
-    final double bottomReserve = max(62.0, _height * 0.175);
+    final int rows = (PLAYER_SPRITES.length + cols - 1) ~/ cols;
+    final double topMargin = max(76.0, _height * 0.20);
+    final double bottomReserve = max(58.0, _height * 0.165);
     final double availH = max(140.0, _height - topMargin - bottomReserve);
     final double availW = max(240.0, _width * 0.86);
     final double gapX = min(18.0, availW * 0.028);
-    final double gapY = min(16.0, availH * 0.065);
+    final double gapY = min(14.0, availH * 0.045);
     final double cardW =
         ((availW - gapX * (cols - 1)) / cols).clamp(56.0, 175.0);
     final double cardH =
-        ((availH - gapY * (rows - 1)) / rows).clamp(54.0, 155.0);
+        ((availH - gapY * (rows - 1)) / rows).clamp(40.0, 138.0);
     final double gridW = cardW * cols + gapX * (cols - 1);
     final double gridH = cardH * rows + gapY * (rows - 1);
     final double startX = (_width - gridW) * 0.5;
@@ -884,18 +901,18 @@ class PlayerWorldSelector {
     final double fade = _easedFadeAlpha();
     final double slideY = (1.0 - fade) * 22.0;
 
-    // Responsive 3x3 square grid layout centered neatly above the bottom island.
+    // Responsive 4x3 grid layout centered neatly above the bottom island.
     final double headerH = max(62.0, _height * 0.115);
     final double bottomMargin = max(46.0, _height * 0.085);
     final double availH = max(210.0, _height - headerH - bottomMargin);
-    final double availW = max(260.0, _width * 0.82);
-    final double gap = min(18.0, min(availW, availH) * 0.036);
+    final double availW = max(320.0, _width * 0.88);
+    final double gap = min(16.0, min(availW, availH) * 0.032);
     final double cellSize =
-        min((availH - gap * 2) / 3.0, (availW - gap * 2) / 3.0 * 0.86)
-            .clamp(78.0, 176.0);
+        min((availH - gap * 2) / 3.0, (availW - gap * 3) / 4.0 * 0.86)
+            .clamp(68.0, 162.0);
     final double tileW = cellSize * 1.18;
     final double tileH = cellSize * 0.94;
-    final double gridW = tileW * 3 + gap * 2;
+    final double gridW = tileW * 4 + gap * 3;
     final double gridH = tileH * 3 + gap * 2;
     final double originX = (_width - gridW) * 0.5;
     final double originY = headerH + (availH - gridH) * 0.5;
@@ -922,7 +939,7 @@ class PlayerWorldSelector {
     final int titleSize = (min(_width, _height) * 0.052).round().clamp(24, 44);
     drawCenteredText(message, (headerH * 0.58).round(), titleSize);
 
-    // 1. Draw the 8 outer world theme tiles.
+    // Draw all 12 world theme tiles in the 4x3 grid.
     for (int i = 0; i < WORLD_THEMES.length; i++) {
       final WorldThemeSpec theme = WORLD_THEMES[i];
       final Rectangle<double> rect = _mapTileRects![i];
@@ -931,14 +948,6 @@ class PlayerWorldSelector {
           theme, rect, selected, _otherPlayersSelections[i], fade);
     }
 
-    // 2. Draw the center Mega Man player portrait tile at (1, 1)!
-    final Rectangle<double> centerRect = Rectangle<double>(
-      originX + (tileW + gap),
-      originY + (tileH + gap),
-      tileW,
-      tileH,
-    );
-    _drawCenterPlayerTile(centerRect, duration, fade);
     _drawConfirmActionPill("DROP IN ▶", fade);
 
     _context.restore();
@@ -1095,135 +1104,6 @@ class PlayerWorldSelector {
     _context.restore();
   }
 
-  /// Draws the center Mega Man portrait tile showcasing the player's chosen
-  /// animal sprite looking toward the hovered world + hovered world subtitle!
-  void _drawCenterPlayerTile(
-      Rectangle<double> rect, double duration, double fade) {
-    final double w = rect.width;
-    final double h = rect.height;
-    final double r = 14.0;
-    final WorldThemeSpec hovered =
-        WORLD_THEMES[_selectedMap % WORLD_THEMES.length];
-    final Point<int> hoveredGrid = _GRID_COORDS[_selectedMap % _GRID_COORDS.length];
-
-    _context.save();
-    _context.translate(rect.left, rect.top);
-    _context.globalAlpha = fade;
-
-    // Drop shadow.
-    _context.fillStyle = "rgba(8, 24, 52, 0.45)".toJS;
-    _context.beginPath();
-    _context.roundRect(4, 5, w, h, r.toJS);
-    _context.fill();
-
-    // Radial glowing cartoon hero backdrop inside the center square.
-    _context.save();
-    _context.beginPath();
-    _context.roundRect(0, 0, w, h, r.toJS);
-    _context.clip();
-
-    final CanvasGradient bg =
-        _context.createRadialGradient(w * 0.5, h * 0.44, 6, w * 0.5, h * 0.44, w * 0.72);
-    bg.addColorStop(0.0, "#3a92e8");
-    bg.addColorStop(0.6, "#1a529c");
-    bg.addColorStop(1.0, "#0e2954");
-    _context.fillStyle = bg;
-    _context.fillRect(0, 0, w, h);
-
-    // Subtle spinning golden hero sunburst behind the chosen animal!
-    _context.save();
-    _context.translate(w * 0.5, h * 0.45);
-    _context.rotate(_animTime * 0.45);
-    for (int i = 0; i < 10; i++) {
-      final double a0 = (i / 10.0) * 2 * pi;
-      _context.fillStyle = "rgba(255, 236, 120, 0.16)".toJS;
-      _context.beginPath();
-      _context.moveTo(0, 0);
-      _context.arc(0, 0, w * 0.75, a0, a0 + 0.22);
-      _context.closePath();
-      _context.fill();
-    }
-    _context.restore();
-
-    // Draw the chosen player sprite animated in the center!
-    final String? spriteName = _localStorage['playerSprite'];
-    if (spriteName != null && _imageIndex.imageNameIsLoaded(spriteName)) {
-      final HTMLImageElement img = _imageIndex.getImageByName(spriteName);
-      final int frameW = playerSpriteWidth(spriteName);
-      final int imgH = img.height;
-      if (frameW > 0 && imgH > 0) {
-        _frameTime += duration;
-        if (_frameTime > 0.22) {
-          _frameTime = 0.0;
-          _animateX += frameW;
-          if (_animateX + 5 >= img.width) {
-            _animateX = 0;
-          }
-        }
-        final double maxDrawH = h * 0.52;
-        final double maxDrawW = w * 0.56;
-        final double spriteScale = min(maxDrawW / frameW, maxDrawH / imgH);
-        final double drawW = frameW * spriteScale;
-        final double drawH = imgH * spriteScale;
-        final double bob = sin(_animTime * 4.5) * 3.0;
-        final bool lookLeft = hoveredGrid.x == 0;
-
-        _context.save();
-        _context.translate(w * 0.5, h * 0.46 + bob);
-        if (lookLeft) {
-          _context.scale(-1, 1);
-        }
-        _context.drawImage(
-            img, _animateX, 0, frameW, imgH, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
-        _context.restore();
-      }
-    }
-
-    // Top player name pill inside the center square.
-    final String playerName = _localStorage['playerName'] ?? 'PLAYER';
-    _context.font = "900 12px 'Trebuchet MS', Arial, sans-serif";
-    _context.textAlign = "center";
-    _context.textBaseline = "middle";
-    _context.lineJoin = "round";
-    _context.lineWidth = 3.0;
-    _context.strokeStyle = "#081426".toJS;
-    _context.strokeText(playerName, w * 0.5, 13.0);
-    _context.fillStyle = "#ffffff".toJS;
-    _context.fillText(playerName, w * 0.5, 13.0);
-
-    // Bottom info banner showing the currently hovered world's subtitle!
-    final double barH = max(22.0, h * 0.24);
-    _context.fillStyle = "rgba(10, 22, 46, 0.90)".toJS;
-    _context.fillRect(0, h - barH, w, barH);
-    _context.fillStyle = hovered.accentColor.toJS;
-    _context.fillRect(0, h - barH, w, 2.6);
-
-    final double subSize = (barH * 0.54).clamp(10.0, 15.0);
-    _context.font = "800 ${subSize.round()}px 'Trebuchet MS', Arial, sans-serif";
-    _context.strokeStyle = "#081426".toJS;
-    _context.lineWidth = 2.6;
-    _context.strokeText(hovered.subtitle, w * 0.5, h - barH * 0.46);
-    _context.fillStyle = (hovered.isLowGravity ? "#ffe44d" : "#d8f4ff").toJS;
-    _context.fillText(hovered.subtitle, w * 0.5, h - barH * 0.46);
-
-    _context.restore();
-
-    // Bold golden-ink Mega Man center frame border.
-    _context.strokeStyle = "#0b1a30".toJS;
-    _context.lineWidth = 4.6;
-    _context.beginPath();
-    _context.roundRect(0, 0, w, h, r.toJS);
-    _context.stroke();
-
-    _context.strokeStyle = "#5ce6ff".toJS;
-    _context.lineWidth = 2.4;
-    _context.beginPath();
-    _context.roundRect(1.5, 1.5, w - 3, h - 3, (r - 1.5).toJS);
-    _context.stroke();
-
-    _context.restore();
-  }
-
   void drawCenteredText(String text, [int y = 0, int size = 20]) {
     _context.save();
     if (clearBackground) {
@@ -1272,6 +1152,10 @@ class PlayerWorldSelector {
   }
 
   String? get selectedWorldOwnerId => _selectedWorldOwnerId;
+
+  List<Rectangle<double>>? get playerCardRectsForTest => _playerCardRects;
+
+  int get selectedPlayerSpriteIndexForTest => _selectedPlayerSprite;
 
   void setSelectedMapIndexForTest(int index) {
     _selectedMap = index % PlayerWorldSelector.AVAILABLE_MAPS.length;

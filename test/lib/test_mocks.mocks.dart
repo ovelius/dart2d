@@ -4875,6 +4875,15 @@ class MockPlayerWorldSelector extends _i1.Mock
           as int);
 
   @override
+  int get selectedPlayerSpriteIndexForTest =>
+      (super.noSuchMethod(
+            Invocation.getter(#selectedPlayerSpriteIndexForTest),
+            returnValue: 0,
+            returnValueForMissingStub: 0,
+          )
+          as int);
+
+  @override
   void maybeSelectPlayerOrMap() => super.noSuchMethod(
     Invocation.method(#maybeSelectPlayerOrMap, []),
     returnValueForMissingStub: null,

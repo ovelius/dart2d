@@ -10,6 +10,7 @@ import 'movingsprite.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/worlds/byteworld.dart';
+import 'package:dart2d/worlds/world_themes.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'dart:math';
@@ -2448,6 +2449,17 @@ class TerrainDebrisEffect extends MovingSprite {
       return;
     }
 
+    final WorldThemeId? activeTheme =
+        (parseGeneratedMapName(
+                    world.network().getGameState().gameStateProto.mapName) ??
+                parseGeneratedMapName(world.loader.selectedWorldName()))
+            ?.theme
+            .id;
+
+    if (activeTheme == WorldThemeId.desert && fullExplosion && clampedScale >= 0.6) {
+      dustCount = min(11, dustCount + 2);
+    }
+
     for (int i = 0; i < chunkCount; i++) {
       double angle = (2.0 * pi * i / chunkCount) + (rng.nextDouble() - 0.5) * 0.55;
       double speed = fullExplosion
@@ -2458,15 +2470,40 @@ class TerrainDebrisEffect extends MovingSprite {
           ? (2.4 + (blastRadius / 28.0) + rng.nextDouble() * 2.8).clamp(2.4, 6.8)
           : (1.8 + rng.nextDouble() * 1.8).clamp(1.8, 3.8);
 
-      // Build an irregular 5-vertex angular rock polygon.
-      const int verts = 5;
       List<double> vxOff = [];
       List<double> vyOff = [];
-      for (int v = 0; v < verts; v++) {
-        double va = (2.0 * pi * v / verts) + (rng.nextDouble() - 0.5) * 0.45;
-        double vr = chunkSize * (0.62 + rng.nextDouble() * 0.48);
-        vxOff.add(cos(va) * vr);
-        vyOff.add(sin(va) * vr);
+      String fillColor = terrainColors[rng.nextInt(terrainColors.length)];
+      if (activeTheme == WorldThemeId.city) {
+        // Distinct rectangular bricks and grey concrete bits!
+        final double hw = chunkSize * (i % 3 == 0 ? 0.95 : 1.35);
+        final double hh = chunkSize * 0.65;
+        vxOff = [-hw, hw, hw, -hw];
+        vyOff = [-hh, -hh, hh, hh];
+        if (i % 4 == 0) {
+          fillColor = rng.nextBool() ? 'rgb(181, 73, 58)' : 'rgb(108, 118, 134)';
+        }
+      } else if (activeTheme == WorldThemeId.farm && i.isEven) {
+        // Slatted wooden splinters & straw bits alongside earthy chunks!
+        final double hw = chunkSize * 1.55;
+        final double hh = chunkSize * 0.36;
+        vxOff = [-hw, hw, hw * 0.82, -hw];
+        vyOff = [-hh, -hh * 0.5, hh, hh * 0.8];
+      } else if (activeTheme == WorldThemeId.desert ||
+          activeTheme == WorldThemeId.ocean) {
+        // Clean sandy sandstone / weathered stone blocks!
+        final double hw = chunkSize * (0.85 + rng.nextDouble() * 0.35);
+        final double hh = chunkSize * (0.65 + rng.nextDouble() * 0.30);
+        vxOff = [-hw, hw * 0.95, hw, -hw * 0.9];
+        vyOff = [-hh, -hh * 0.9, hh, hh * 0.95];
+      } else {
+        // Build an irregular 5-vertex angular rock polygon.
+        const int verts = 5;
+        for (int v = 0; v < verts; v++) {
+          double va = (2.0 * pi * v / verts) + (rng.nextDouble() - 0.5) * 0.45;
+          double vr = chunkSize * (0.62 + rng.nextDouble() * 0.48);
+          vxOff.add(cos(va) * vr);
+          vyOff.add(sin(va) * vr);
+        }
       }
 
       double maxLife = fullExplosion
@@ -2482,7 +2519,7 @@ class TerrainDebrisEffect extends MovingSprite {
         angle: rng.nextDouble() * 2.0 * pi,
         spin: (rng.nextBool() ? 1.0 : -1.0) * (5.0 + rng.nextDouble() * 12.0),
         maxLife: maxLife,
-        fillColor: terrainColors[rng.nextInt(terrainColors.length)],
+        fillColor: fillColor,
         vxOffsets: vxOff,
         vyOffsets: vyOff,
       ));

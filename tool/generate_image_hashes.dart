@@ -26,6 +26,10 @@ void main() {
     'cock77.png',
     'dra98.png',
     'turtle96.png',
+    'pig98.png',
+    'gorilla98.png',
+    'wolf98.png',
+    'raccoon98.png',
     // GAME_SOURCES
     'cake.png',
     'banana.png',
