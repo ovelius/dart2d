@@ -17,6 +17,7 @@ class MobileControls {
   static const int WEAPON_SELECT_BUTTON = 3;
   static const int SOUND_BUTTON = 4;
   static const int SCORE_BUTTON = 5;
+  static const int DEBUG_BUTTON = 6;
 
   final Logger log = new Logger('MobileControls');
   static const int BUTTON_SIZE = 50;
@@ -153,6 +154,14 @@ class MobileControls {
     final Point<int> soundPos = Point<int>(width ~/ 2 - pairOffset, soundY);
     final Point<int> scorePos = Point<int>(width ~/ 2 + pairOffset, soundY);
 
+    // Small bottom-left debug (F2) toggle button.
+    final int debugRadius = (_soundButtonRadius * 0.78).round().clamp(16, 24);
+    final int debugMargin = max(12, edgeMargin - 2);
+    final Point<int> debugPos = Point<int>(
+      debugMargin + debugRadius,
+      max(debugMargin + debugRadius, height - debugMargin - debugRadius),
+    );
+
     _buttons = <Point<int>>[
       jumpPos,
       firePos,
@@ -160,6 +169,7 @@ class MobileControls {
       weaponPos,
       soundPos,
       scorePos,
+      debugPos,
     ];
     _buttonRadii = <int>[
       _buttonRadius,
@@ -168,6 +178,7 @@ class MobileControls {
       max(_buttonRadius, 38),
       _soundButtonRadius,
       _soundButtonRadius,
+      debugRadius,
     ];
   }
 
@@ -269,6 +280,7 @@ class MobileControls {
     _drawWeaponButtonBackdrop();
     _drawSoundButton();
     _drawScoreButton();
+    _drawDebugButton();
 
     _canvas.restore();
   }
@@ -427,6 +439,32 @@ class MobileControls {
     _canvas.restore();
   }
 
+  void _drawDebugButton() {
+    final Point<int> btn = _buttons[DEBUG_BUTTON];
+    final bool active = _localKeyState.debug;
+    final double r = _buttonRadii[DEBUG_BUTTON].toDouble();
+
+    _canvas.save();
+    _canvas.fillStyle =
+        "rgba(18, 26, 40, ${active ? '0.82' : '0.46'})".toJS;
+    _canvas.beginPath();
+    _canvas.arc(btn.x, btn.y, r, 0, pi * 2);
+    _canvas.fill();
+    _canvas.strokeStyle =
+        (active ? "#ffe97a" : "rgba(255, 255, 255, 0.38)").toJS;
+    _canvas.lineWidth = active ? 2.2 : 1.6;
+    _canvas.stroke();
+
+    final int fontPx = (r * 0.56).round().clamp(10, 14);
+    _canvas.font = 'bold ${fontPx}px "Trebuchet MS", Arial, sans-serif';
+    _canvas.textAlign = "center";
+    _canvas.textBaseline = "middle";
+    _canvas.fillStyle =
+        (active ? "#ffe97a" : "rgba(255, 255, 255, 0.80)").toJS;
+    _canvas.fillText("F2", btn.x, btn.y + 0.5);
+    _canvas.restore();
+  }
+
   listenForTouch(dynamic d) {
     _touchListeners.add(d);
   }
@@ -475,6 +513,8 @@ class MobileControls {
       } else if (hitButton == SOUND_BUTTON) {
         sounds.soundEnabled = !sounds.soundEnabled;
         log.info("Sound enabled ${sounds.soundEnabled}");
+      } else if (hitButton == DEBUG_BUTTON) {
+        _localKeyState.debug = !_localKeyState.debug;
       }
     } else {
       _touchIdToButtonDown[id] = NO_BUTTON_TOUCH;

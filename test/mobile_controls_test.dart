@@ -57,6 +57,7 @@ void main() {
         MobileControls.WEAPON_SELECT_BUTTON,
         MobileControls.SOUND_BUTTON,
         MobileControls.SCORE_BUTTON,
+        MobileControls.DEBUG_BUTTON,
       ];
 
       for (final Point<int> res in resolutions) {
@@ -541,6 +542,27 @@ void main() {
       expect(storage['playerName'], equals('Custom Hero'));
       expect(selector.playerSelected(), isTrue);
       expect(overlay.style.display, equals('none'));
+    });
+
+    test('DebugButton_InBottomLeftCorner_TogglesF2DebugOnAndOff', () async {
+      final WormWorld world = await createTestWorld('a');
+      world.startAsServer('a');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+
+      final MobileControls controls = getIt<MobileControls>();
+      final Point<int> dbg = controls.buttonLocation(MobileControls.DEBUG_BUTTON);
+      expect(dbg.x, lessThan(controls.width * 0.2));
+      expect(dbg.y, greaterThan(controls.height * 0.8));
+      expect(world.localKeyState.debug, isFalse);
+
+      controls.touchDown(10, dbg.x, dbg.y);
+      controls.touchUp(10);
+      expect(world.localKeyState.debug, isTrue);
+
+      controls.touchDown(11, dbg.x, dbg.y);
+      controls.touchUp(11);
+      expect(world.localKeyState.debug, isFalse);
     });
   });
 }
