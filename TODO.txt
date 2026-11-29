@@ -1,8 +1,6 @@
 4) Select game with lowest latency?
-
 5) Work I Safari/iOS.
 9) Offer new game or join immediately.
-8) Powerup lottery fixes
 6) Visual error smoothing to reduce only the visual jitter is smoothed out.
 
 9) Connect tthrough other players, disconnect signaling server.

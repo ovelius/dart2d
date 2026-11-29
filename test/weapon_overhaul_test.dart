@@ -1091,5 +1091,156 @@ void main() {
       expect(playerAOnA.health, lessThan(initialHealthA),
           reason: 'Client B Pigeon Strike must deal airstrike bomb damage to Enemy A');
     });
+
+    test('Carrying 3 special weapons blocks mystery pickup with denied message except full health or superbingo', () async {
+      logConnectionData = false;
+      final WormWorld worldA = await createTestWorld("a");
+      final WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("PlayerA");
+      worldA.frameDraw(0.05);
+      worldB.connectTo("a", "PlayerB");
+      for (int i = 0; i < 30; i++) {
+        worldA.frameDraw(0.08);
+        worldB.frameDraw(0.08);
+      }
+
+      final LocalPlayerSprite playerA = worldA.playerSprite!;
+      final WeaponState ws = playerA.weaponState!;
+      final List<int> mystery = ws.mysteryWeaponIndices();
+      expect(mystery.length, greaterThanOrEqualTo(4));
+
+      // Grant 3 special weapons.
+      for (int i = 0; i < 3; i++) {
+        final Weapon w = ws.weapons[mystery[i]];
+        w.unlocked = true;
+        w.shotsLeft = w.shotsPerClip;
+      }
+      expect(ws.carriedSpecialWeaponCount(), equals(3));
+      expect(ws.hasFullSpecialWeaponSlots(), isTrue);
+
+      // While not eligible for last-place full health and not rolling superbingo,
+      // colliding with a mystery powerup leaves it in world and shows "weapon slots full" on the player sprite (not system HUD).
+      worldA.hudMessages.messages.clear();
+      expect(playerA.inGame(), isTrue);
+      expect(playerA.drawWeaponHelpers(), isTrue);
+      playerA.info.score = 5;
+      final Powerup deniedBox = Powerup(
+        Vec2.copy(playerA.position),
+        PowerUpType.POWERUP,
+        worldA.imageIndex(),
+      );
+      deniedBox.collide(playerA, null, null);
+      deniedBox.collide(playerA, null, null);
+      expect(deniedBox.remove, isFalse);
+      expect(ws.isRouletteActive, isFalse);
+      expect(ws.carriedSpecialWeaponCount(), equals(3));
+      expect(playerA.weaponSlotsFullMessageRemaining, greaterThan(0.0));
+      expect(
+          worldA.hudMessages.messages
+              .where((m) => m.message == 'weapon slots full'),
+          isEmpty);
+
+      // Exception 1: Strictly last-place player below max health gets full health (no 4th weapon).
+      playerA.info.score = 0;
+      worldA.network().gameState.playerInfoByConnectionId('b')!.score = 4;
+      playerA.health = 25;
+      final Powerup healthBox = Powerup(
+        Vec2.copy(playerA.position),
+        PowerUpType.POWERUP,
+        worldA.imageIndex(),
+      );
+      healthBox.collide(playerA, null, null);
+      expect(healthBox.remove, isTrue);
+      expect(playerA.health, equals(LocalPlayerSprite.MAX_HEALTH));
+      expect(ws.isRouletteActive, isFalse);
+      expect(ws.carriedSpecialWeaponCount(), equals(3));
+
+      // Exception 2: Rolling superbingo while at 3 special weapons grants superbingo bonus (no 4th weapon).
+      playerA.health = 40;
+      expect(ws.tryConsumeMysteryPowerupWhenFull(bingoRollOverride: 0.0), isTrue);
+      expect(playerA.health, equals(LocalPlayerSprite.MAX_HEALTH));
+      expect(playerA.shieldPoints, equals(LocalPlayerSprite.MAX_SHIELD));
+      expect(ws.isRouletteActive, isFalse);
+      expect(ws.carriedSpecialWeaponCount(), equals(3));
+
+      // Depleting 1 special weapon frees a slot so mystery pickup works again.
+      ws.weapons[mystery[0]].shotsLeft = 0;
+      ws.weapons[mystery[0]].unlocked = false;
+      expect(ws.carriedSpecialWeaponCount(), equals(2));
+      expect(ws.hasFullSpecialWeaponSlots(), isFalse);
+
+      final Powerup allowedBox = Powerup(
+        Vec2.copy(playerA.position),
+        PowerUpType.POWERUP,
+        worldA.imageIndex(),
+      );
+      allowedBox.collide(playerA, null, null);
+      expect(allowedBox.remove, isTrue);
+      expect(ws.isRouletteSpinning, isTrue);
+    });
+
+    test('Mega Shark mystery probability increases with score deficit up to 50% at 4+ behind', () async {
+      logConnectionData = false;
+      final WormWorld worldA = await createTestWorld("a");
+      final WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("PlayerA");
+      worldA.frameDraw(0.05);
+      worldB.connectTo("a", "PlayerB");
+      for (int i = 0; i < 30; i++) {
+        worldA.frameDraw(0.08);
+        worldB.frameDraw(0.08);
+      }
+
+      final LocalPlayerSprite playerA = worldA.playerSprite!;
+      final WeaponState ws = playerA.weaponState!;
+      final leaderInfo =
+          worldA.network().gameState.playerInfoByConnectionId('b')!;
+
+      playerA.info.score = 0;
+      leaderInfo.score = 0;
+      final double prob0 = ws.currentSharkProbability();
+
+      leaderInfo.score = 1;
+      final double prob1 = ws.currentSharkProbability();
+
+      leaderInfo.score = 2;
+      final double prob2 = ws.currentSharkProbability();
+
+      leaderInfo.score = 3;
+      final double prob3 = ws.currentSharkProbability();
+
+      leaderInfo.score = 4;
+      final double prob4 = ws.currentSharkProbability();
+
+      leaderInfo.score = 7;
+      final double prob7 = ws.currentSharkProbability();
+
+      expect(prob0, lessThan(0.10));
+      expect(prob1, greaterThan(prob0));
+      expect(prob2, greaterThan(prob1));
+      expect(prob3, greaterThan(prob2));
+      expect(prob4, closeTo(0.50, 0.001));
+      expect(prob7, closeTo(0.50, 0.001));
+
+      // Non-mystery powerup pickup shows _NAMES floating notice; mystery powerup never says "Random".
+      final Powerup jetpackBox = Powerup(
+        Vec2.copy(playerA.position),
+        PowerUpType.JETPACK,
+        worldA.imageIndex(),
+      );
+      jetpackBox.collide(playerA, null, null);
+      expect(jetpackBox.remove, isTrue);
+      expect(playerA.floatingNoticeText, equals("Fizzy Bubbletech"));
+      expect(playerA.floatingNoticeRemaining, greaterThan(0.0));
+
+      final Powerup mysteryBox = Powerup(
+        Vec2.copy(playerA.position),
+        PowerUpType.POWERUP,
+        worldA.imageIndex(),
+      );
+      mysteryBox.collide(playerA, null, null);
+      expect(mysteryBox.remove, isTrue);
+      expect(playerA.floatingNoticeText, isNot(equals("Random")));
+    });
   });
 }

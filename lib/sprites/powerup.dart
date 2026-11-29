@@ -55,10 +55,26 @@ class Powerup extends MovingSprite {
       self.remove = true;
     },
     PowerUpType.POWERUP: (Powerup self, LocalPlayerSprite s) {
-      if (s.weaponState != null && !s.weaponState!.isSandboxMode) {
-        s.weaponState!.triggerMysteryRoulette();
+      final ws = s.weaponState;
+      if (ws == null || ws.isSandboxMode) {
+        self.remove = true;
+        return;
       }
-      self.remove = true;
+      if (!ws.hasFullSpecialWeaponSlots()) {
+        ws.triggerMysteryRoulette();
+        self.remove = true;
+        return;
+      }
+      final int playerKey = s.networkId ?? 0;
+      if (self._hasDeniedCooldown(playerKey)) {
+        return;
+      }
+      if (ws.tryConsumeMysteryPowerupWhenFull()) {
+        self.remove = true;
+      } else {
+        self._startDeniedCooldown(playerKey);
+        self._showWeaponSlotsFullDenied(s);
+      }
     },
   };
 
@@ -68,6 +84,42 @@ class Powerup extends MovingSprite {
   final ImageIndex _powerupImageIndex;
   StickySprite? _swiwel;
   double _animTime = 0.0;
+  final Map<int, double> _deniedCooldownByPlayer = <int, double>{};
+
+  bool _hasDeniedCooldown(int playerKey) =>
+      (_deniedCooldownByPlayer[playerKey] ?? 0.0) > 0.0;
+
+  void _startDeniedCooldown(int playerKey) {
+    _deniedCooldownByPlayer[playerKey] = 1.5;
+  }
+
+  void _showWeaponSlotsFullDenied(LocalPlayerSprite s) {
+    if (s.drawWeaponHelpers()) {
+      s.showWeaponSlotsFullDenied();
+    }
+  }
+
+  void _showPickupNameNotice(LocalPlayerSprite s) {
+    if (_type != PowerUpType.POWERUP && s.drawWeaponHelpers()) {
+      final String? name = _NAMES[_type];
+      if (name != null && name.isNotEmpty) {
+        s.showFloatingNotice(name, color: "#fff066");
+      }
+    }
+  }
+
+  bool _wouldApplyNonMysteryPowerup(LocalPlayerSprite s) {
+    switch (_type) {
+      case PowerUpType.HEALTH:
+        return s.health < LocalPlayerSprite.MAX_HEALTH;
+      case PowerUpType.SHIELD:
+        return s.shieldPoints < LocalPlayerSprite.MAX_SHIELD;
+      case PowerUpType.JETPACK:
+        return true;
+      case PowerUpType.POWERUP:
+        return false;
+    }
+  }
 
   Powerup(Vec2 position, PowerUpType type, ImageIndex imageIndex) :
         _powerupImageIndex = imageIndex,
@@ -294,6 +346,10 @@ class Powerup extends MovingSprite {
     if (_swiwel != null) {
       _swiwel?.frame(duration, frames, gravity);
     }
+    if (_deniedCooldownByPlayer.isNotEmpty) {
+      _deniedCooldownByPlayer.updateAll((_, double v) => v - duration);
+      _deniedCooldownByPlayer.removeWhere((_, double v) => v <= 0.0);
+    }
   }
 
   collide(MovingSprite? other, ByteWorld? world, int? direction) {
@@ -305,6 +361,26 @@ class Powerup extends MovingSprite {
         action(this, other);
         if (remove) {
           other.world.playSoundAtSprite(this, Sound.POWERUP);
+          _showPickupNameNotice(other);
+        }
+      } else if (!other.world.network().isCommander() &&
+          other.inGame() &&
+          !other.world.network().getGameState().hasWinner() &&
+          other.drawWeaponHelpers()) {
+        if (_type == PowerUpType.POWERUP) {
+          final ws = other.weaponState;
+          final int playerKey = other.networkId ?? 0;
+          if (ws != null &&
+              !ws.isSandboxMode &&
+              ws.hasFullSpecialWeaponSlots() &&
+              !_hasDeniedCooldown(playerKey) &&
+              !(ws.isStrictlyLastPlace() &&
+                  other.health < LocalPlayerSprite.MAX_HEALTH)) {
+            _startDeniedCooldown(playerKey);
+            _showWeaponSlotsFullDenied(other);
+          }
+        } else if (_wouldApplyNonMysteryPowerup(other)) {
+          _showPickupNameNotice(other);
         }
       }
     }

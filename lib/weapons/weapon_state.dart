@@ -48,6 +48,9 @@ class WeaponState {
   static const int WHEEL_SIZE = 172;
   static const int SHARK_ICON_INDEX = 15;
   static const double SHARK_MYSTERY_WEIGHT = 0.35;
+  static const int SHARK_MAX_DEFICIT_SCORE = 4;
+  static const double SHARK_MAX_DEFICIT_PROB = 0.50;
+  static const int MAX_SPECIAL_WEAPONS = 3;
   WormWorld world;
   LocalPlayerSprite owner;
   Sprite gun;
@@ -333,6 +336,57 @@ class WeaponState {
     return indices;
   }
 
+  /// Number of special (mystery) weapons currently carried or mid-spin.
+  int carriedSpecialWeaponCount() {
+    int count = 0;
+    for (final Weapon w in weapons) {
+      if (w.isMysteryWeapon && w.unlocked && w.shotsLeft > 0) {
+        count++;
+      }
+    }
+    if (_rouletteSpinRemaining > 0.0 &&
+        _rouletteTargetWeaponIndex >= 0 &&
+        _rouletteTargetWeaponIndex < weapons.length) {
+      final Weapon spinning = weapons[_rouletteTargetWeaponIndex];
+      if (spinning.isMysteryWeapon &&
+          (!spinning.unlocked || spinning.shotsLeft <= 0)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  bool hasFullSpecialWeaponSlots() =>
+      carriedSpecialWeaponCount() >= MAX_SPECIAL_WEAPONS;
+
+  /// Handles mystery powerup pickup when all special weapon slots are full.
+  /// Grants only Superbingo or last-place full health if eligible; otherwise
+  /// returns false so the powerup remains uncollected.
+  bool tryConsumeMysteryPowerupWhenFull({double? bingoRollOverride}) {
+    if (isSandboxMode ||
+        !owner.inGame() ||
+        world.network().getGameState().hasWinner()) {
+      return false;
+    }
+    final BingoTier rolledTier = rollBingoTier(bingoRollOverride);
+    if (rolledTier == BingoTier.superBingo) {
+      owner.applySuperBingoBonus();
+      try {
+        if (owner.drawWeaponHelpers()) {
+          world.playSound(Sound.SUPER_BINGO, volume: 0.98, multiPlay: true);
+        } else {
+          world.playSoundAtSprite(owner, Sound.SUPER_BINGO, multiPlay: true);
+        }
+      } catch (_) {}
+      return true;
+    }
+    if (isStrictlyLastPlace() && owner.health < LocalPlayerSprite.MAX_HEALTH) {
+      owner.health = LocalPlayerSprite.MAX_HEALTH;
+      return true;
+    }
+    return false;
+  }
+
   int get unlockedWeaponsBitmask {
     int mask = isSandboxMode ? _SANDBOX_MASK_BIT : 0;
     for (int i = 0; i < weapons.length; i++) {
@@ -392,18 +446,8 @@ class WeaponState {
     return minScore < maxScore && myScore == minScore && minCount == 1;
   }
 
-  BingoProbabilities currentBingoProbabilities() {
-    int maxFrags = 10;
+  int _leaderScore() {
     int leaderScore = owner.info.score;
-    try {
-      final dynamic cfg = world.config();
-      if (cfg != null) {
-        final int configured = cfg.getInt(ConfigParam.MAX_FRAGS);
-        if (configured > 0) {
-          maxFrags = configured;
-        }
-      }
-    } catch (_) {}
     try {
       final List<PlayerInfoProto> players =
           world.network().getGameState().playerInfoList();
@@ -413,9 +457,23 @@ class WeaponState {
         }
       }
     } catch (_) {}
+    return leaderScore;
+  }
+
+  BingoProbabilities currentBingoProbabilities() {
+    int maxFrags = 10;
+    try {
+      final dynamic cfg = world.config();
+      if (cfg != null) {
+        final int configured = cfg.getInt(ConfigParam.MAX_FRAGS);
+        if (configured > 0) {
+          maxFrags = configured;
+        }
+      }
+    } catch (_) {}
     return computeBingoProbabilitiesFor(
       playerScore: owner.info.score,
-      leaderScore: leaderScore,
+      leaderScore: _leaderScore(),
       maxFrags: maxFrags,
     );
   }
@@ -549,7 +607,8 @@ class WeaponState {
   }) {
     if (isSandboxMode ||
         !owner.inGame() ||
-        world.network().getGameState().hasWinner()) {
+        world.network().getGameState().hasWinner() ||
+        hasFullSpecialWeaponSlots()) {
       return -1;
     }
     // If a previous spin was still active, grant its pending weapon & bingo
@@ -598,16 +657,71 @@ class WeaponState {
     return winnerIdx;
   }
 
-  int _pickWeightedMysteryIndex(List<int> pool) {
+  /// Computes effective mystery weight for [idx] in [pool], scaling Mega Shark
+  /// up to 50% total pick probability when behind the leader by 4+ score.
+  double effectiveMysteryWeightFor(int idx, List<int> pool,
+      {int? fragsBehindOverride}) {
+    final Weapon w = weapons[idx];
+    final double baseWeight = max(0.01, w.mysteryWeight);
+    if (w.iconIndex != SHARK_ICON_INDEX || pool.length <= 1) {
+      return baseWeight;
+    }
+    double otherWeight = 0.0;
+    for (final int otherIdx in pool) {
+      if (otherIdx != idx) {
+        otherWeight += max(0.01, weapons[otherIdx].mysteryWeight);
+      }
+    }
+    if (otherWeight <= 0.0) {
+      return baseWeight;
+    }
+    final int fragsBehind =
+        max(0, fragsBehindOverride ?? (_leaderScore() - owner.info.score));
+    final double t =
+        (fragsBehind / SHARK_MAX_DEFICIT_SCORE).clamp(0.0, 1.0);
+    final double baseProb = baseWeight / (otherWeight + baseWeight);
+    final double targetProb =
+        (baseProb + (SHARK_MAX_DEFICIT_PROB - baseProb) * t).clamp(0.0, 0.99);
+    return otherWeight * targetProb / (1.0 - targetProb);
+  }
+
+  double currentSharkProbability([List<int>? poolOverride]) {
+    final List<int> allMystery = mysteryWeaponIndices();
+    final List<int> lockedPool = allMystery
+        .where((int i) => !weapons[i].unlocked || weapons[i].shotsLeft <= 0)
+        .toList();
+    final List<int> pool =
+        poolOverride ?? (lockedPool.isNotEmpty ? lockedPool : allMystery);
+    int? sharkIdx;
     double totalWeight = 0.0;
+    double sharkWeight = 0.0;
     for (final int idx in pool) {
-      totalWeight += max(0.01, weapons[idx].mysteryWeight);
+      final double w = effectiveMysteryWeightFor(idx, pool);
+      totalWeight += w;
+      if (weapons[idx].iconIndex == SHARK_ICON_INDEX) {
+        sharkIdx = idx;
+        sharkWeight = w;
+      }
+    }
+    if (sharkIdx == null || totalWeight <= 0.0) {
+      return 0.0;
+    }
+    return sharkWeight / totalWeight;
+  }
+
+  int _pickWeightedMysteryIndex(List<int> pool) {
+    final List<double> weights = <double>[
+      for (final int idx in pool) effectiveMysteryWeightFor(idx, pool),
+    ];
+    double totalWeight = 0.0;
+    for (final double w in weights) {
+      totalWeight += w;
     }
     double roll = random.nextDouble() * totalWeight;
-    for (final int idx in pool) {
-      roll -= max(0.01, weapons[idx].mysteryWeight);
+    for (int i = 0; i < pool.length; i++) {
+      roll -= weights[i];
       if (roll <= 0.0) {
-        return idx;
+        return pool[i];
       }
     }
     return pool.last;

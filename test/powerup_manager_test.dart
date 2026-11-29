@@ -96,11 +96,11 @@ void main() {
       }
       expect(manager.nextPowerupIn, equals(PowerupManager.POWERUP_SPAWN_TIME));
 
-      // Remove 2 powerups (4 -> 2 active): pending timer clamps down to 2-active interval.
+      // Remove 2 powerups (MAX_POWERUPS -> MAX_POWERUPS - 2 active): pending timer clamps down.
       manager.activePowerups[0].remove = true;
       manager.activePowerups[1].remove = true;
       manager.frame(0.05);
-      expect(manager.activePowerups, hasLength(2));
+      expect(manager.activePowerups, hasLength(PowerupManager.MAX_POWERUPS - 2));
       final double twoActiveInterval = manager.nextSpawnInterval();
       expect(twoActiveInterval, lessThan(PowerupManager.POWERUP_SPAWN_TIME));
       expect(manager.nextPowerupIn, closeTo(twoActiveInterval - 0.05, 0.001));

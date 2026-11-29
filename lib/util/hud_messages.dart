@@ -2,6 +2,7 @@ library hud;
 
 import 'dart:js_interop';
 import 'dart:math';
+import 'package:clock/clock.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:dart2d/worlds/world_util.dart';
@@ -65,8 +66,10 @@ class HudMessage {
 class HudMessages {
   static const DEFAULT_DURATION = 4.5;
   static const int MAX_VISIBLE_MESSAGES = 6;
+  static const Duration DEDUPE_WINDOW = Duration(seconds: 1);
   late KeyState _localKeyState;
   List<HudMessage> messages = [];
+  final Map<String, DateTime> _lastShownAt = <String, DateTime>{};
 
   HudMessages(
       KeyState localKeyState,
@@ -78,12 +81,21 @@ class HudMessages {
   }
 
   void display(String message, [double period = DEFAULT_DURATION]) {
-    // Avoid duplicate "<player> disconnected" banners when both direct goodbye
-    // and commander broadcast arrive for the same disconnect.
+    // Avoid duplicate "<player> disconnected" banners while already visible.
     if (message.endsWith(" disconnected") &&
         messages.any((m) => m.message == message)) {
       return;
     }
+    // Deduplicate identical messages shown within the same 1-second window.
+    final DateTime now = clock.now();
+    final DateTime? lastShown = _lastShownAt[message];
+    if (lastShown != null && now.difference(lastShown) < DEDUPE_WINDOW) {
+      return;
+    }
+    if (messages.any((m) => m.message == message && m.age < 1.0)) {
+      return;
+    }
+    _lastShownAt[message] = now;
     messages.add(new HudMessage(message, period));
     while (messages.length > MAX_VISIBLE_MESSAGES) {
       messages.removeAt(0);

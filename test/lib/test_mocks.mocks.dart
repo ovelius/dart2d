@@ -4071,6 +4071,39 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
           as int);
 
   @override
+  double get floatingNoticeRemaining =>
+      (super.noSuchMethod(
+            Invocation.getter(#floatingNoticeRemaining),
+            returnValue: 0.0,
+            returnValueForMissingStub: 0.0,
+          )
+          as double);
+
+  @override
+  String get floatingNoticeText =>
+      (super.noSuchMethod(
+            Invocation.getter(#floatingNoticeText),
+            returnValue: _i17.dummyValue<String>(
+              this,
+              Invocation.getter(#floatingNoticeText),
+            ),
+            returnValueForMissingStub: _i17.dummyValue<String>(
+              this,
+              Invocation.getter(#floatingNoticeText),
+            ),
+          )
+          as String);
+
+  @override
+  double get weaponSlotsFullMessageRemaining =>
+      (super.noSuchMethod(
+            Invocation.getter(#weaponSlotsFullMessageRemaining),
+            returnValue: 0.0,
+            returnValueForMissingStub: 0.0,
+          )
+          as double);
+
+  @override
   int get shieldPoints =>
       (super.noSuchMethod(
             Invocation.getter(#shieldPoints),
@@ -4505,6 +4538,27 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
             returnValueForMissingStub: false,
           )
           as bool);
+
+  @override
+  void showFloatingNotice(
+    String? text, {
+    String? color = '#fff066',
+    double? duration = 1.5,
+  }) => super.noSuchMethod(
+    Invocation.method(
+      #showFloatingNotice,
+      [text],
+      {#color: color, #duration: duration},
+    ),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void showWeaponSlotsFullDenied([double? duration = 1.5]) =>
+      super.noSuchMethod(
+        Invocation.method(#showWeaponSlotsFullDenied, [duration]),
+        returnValueForMissingStub: null,
+      );
 
   @override
   void applySuperBingoBonus() => super.noSuchMethod(

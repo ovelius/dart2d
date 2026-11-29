@@ -8,9 +8,9 @@ import 'dart:math';
 @Singleton(scope: 'world')
 class PowerupManager {
   final Logger log = new Logger('PowerupManager');
-  static int MAX_POWERUPS = 4;
-  static double POWERUP_SPAWN_TIME = 10.0;
-  static double MIN_POWERUP_SPAWN_TIME = 2.5;
+  static int MAX_POWERUPS = 5;
+  static double POWERUP_SPAWN_TIME = 8.0;
+  static double MIN_POWERUP_SPAWN_TIME = 2.0;
   static const double MYSTERY_POWERUP_PROBABILITY = 0.55;
 
   SpriteIndex _spriteIndex;

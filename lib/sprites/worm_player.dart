@@ -82,6 +82,10 @@ class LocalPlayerSprite extends MovingSprite {
   double _bingoEffectRemaining = 0.0;
   double _bingoEffectDuration = 1.6;
   int _bingoEffectTier = 0;
+  String _floatingNoticeText = "";
+  String _floatingNoticeColor = "#ff8566";
+  double _floatingNoticeRemaining = 0.0;
+  double _floatingNoticeDuration = 1.5;
   bool _wasInGame = false;
   bool _wasCollisionAuthority = false;
   bool? _remoteCarryingReadyShark;
@@ -93,6 +97,28 @@ class LocalPlayerSprite extends MovingSprite {
   double get spawnEffectRemaining => _spawnEffectRemaining;
   double get bingoEffectRemaining => _bingoEffectRemaining;
   int get bingoEffectTier => _bingoEffectTier;
+  double get floatingNoticeRemaining => _floatingNoticeRemaining;
+  String get floatingNoticeText => _floatingNoticeText;
+  double get weaponSlotsFullMessageRemaining =>
+      _floatingNoticeText == "weapon slots full"
+          ? _floatingNoticeRemaining
+          : 0.0;
+
+  void showFloatingNotice(
+    String text, {
+    String color = "#fff066",
+    double duration = 1.5,
+  }) {
+    _floatingNoticeText = text;
+    _floatingNoticeColor = color;
+    _floatingNoticeDuration = max(0.2, duration);
+    _floatingNoticeRemaining = _floatingNoticeDuration;
+  }
+
+  void showWeaponSlotsFullDenied([double duration = 1.5]) {
+    showFloatingNotice("weapon slots full",
+        color: "#ff8566", duration: duration);
+  }
 
   void applySuperBingoBonus() {
     if (inGame()) {
@@ -589,6 +615,9 @@ class LocalPlayerSprite extends MovingSprite {
     if (_bingoEffectRemaining > 0.0) {
       _drawBingoAuraEffect(context);
     }
+    if (_floatingNoticeRemaining > 0.0 && drawWeaponHelpers()) {
+      _drawFloatingNotice(context);
+    }
     if (isCarryingReadySharkForDisplay()) {
       _drawCarriedShark(context);
     }
@@ -678,6 +707,28 @@ class LocalPlayerSprite extends MovingSprite {
       context.fillText(badge, c.x, labelY);
     }
 
+    context.restore();
+  }
+
+  void _drawFloatingNotice(CanvasRenderingContext2D context) {
+    final double total = max(0.2, _floatingNoticeDuration);
+    final double elapsed = (total - _floatingNoticeRemaining).clamp(0.0, total);
+    final double t = (elapsed / total).clamp(0.0, 1.0);
+    final double alpha =
+        t < 0.7 ? 1.0 : ((1.0 - t) / 0.3).clamp(0.0, 1.0);
+    final Vec2 c = centerPoint();
+    final double labelY = position.y - 20.0 - t * 12.0;
+
+    context.save();
+    context.globalAlpha = alpha;
+    context.font = '800 18px "Trebuchet MS", Arial, sans-serif';
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.strokeStyle = "#101824".toJS;
+    context.lineWidth = 4.2;
+    context.strokeText(_floatingNoticeText, c.x, labelY);
+    context.fillStyle = _floatingNoticeColor.toJS;
+    context.fillText(_floatingNoticeText, c.x, labelY);
     context.restore();
   }
 
@@ -877,6 +928,10 @@ class LocalPlayerSprite extends MovingSprite {
     }
     if (_bingoEffectRemaining > 0.0) {
       _bingoEffectRemaining = max(0.0, _bingoEffectRemaining - duration);
+    }
+    if (_floatingNoticeRemaining > 0.0) {
+      _floatingNoticeRemaining =
+          max(0.0, _floatingNoticeRemaining - duration);
     }
     final bool immobilized = isImmobilizedByShark();
     if (immobilized) {

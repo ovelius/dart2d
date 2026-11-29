@@ -1,7 +1,10 @@
+import 'package:clock/clock.dart';
 import 'package:test/test.dart';
 import 'lib/test_injector.dart';
 import 'lib/test_lib.dart';
+import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/sprites/sprites.dart';
+import 'package:dart2d/util/util.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:dart2d/worlds/byteworld.dart';
 import 'package:dart2d/worlds/powerup_manager.dart';
@@ -407,6 +410,29 @@ void main() {
       pm.frame(0.05);
       expect(pm.activePowerups, isEmpty);
       expect(pm.nextPowerupIn, lessThanOrEqualTo(PowerupManager.MIN_POWERUP_SPAWN_TIME));
+    });
+
+    test('HudMessages deduplicates identical messages within 1 second', () {
+      DateTime fakeNow = DateTime(2026, 11, 29, 23, 0, 0);
+      withClock(Clock(() => fakeNow), () {
+        final KeyState keyState = KeyState();
+        final PacketListenerBindings bindings = PacketListenerBindings();
+        final HudMessages hud = HudMessages(keyState, bindings);
+
+        hud.display('PlayerA connected.');
+        hud.display('PlayerA connected.');
+        expect(hud.messages, hasLength(1));
+
+        fakeNow = fakeNow.add(const Duration(milliseconds: 999));
+        hud.display('PlayerA connected.');
+        expect(hud.messages, hasLength(1));
+
+        // Once 1 second has elapsed (and rendered age >= 1s), it can show again.
+        fakeNow = fakeNow.add(const Duration(milliseconds: 1));
+        hud.messages.single.age = 1.0;
+        hud.display('PlayerA connected.');
+        expect(hud.messages, hasLength(2));
+      });
     });
   });
 }
