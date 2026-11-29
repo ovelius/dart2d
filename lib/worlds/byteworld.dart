@@ -31,8 +31,18 @@ class ByteWorld {
   late HTMLCanvasElement _bedrocksCanvas;
   // x line for current bedrock computation.
   int _bedrockLine = -1;
+  // CPU-side mirror of terrain solidness (1 = solid, 0 = empty) and bedrock mask.
+  // Keeping these in Dart memory avoids `ctx.getImageData()` calls during
+  // per-frame collision checks (`isCanvasCollide`), which would otherwise force
+  // synchronous GPU->CPU pipeline flushes on every projectile/player check.
   late Uint8List _collisionBuffer;
   late Uint8List _bedrockMask;
+  // CPU-side RGBA mirror of the terrain canvas populated once at map load
+  // (`setWorldImage`) and updated on `fillRectAt`. Used by `clearAt` to sample
+  // debris colors without calling `ctx.getImageData()` on the hot impact path
+  // (interleaving canvas draws/clears with `getImageData` stalls mobile GPUs,
+  // e.g. 8x ChickenProjectile impacts or rapid SnailProjectile carving).
+  Uint8ClampedList? _terrainRgba;
 
   ByteWorld(
       ImageFactory imageFactory,
@@ -59,8 +69,10 @@ class ByteWorld {
     _bedrockLine = 0;
     _collisionBuffer = new Uint8List(_width * _height);
     _bedrockMask = new Uint8List(_width * _height);
-    // Initialize buffer with current canvas alpha.
+    // One-time GPU->CPU readback at map load so gameplay collision checks and
+    // explosion debris sampling never need to flush the GPU pipeline later.
     Uint8ClampedList data = canvas!.context2D.getImageData(0, 0, _width, _height).data.toDart;
+    _terrainRgba = data;
     for (int i = 0; i < _width * _height; i++) {
       _collisionBuffer[i] = data[i * 4 + 3] > 0 ? 1 : 0;
     }
@@ -72,6 +84,13 @@ class ByteWorld {
         if (bData[i * 4 + 3] > 0) {
           _bedrockMask[i] = 1;
           _collisionBuffer[i] = 1;
+          if (data[i * 4 + 3] == 0) {
+            final int rgba = i * 4;
+            data[rgba] = bData[rgba];
+            data[rgba + 1] = bData[rgba + 1];
+            data[rgba + 2] = bData[rgba + 2];
+            data[rgba + 3] = bData[rgba + 3];
+          }
         }
       }
       _bedrockLine = _width + 1;
@@ -270,16 +289,52 @@ class ByteWorld {
     }
     ctx.restore();
     
-    // Update collision buffer.
+    // Update CPU-side collision & RGBA mirrors (no GPU readback needed).
+    final List<int> rgb = _parseHexRgb(colorString);
     int x1 = max(0, pos.x.toInt());
     int y1 = max(0, pos.y.toInt());
     int x2 = min(_width, (pos.x + size.x).toInt());
     int y2 = min(_height, (pos.y + size.y).toInt());
+    final Uint8ClampedList? rgbaBuf = _terrainRgba;
+    final bool hasRgba =
+        rgbaBuf != null && rgbaBuf.length >= _width * _height * 4;
     for (int y = y1; y < y2; y++) {
+      final int rowOffset = y * _width;
       for (int x = x1; x < x2; x++) {
-        _collisionBuffer[y * _width + x] = 1;
+        final int idx = rowOffset + x;
+        _collisionBuffer[idx] = 1;
+        if (hasRgba) {
+          final int rgbaIdx = idx * 4;
+          rgbaBuf[rgbaIdx] = rgb[0];
+          rgbaBuf[rgbaIdx + 1] = rgb[1];
+          rgbaBuf[rgbaIdx + 2] = rgb[2];
+          rgbaBuf[rgbaIdx + 3] = 255;
+        }
       }
     }
+  }
+
+  List<int> _parseHexRgb(String colorString) {
+    final String s = colorString.trim();
+    if (s.startsWith('#')) {
+      final String hex = s.substring(1);
+      if (hex.length == 6) {
+        final int? r = int.tryParse(hex.substring(0, 2), radix: 16);
+        final int? g = int.tryParse(hex.substring(2, 4), radix: 16);
+        final int? b = int.tryParse(hex.substring(4, 6), radix: 16);
+        if (r != null && g != null && b != null) {
+          return <int>[r, g, b];
+        }
+      } else if (hex.length == 3) {
+        final int? r = int.tryParse(hex[0] * 2, radix: 16);
+        final int? g = int.tryParse(hex[1] * 2, radix: 16);
+        final int? b = int.tryParse(hex[2] * 2, radix: 16);
+        if (r != null && g != null && b != null) {
+          return <int>[r, g, b];
+        }
+      }
+    }
+    return const <int>[170, 51, 17];
   }
 
   /// Renders realistic baked-clay depth, subtle kiln-fired shade variation,
@@ -428,26 +483,38 @@ class ByteWorld {
         0x7fffffff;
     Random rng = Random(seed);
 
-    // 1. Sample actual terrain pixel colors inside the blast before erasing
-    // (skipped when maxColorSamples <= 0 to save GPU->CPU readback at low FPS).
+    // 1. Sample terrain pixel colors inside the blast purely from CPU memory
+    // (`_terrainRgba` + `_collisionBuffer`).
+    //
+    // IMPORTANT PERFORMANCE NOTE:
+    // Never call `ctx.getImageData(...)` here! Because steps 2-4 below write to
+    // the same GPU-backed 2D canvas, calling `getImageData` before/between
+    // blasts forces a synchronous GPU->CPU pipeline flush + readback on every
+    // impact. On mobile GPUs (Android Chromium), multi-projectile bursts like
+    // Chicken shooter (8 projectiles) or Snail drilling cause severe stutters.
     List<String> sampledColors = <String>[];
     bool hadSolidTerrain = false;
-    if (radius >= 5.0 && maxColorSamples > 0) {
-      Uint8ClampedList beforeData = ctx.getImageData(x1, y1, boxW, boxH).data.toDart;
-      int targetSamples = min(maxColorSamples, (6 + (radius / 5.0).round()).clamp(6, 18));
+    final Uint8ClampedList? rgbaBuf = _terrainRgba;
+    final bool hasCpuRgba =
+        rgbaBuf != null && rgbaBuf.length >= _width * _height * 4;
+    if (radius >= 5.0 && maxColorSamples > 0 && hasCpuRgba) {
+      int targetSamples =
+          min(maxColorSamples, (6 + (radius / 5.0).round()).clamp(6, 18));
       int attempts = targetSamples * 6;
       for (int i = 0; i < attempts && sampledColors.length < targetSamples; i++) {
         double a = rng.nextDouble() * 2.0 * pi;
         double d = sqrt(rng.nextDouble()) * radius * 0.92;
-        int sx = (pos.x + cos(a) * d).round() - x1;
-        int sy = (pos.y + sin(a) * d).round() - y1;
-        if (sx < 0 || sy < 0 || sx >= boxW || sy >= boxH) continue;
-        int idx = (sy * boxW + sx) * 4;
-        if (beforeData[idx + 3] > 140) {
+        int wx = (pos.x + cos(a) * d).round();
+        int wy = (pos.y + sin(a) * d).round();
+        if (wx < x1 || wy < y1 || wx >= x2 || wy >= y2) continue;
+        int pixelIdx = wy * _width + wx;
+        if (_collisionBuffer[pixelIdx] == 0) continue;
+        int idx = pixelIdx * 4;
+        if (rgbaBuf[idx + 3] > 140) {
           hadSolidTerrain = true;
-          int r = beforeData[idx];
-          int g = beforeData[idx + 1];
-          int b = beforeData[idx + 2];
+          int r = rgbaBuf[idx];
+          int g = rgbaBuf[idx + 1];
+          int b = rgbaBuf[idx + 2];
           // Prefer non-charred colors when available so repeated blasts still
           // show recognizable dirt/rock/brick hues.
           if (r + g + b > 55 || sampledColors.isEmpty && i > attempts ~/ 2) {
@@ -458,13 +525,16 @@ class ByteWorld {
       if (!hadSolidTerrain) {
         // Fallback quick grid scan so thin ledges still register as solid terrain.
         int step = max(1, (radius / 4).round());
-        for (int ly = 0; ly < boxH && !hadSolidTerrain; ly += step) {
-          for (int lx = 0; lx < boxW; lx += step) {
-            int idx = (ly * boxW + lx) * 4;
-            if (beforeData[idx + 3] > 140) {
+        for (int wy = y1; wy < y2 && !hadSolidTerrain; wy += step) {
+          final int rowOffset = wy * _width;
+          for (int wx = x1; wx < x2; wx += step) {
+            int pixelIdx = rowOffset + wx;
+            if (_collisionBuffer[pixelIdx] == 0) continue;
+            int idx = pixelIdx * 4;
+            if (rgbaBuf[idx + 3] > 140) {
               hadSolidTerrain = true;
               sampledColors.add(
-                  "rgb(${beforeData[idx]}, ${beforeData[idx + 1]}, ${beforeData[idx + 2]})");
+                  "rgb(${rgbaBuf[idx]}, ${rgbaBuf[idx + 1]}, ${rgbaBuf[idx + 2]})");
               break;
             }
           }
