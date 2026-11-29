@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/net.dart';
+import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/sprites/sprites.dart';
@@ -1092,30 +1093,30 @@ void main() {
           reason: 'Client B Pigeon Strike must deal airstrike bomb damage to Enemy A');
     });
 
-    test('Carrying 3 special weapons blocks mystery pickup with denied message except full health or superbingo', () async {
+    test('Carrying 4 special weapons blocks mystery pickup with denied message except full health or superbingo', () async {
       logConnectionData = false;
       final WormWorld worldA = await createTestWorld("a");
-      final WormWorld worldB = await createTestWorld("b");
       worldA.startAsServer("PlayerA");
       worldA.frameDraw(0.05);
-      worldB.connectTo("a", "PlayerB");
-      for (int i = 0; i < 30; i++) {
-        worldA.frameDraw(0.08);
-        worldB.frameDraw(0.08);
-      }
 
       final LocalPlayerSprite playerA = worldA.playerSprite!;
+      playerA.info.inGame = true;
+      final leaderInfo = PlayerInfoProto()
+        ..connectionId = 'b'
+        ..name = 'PlayerB'
+        ..score = 0;
+      worldA.network().gameState.addPlayerInfo(leaderInfo);
       final WeaponState ws = playerA.weaponState!;
       final List<int> mystery = ws.mysteryWeaponIndices();
-      expect(mystery.length, greaterThanOrEqualTo(4));
+      expect(mystery.length, greaterThanOrEqualTo(5));
 
-      // Grant 3 special weapons.
-      for (int i = 0; i < 3; i++) {
+      // Grant 4 special weapons.
+      for (int i = 0; i < 4; i++) {
         final Weapon w = ws.weapons[mystery[i]];
         w.unlocked = true;
         w.shotsLeft = w.shotsPerClip;
       }
-      expect(ws.carriedSpecialWeaponCount(), equals(3));
+      expect(ws.carriedSpecialWeaponCount(), equals(4));
       expect(ws.hasFullSpecialWeaponSlots(), isTrue);
 
       // While not eligible for last-place full health and not rolling superbingo,
@@ -1133,16 +1134,16 @@ void main() {
       deniedBox.collide(playerA, null, null);
       expect(deniedBox.remove, isFalse);
       expect(ws.isRouletteActive, isFalse);
-      expect(ws.carriedSpecialWeaponCount(), equals(3));
+      expect(ws.carriedSpecialWeaponCount(), equals(4));
       expect(playerA.weaponSlotsFullMessageRemaining, greaterThan(0.0));
       expect(
           worldA.hudMessages.messages
               .where((m) => m.message == 'weapon slots full'),
           isEmpty);
 
-      // Exception 1: Strictly last-place player below max health gets full health (no 4th weapon).
+      // Exception 1: Strictly last-place player below max health gets full health (no 5th weapon).
       playerA.info.score = 0;
-      worldA.network().gameState.playerInfoByConnectionId('b')!.score = 4;
+      leaderInfo.score = 4;
       playerA.health = 25;
       final Powerup healthBox = Powerup(
         Vec2.copy(playerA.position),
@@ -1153,20 +1154,20 @@ void main() {
       expect(healthBox.remove, isTrue);
       expect(playerA.health, equals(LocalPlayerSprite.MAX_HEALTH));
       expect(ws.isRouletteActive, isFalse);
-      expect(ws.carriedSpecialWeaponCount(), equals(3));
+      expect(ws.carriedSpecialWeaponCount(), equals(4));
 
-      // Exception 2: Rolling superbingo while at 3 special weapons grants superbingo bonus (no 4th weapon).
+      // Exception 2: Rolling superbingo while at 4 special weapons grants superbingo bonus (no 5th weapon).
       playerA.health = 40;
       expect(ws.tryConsumeMysteryPowerupWhenFull(bingoRollOverride: 0.0), isTrue);
       expect(playerA.health, equals(LocalPlayerSprite.MAX_HEALTH));
       expect(playerA.shieldPoints, equals(LocalPlayerSprite.MAX_SHIELD));
       expect(ws.isRouletteActive, isFalse);
-      expect(ws.carriedSpecialWeaponCount(), equals(3));
+      expect(ws.carriedSpecialWeaponCount(), equals(4));
 
       // Depleting 1 special weapon frees a slot so mystery pickup works again.
       ws.weapons[mystery[0]].shotsLeft = 0;
       ws.weapons[mystery[0]].unlocked = false;
-      expect(ws.carriedSpecialWeaponCount(), equals(2));
+      expect(ws.carriedSpecialWeaponCount(), equals(3));
       expect(ws.hasFullSpecialWeaponSlots(), isFalse);
 
       final Powerup allowedBox = Powerup(
@@ -1182,19 +1183,17 @@ void main() {
     test('Mega Shark mystery probability increases with score deficit up to 50% at 4+ behind', () async {
       logConnectionData = false;
       final WormWorld worldA = await createTestWorld("a");
-      final WormWorld worldB = await createTestWorld("b");
       worldA.startAsServer("PlayerA");
       worldA.frameDraw(0.05);
-      worldB.connectTo("a", "PlayerB");
-      for (int i = 0; i < 30; i++) {
-        worldA.frameDraw(0.08);
-        worldB.frameDraw(0.08);
-      }
 
       final LocalPlayerSprite playerA = worldA.playerSprite!;
+      playerA.info.inGame = true;
       final WeaponState ws = playerA.weaponState!;
-      final leaderInfo =
-          worldA.network().gameState.playerInfoByConnectionId('b')!;
+      final leaderInfo = PlayerInfoProto()
+        ..connectionId = 'b'
+        ..name = 'LeaderB'
+        ..score = 0;
+      worldA.network().gameState.addPlayerInfo(leaderInfo);
 
       playerA.info.score = 0;
       leaderInfo.score = 0;

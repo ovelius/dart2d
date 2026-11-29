@@ -50,7 +50,7 @@ class WeaponState {
   static const double SHARK_MYSTERY_WEIGHT = 0.35;
   static const int SHARK_MAX_DEFICIT_SCORE = 4;
   static const double SHARK_MAX_DEFICIT_PROB = 0.50;
-  static const int MAX_SPECIAL_WEAPONS = 3;
+  static const int MAX_SPECIAL_WEAPONS = 4;
   WormWorld world;
   LocalPlayerSprite owner;
   Sprite gun;
