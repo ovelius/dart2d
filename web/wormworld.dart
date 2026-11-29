@@ -175,18 +175,41 @@ void init() {
   startTimer();
 }
 
+Timer? _fallbackStepTimer;
+int _scheduledStepId = 0;
+
 void startTimer() {
   lastStep = new DateTime.now();
   _scheduleNextStep(TIMEOUT_MILLIS);
 }
 
+void _runScheduledStep(int scheduleId) {
+  if (scheduleId != _scheduledStepId) {
+    return;
+  }
+  _fallbackStepTimer?.cancel();
+  _fallbackStepTimer = null;
+  step();
+}
+
 void _scheduleNextStep(int fallbackDelayMillis) {
+  final int scheduleId = ++_scheduledStepId;
+  _fallbackStepTimer?.cancel();
+  _fallbackStepTimer = null;
   if (!document.hidden) {
     window.requestAnimationFrame(((num _) {
-      step();
+      _runScheduledStep(scheduleId);
     }).toJS);
+    // Watchdog in case the tab becomes hidden or occluded before the queued
+    // requestAnimationFrame callback fires, so step() seamlessly falls back
+    // to Timer ticks instead of stalling completely.
+    _fallbackStepTimer = new Timer(
+        new Duration(milliseconds: max(200, fallbackDelayMillis)),
+        () => _runScheduledStep(scheduleId));
   } else {
-    new Timer(new Duration(milliseconds: max(1, fallbackDelayMillis)), step);
+    _fallbackStepTimer = new Timer(
+        new Duration(milliseconds: max(1, fallbackDelayMillis)),
+        () => _runScheduledStep(scheduleId));
   }
 }
 
@@ -194,8 +217,10 @@ void step() {
   DateTime startStep = new DateTime.now();
   int millis =
       startStep.millisecondsSinceEpoch - lastStep.millisecondsSinceEpoch;
-  double secs = (max(0, millis) / 1000.0).clamp(0.0, 0.1);
+  double rawSecs = max(0, millis) / 1000.0;
+  double secs = rawSecs.clamp(0.0, 0.1);
 
+  world.network().recordTimerStep(rawSecs);
   world.frameDraw(secs);
 
   lastStep = startStep;
@@ -248,11 +273,16 @@ void setPageLifecycleListeners(WormWorld world) {
   // close, reload, and navigation (transferCommander is idempotent).
   window.addEventListener('beforeunload', onClose);
   window.addEventListener('pagehide', onClose);
-  // Browsers heavily throttle timers in background tabs, so transfer commander
-  // as soon as the page becomes hidden.
+  // Browsers heavily throttle or pause timers and rAF in background tabs, so
+  // transfer commander immediately if peers are ready, and switch the loop
+  // immediately onto Timer ticks so background rate monitoring never stalls on
+  // a suspended requestAnimationFrame callback.
   document.addEventListener('visibilitychange', ((Event _) {
     if (document.hidden) {
       world.network().transferCommander("tab backgrounded");
+      _scheduleNextStep(TIMEOUT_MILLIS);
+    } else {
+      _scheduleNextStep(0);
     }
   }).toJS);
 }

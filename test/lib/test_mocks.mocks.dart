@@ -966,6 +966,12 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
   );
 
   @override
+  void recordTimerStep(double? elapsedSeconds) => super.noSuchMethod(
+    Invocation.method(#recordTimerStep, [elapsedSeconds]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void setPendingCommandTransferForTest(String? pendingCommandTransfer) =>
       super.noSuchMethod(
         Invocation.method(#setPendingCommandTransferForTest, [
@@ -1002,6 +1008,33 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
   bool isTooSlowForCommanding() =>
       (super.noSuchMethod(
             Invocation.method(#isTooSlowForCommanding, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  double slowTimerDurationSeconds() =>
+      (super.noSuchMethod(
+            Invocation.method(#slowTimerDurationSeconds, []),
+            returnValue: 0.0,
+            returnValueForMissingStub: 0.0,
+          )
+          as double);
+
+  @override
+  double getTimerFps() =>
+      (super.noSuchMethod(
+            Invocation.method(#getTimerFps, []),
+            returnValue: 0.0,
+            returnValueForMissingStub: 0.0,
+          )
+          as double);
+
+  @override
+  bool isTimerRateTooLowForCommanding() =>
+      (super.noSuchMethod(
+            Invocation.method(#isTimerRateTooLowForCommanding, []),
             returnValue: false,
             returnValueForMissingStub: false,
           )

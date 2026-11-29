@@ -1262,6 +1262,79 @@ void main() {
           equals(newCommanderId));
     });
 
+    test('Backgrounded commander transfers command after 5s of low timer framerate', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+
+      for (int i = 0; i < 10; i++) {
+        worldA.network().recordTimerStep(0.016);
+        worldA.frameDraw(0.016);
+        worldB.network().recordTimerStep(0.016);
+        worldB.frameDraw(0.016);
+      }
+
+      expect(worldA.network().isCommander(), isTrue);
+      expect(worldB.network().isCommander(), isFalse);
+
+      // Transient slow timer < 5s must reset once healthy timer rate resumes.
+      for (int i = 0; i < 3; i++) {
+        worldA.network().recordTimerStep(1.0);
+        worldA.frameDraw(0.1);
+      }
+      expect(worldA.network().slowTimerDurationSeconds(), closeTo(3.0, 0.001));
+      expect(worldA.network().isCommander(), isTrue);
+
+      for (int i = 0; i < 40; i++) {
+        worldA.network().recordTimerStep(0.016);
+        worldA.frameDraw(0.016);
+      }
+      expect(worldA.network().slowTimerDurationSeconds(), equals(0.0));
+      expect(worldA.network().isCommander(), isTrue);
+
+      // Even though physics receives clamped 0.1s steps (~10 FPS drawFps),
+      // timer running at 1 Hz (1.0s per step) triggers transfer at 5 seconds.
+      for (int i = 0; i < 4; i++) {
+        worldA.network().recordTimerStep(1.0);
+        worldA.frameDraw(0.1);
+      }
+      expect(worldA.network().slowTimerDurationSeconds(), closeTo(4.0, 0.001));
+      expect(worldA.network().isTimerRateTooLowForCommanding(), isFalse);
+      expect(worldA.network().isCommander(), isTrue);
+
+      worldA.network().recordTimerStep(1.0);
+      worldA.frameDraw(0.1);
+
+      expect(worldA.network().pendingCommandTransfer(), equals('b'));
+      expect(worldB.network().isCommander(), isTrue);
+    });
+
+    test('Already backgrounded solo commander transfers command as soon as peer joins', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("nameA");
+      worldA.frameDraw(0.016);
+
+      // Commander A sits backgrounded at ~1 Hz for 6 seconds before B joins.
+      for (int i = 0; i < 6; i++) {
+        worldA.network().recordTimerStep(1.0);
+        worldA.frameDraw(0.1);
+      }
+      expect(worldA.network().isTimerRateTooLowForCommanding(), isTrue);
+      expect(worldA.network().isCommander(), isTrue);
+
+      // Peer B joins while A is still backgrounded (~1 Hz timer steps).
+      worldB.connectTo("a", "nameB");
+      worldA.network().recordTimerStep(1.0);
+      worldA.frameDraw(0.1);
+
+      expect(worldA.network().pendingCommandTransfer(), equals('b'));
+      expect(worldB.network().isCommander(), isTrue);
+    });
+
     test('SpriteId allocation wraps within local range and avoids player collisions', () async {
       logConnectionData = false;
       WormWorld worldA = await createTestWorld("a");

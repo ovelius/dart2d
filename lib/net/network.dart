@@ -31,6 +31,15 @@ class Network {
   PacketListenerBindings _packetListenerBindings;
   late FpsCounter _drawFps;
   double getCurrentFps() => _drawFps.fps();
+  // Threshold (half server rate) and hold duration for backgrounded-timer commander handoff.
+  static const double LOW_TIMER_FPS_THRESHOLD =
+      TARGET_SERVER_FRAMES_PER_SECOND / 2;
+  static const double LOW_TIMER_TRANSFER_DURATION_SECONDS = 5.0;
+  // Rolling 0.5s wall-clock window to measure actual browser timer rate before delta clamping.
+  double _timerWindowSeconds = 0.0;
+  int _timerWindowFrames = 0;
+  double _timerFpsValue = 0.0;
+  double _slowTimerDurationSeconds = 0.0;
   // If we are client, this indicates that the commander
   // is unable to ack our data.
   int commanderFramesBehind = 0;
@@ -574,6 +583,7 @@ class Network {
     }
     Map<String, ConnectionWrapper> connections = safeActiveConnections();
     List<String> closeAbleNotServer = [];
+    // Active connection to the acting commander found; reject if the game is already full.
     if (connections.containsKey(gameState.gameStateProto.actingCommanderId)) {
       if (gameState.isAtMaxPlayers() && !gameState.isInGame(peer.id!)) {
          connections[gameState.gameStateProto.actingCommanderId]!.close("Full game connection!");
@@ -581,6 +591,7 @@ class Network {
       }
       return true;
     }
+    // Probe non-commander peers with pings so silent non-servers can be rotated out.
     int activityMillis = new DateTime.now().millisecondsSinceEpoch - 3000;
     for (ConnectionWrapper connection in connections.values) {
       if (connection.initialPongReceived()) {
@@ -595,6 +606,7 @@ class Network {
     }
     // We examined all connections and found no server. Time to take action.
     if (new Set.from(closeAbleNotServer).containsAll(connections.keys)) {
+      // At the connection cap, drop up to two non-server peers to free slots for new candidates.
       if (peer.hasMaxAutoConnections()) {
         for (int i = 0; i < closeAbleNotServer.length; i++) {
           // TODO close by some heuristic here?
@@ -620,6 +632,7 @@ class Network {
         peer.autoConnectToPeers();
       }
     }
+    // Wait on in-flight handshakes before concluding no peers are reachable.
     if (connections.isEmpty) {
       final bool hasOpeningConnection = peer.connections.values
           .any((c) => !c.isClosedConnection() && !c.isActiveConnection());
@@ -710,14 +723,17 @@ class Network {
       }
     }
 
-    // Transfer our commanding role to someone else!
-    if (!disableCommandTransferHeuristicForTest && isCommander() && isTooSlowForCommanding()) {
-      log.info("Self framerate is too low ${_slowCommandingFrames} attempting to transfer command role");
-      Map connections = safeActiveConnections();
-      String? newCommander = findNewCommander(connections, ignoreSelf: true);
-      if (newCommander != null) {
-        _sendPendingCommandTransfer(connections[newCommander], "slow self framerate");
-      }
+    // Transfer our commanding role if either render FPS or wall-clock timer rate is too low.
+    if (!disableCommandTransferHeuristicForTest &&
+        isCommander() &&
+        (isTooSlowForCommanding() || isTimerRateTooLowForCommanding())) {
+      final String reason = isTimerRateTooLowForCommanding()
+          ? "low timer framerate"
+          : "slow self framerate";
+      log.info(
+          "Self framerate is too low (frames=$_slowCommandingFrames, slowTimer=${_slowTimerDurationSeconds.toStringAsFixed(2)}s, timerFps=${_timerFpsValue.toStringAsFixed(2)}) attempting to transfer command role");
+      // Retries automatically on subsequent frames until a ready peer enters GameState.
+      transferCommander(reason);
     }
   }
 
@@ -767,8 +783,39 @@ class Network {
   _sendPendingCommandTransfer(ConnectionWrapper connection, String reason) {
     connection.sendCommandTransfer();
     _slowCommandingFrames = 0;
+    _slowTimerDurationSeconds = 0.0;
     log.info("Attempting to transfer command rule due to $reason");
     _pendingCommandTransfer = connection.id;
+  }
+
+  /// Records an actual wall-clock timer step interval (before any gameplay
+  /// delta clamping) so throttled background tabs are detected reliably.
+  void recordTimerStep(double elapsedSeconds) {
+    if (elapsedSeconds <= 0.0) {
+      return;
+    }
+    // Keep the rolling timer FPS fresh even while non-commander.
+    _timerWindowSeconds += elapsedSeconds;
+    _timerWindowFrames++;
+    if (_timerWindowSeconds >= 0.5) {
+      _timerFpsValue = _timerWindowFrames / _timerWindowSeconds;
+      _timerWindowSeconds = 0.0;
+      _timerWindowFrames = 0;
+    }
+    if (!isCommander()) {
+      _slowTimerDurationSeconds = 0.0;
+      return;
+    }
+    final bool stepIsSlow =
+        elapsedSeconds > (1.0 / LOW_TIMER_FPS_THRESHOLD);
+    final bool windowIsSlow =
+        _timerFpsValue > 0.0 && _timerFpsValue < LOW_TIMER_FPS_THRESHOLD;
+    // Accumulate only on slow ticks; hold steady during the 0.5s recovery window.
+    if (stepIsSlow) {
+      _slowTimerDurationSeconds += elapsedSeconds;
+    } else if (!windowIsSlow) {
+      _slowTimerDurationSeconds = 0.0;
+    }
   }
 
   String? pendingCommandTransfer() => _pendingCommandTransfer;
@@ -793,6 +840,10 @@ class Network {
 
   int slowCommandingFrames() => _slowCommandingFrames;
   bool isTooSlowForCommanding() => _slowCommandingFrames > 5;
+  double slowTimerDurationSeconds() => _slowTimerDurationSeconds;
+  double getTimerFps() => _timerFpsValue;
+  bool isTimerRateTooLowForCommanding() =>
+      _slowTimerDurationSeconds >= LOW_TIMER_TRANSFER_DURATION_SECONDS;
 
   bool hasReadyConnection() {
     if (peer.connections.length > 0) {
