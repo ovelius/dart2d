@@ -27,16 +27,14 @@ external void openFirebaseChannel(String id,
     JSFunction messageCallback);
 @JS()
 external void setFireBaseConnection(bool online);
+@JS()
+external void reportAnalyticsEvent(
+    String action, String? category, int? value, String? label);
 
 @Injectable(as : GaReporter)
 class RealGaReporter extends GaReporter {
   reportEvent(String action, [String? category, int? count, String? label]) {
-    Map data = {'eventAction': action, 'hitType': 'event'};
-    data['eventCategory'] = category;
-    data['eventValue'] = count;
-    data['eventLabel'] = label;
-    print("FIXME REPORT EVENT ${jsonEncode(data)}");
-    // context.callMethod('ga', ['send', new JsObject.jsify(data)]);
+    reportAnalyticsEvent(action, category, count, label);
   }
 }
 
