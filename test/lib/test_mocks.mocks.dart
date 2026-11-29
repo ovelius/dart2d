@@ -1400,12 +1400,7 @@ class MockByteWorld extends _i1.Mock implements _i4.ByteWorld {
           as _i19.Uint8ClampedList);
 
   @override
-  _i19.Uint8ClampedList getImageDataFor(
-    int? x,
-    dynamic y,
-    dynamic w,
-    dynamic h,
-  ) =>
+  _i19.Uint8ClampedList getImageDataFor(int? x, int? y, int? w, int? h) =>
       (super.noSuchMethod(
             Invocation.method(#getImageDataFor, [x, y, w, h]),
             returnValue: _i17.dummyValue<_i19.Uint8ClampedList>(

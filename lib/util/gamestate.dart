@@ -18,7 +18,8 @@ class GameState {
   // Major changes to the game mechanics or protocol must 
   // bump this number.
   static const int PROTOCOL_VERSION = 3;
-  static const MAX_PLAYERS = 4;
+  static const int DEFAULT_MAX_PLAYERS = 6;
+  static int maxPlayers = DEFAULT_MAX_PLAYERS;
   final Logger log = new Logger('GameState');
   static final int ID_OFFSET_FOR_NEW_CLIENT = 1000;
 
@@ -88,7 +89,7 @@ class GameState {
   }
 
   bool isAtMaxPlayers() {
-    return gameStateProto.playerInfo.length >= MAX_PLAYERS;
+    return gameStateProto.playerInfo.length >= maxPlayers;
   }
 
   List<PlayerInfoProto> playerInfoList() => new List.from(_gameStateProto.playerInfo);

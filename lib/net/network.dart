@@ -81,8 +81,11 @@ class Network {
       CommanderGameReply reply = stateUpdate.commanderGameReply;
       if (reply.challengeReply == CommanderGameReply_ChallengeReply.REJECT_FULL) {
         hudMessages.display("Game is full :/");
+        _rejectedFullCommanders.add(connection.id);
+        _disconnectFromFullGamePeers(gameState.gameStateProto);
         gameState.reset();
         connection.close("Game full");
+        world.loader.resetToWorldSelectOnFullGame();
       }
     });
 
@@ -423,9 +426,19 @@ class Network {
     return null;
   }
 
+  final Set<String> _rejectedFullCommanders = <String>{};
+
   void Function(int remoteVersion) onProtocolVersionMismatch = (_) {
     web.window.location.reload();
   };
+
+  void _disconnectFromFullGamePeers(GameStateProto fullState) {
+    for (final PlayerInfoProto p in fullState.playerInfo) {
+      if (p.connectionId != peer.id) {
+        peer.connections[p.connectionId]?.close("Game full");
+      }
+    }
+  }
 
   _handleGameState(ConnectionWrapper connection, StateUpdate stateUpdate) {
     GameStateProto newGameState = stateUpdate.gameState;
@@ -434,6 +447,18 @@ class Network {
       log.warning(
           "Remote protocol version ${newGameState.protocolVersion} > local ${GameState.PROTOCOL_VERSION}; reloading.");
       onProtocolVersionMismatch(newGameState.protocolVersion);
+      return;
+    }
+    if (!isCommander() &&
+        newGameState.playerInfo.length >= GameState.maxPlayers &&
+        !GameState.updateContainsPlayerWithId(newGameState, peer.id!)) {
+      log.info(
+          "Ignoring full GameState from ${connection.id} (${newGameState.playerInfo.length}/${GameState.maxPlayers}); staying in lobby.");
+      if (_rejectedFullCommanders.contains(newGameState.actingCommanderId) ||
+          connection.id != newGameState.actingCommanderId) {
+        _disconnectFromFullGamePeers(newGameState);
+        connection.close("Game full");
+      }
       return;
     }
     CommanderTieBreakOutcome tieBreakOutcome = CommanderTieBreakOutcome.none;

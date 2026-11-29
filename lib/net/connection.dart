@@ -278,6 +278,9 @@ class ConnectionWrapper {
   Random r = new Random();
 
   void receiveData(rawData) {
+    if (closed) {
+      return;
+    }
     if (_ingressLimit?.removeTokens(rawData.length) == true) {
       log.fine("Dropping due to ingress bandwidth limitation");
       return;

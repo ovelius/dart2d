@@ -516,6 +516,8 @@ void main() {
     });
 
     test('FourWorldsCommanderDies elects new commander', () async {
+      GameState.maxPlayers = 4;
+      addTearDown(() => GameState.maxPlayers = GameState.DEFAULT_MAX_PLAYERS);
       logConnectionData = false;
       WormWorld worldA = await createTestWorld("a");
       worldA.startAsServer("nameA");
@@ -1050,6 +1052,8 @@ void main() {
     });
 
     test('TestMaxPlayers', () async {
+      GameState.maxPlayers = 4;
+      addTearDown(() => GameState.maxPlayers = GameState.DEFAULT_MAX_PLAYERS);
       logConnectionData = false;
       WormWorld worldA = await createTestWorld("a");
 

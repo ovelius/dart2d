@@ -545,6 +545,18 @@ class PlayerWorldSelector {
         _imageIndex.imageNameIsLoaded(_selectedWorldName!);
   }
 
+  void clearSelectedWorldForRejection() {
+    _selectedWorldName = null;
+    _selectedWorldOwnerId = null;
+    _selectedLocally = false;
+    _localSelectionWallTime = null;
+    _localSelectionTickSeconds = 0.0;
+    _remoteSelectionWallTime = null;
+    _remoteSelectionTickSeconds = 0.0;
+    _mapTileRects = null;
+    startFadeIn();
+  }
+
   void reset() {
     if (_botName.isEmpty) {
       _localStorage.remove("playerSprite");

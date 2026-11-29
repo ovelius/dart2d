@@ -1,8 +1,9 @@
-2) Auto delete messages in the database after some time, short TTL
 4) Select game with lowest latency?
 5) Work I Safari/iOS.
 8) Powerup lottery fixes
+9) PLayables: A Pig, Gorilla, Wolf, and Raccoon (or Skunk)
 6) Visual error smoothing to reduce only the visual jitter is smoothed out.
+8) SDP compression?
 WormWorld: WARNING: 2026-11-28 23:42:38.366: Winner no longer in game, can't render scorescreen
 js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.376: Winner no longer in game, can't render scorescreen
 js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.386: Winner no longer in game, can't render scorescreen
@@ -13,3 +14,11 @@ js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.427: Winner no lon
 js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.437: Winner no longer in game, can't render scorescreen
 js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.448: Winner no longer in game, can't render scorescreen
 js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.457: Winner no longer in game, can't render scorescreen
+7) Full game restart flow.
+
+
+I bumped max players to 6. 
+
+Can you override that for a test to 3 players and then in that test verify what happens when 5 players are connected and the game starts.
+
+? Ideally the 2 other players who can't fit stay in the "lobby" and are allowed to start their down game together.,

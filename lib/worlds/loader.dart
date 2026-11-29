@@ -178,6 +178,25 @@ class Loader {
     _playerWorldSelector.frame(duration);
   }
 
+  /// Clears any pending map selection or partial world download from a full
+  /// commander and returns the peer to [LoaderState.WORLD_SELECT] so it can
+  /// stay in the lobby and start or join another game.
+  void resetToWorldSelectOnFullGame() {
+    _playerWorldSelector.clearSelectedWorldForRejection();
+    if (!completed()) {
+      bufferDestruction.clear();
+      bufferDraws.clear();
+      _nextClientConnectSendTime = 0.0;
+      _activeJoinCommanderId = null;
+      _lastClientEnterCommanderId = null;
+      _nextClientEnterSendTime = 0.0;
+      _chunkHelper.resetTransferForIndex(ImageIndex.WORLD_IMAGE_INDEX);
+      _imageIndex.clearImageLoader(ImageIndex.WORLD_IMAGE_INDEX);
+      _byteWorld.reset();
+      setState(LoaderState.WORLD_SELECT);
+    }
+  }
+
   void resetToPlayerSelect() {
     _currentState = LoaderState.PLAYER_SELECT;
     _playerWorldSelector.reset();

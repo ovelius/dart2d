@@ -6,6 +6,7 @@ import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/keystate.dart';
+import 'package:dart2d/util/util.dart';
 import 'package:dart2d/worlds/loader.dart';
 import 'package:dart2d/worlds/player_world_selector.dart';
 import 'package:dart2d/worlds/world_themes.dart';
@@ -166,6 +167,159 @@ void main() {
     // It got buffered in the loader.
     expect(w2.loader.bufferDestruction, hasLength(1));
     expect(w2.loader.bufferDraws, hasLength(1));
+  });
+
+  test('FiveLobbyPlayers_MaxThree_FirstThreeStartGame_RemainingTwoStayInLobbyAndStartOwnGame', () async {
+    expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("Got client enter before loading completed");
+    expectWarningContaining("Dropping old data");
+    expectWarningContaining("Received offer from peer that has connection");
+    expectWarningContaining("No bound network listener");
+    expectWarningContaining("Commander data update for missing sprite");
+
+    GameState.maxPlayers = 3;
+    addTearDown(() => GameState.maxPlayers = GameState.DEFAULT_MAX_PLAYERS);
+
+    // 5 peers ('a'..'e') all connected in the WORLD_SELECT lobby.
+    WormWorld worldA = await createTestWorld("a",
+        signalPeerOpen: true,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false);
+    FakeImageFactory imageFactoryA = getIt<ImageFactory>() as FakeImageFactory;
+    PlayerWorldSelector selectorA = worldA.loader.playerWorldSelector;
+
+    WormWorld worldB = await createTestWorld("b",
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false);
+    FakeImageFactory imageFactoryB = getIt<ImageFactory>() as FakeImageFactory;
+
+    WormWorld worldC = await createTestWorld("c",
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false);
+    FakeImageFactory imageFactoryC = getIt<ImageFactory>() as FakeImageFactory;
+
+    WormWorld worldD = await createTestWorld("d",
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false);
+    FakeImageFactory imageFactoryD = getIt<ImageFactory>() as FakeImageFactory;
+    PlayerWorldSelector selectorD = worldD.loader.playerWorldSelector;
+
+    WormWorld worldE = await createTestWorld("e",
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false);
+    FakeImageFactory imageFactoryE = getIt<ImageFactory>() as FakeImageFactory;
+
+    await signalOpen(worldB, ["a"]);
+    await signalOpen(worldC, ["a", "b"]);
+    await signalOpen(worldD, ["a", "b", "c"]);
+    await signalOpen(worldE, ["a", "b", "c", "d"]);
+
+    final List<WormWorld> allWorlds = [worldA, worldB, worldC, worldD, worldE];
+    for (int i = 0; i < 4; i++) {
+      for (final WormWorld w in allWorlds) {
+        w.frameDraw(0.05);
+      }
+    }
+    for (final WormWorld w in allWorlds) {
+      expect(w.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+    }
+
+    // Hold 'd' and 'e' slightly behind so 'b' and 'c' fill the 3-player game first.
+    for (final String delayedId in ['d', 'e']) {
+      for (final TestConnection conn in testConnections[delayedId] ?? const <TestConnection>[]) {
+        conn.buffer = true;
+      }
+    }
+
+    // 'a' picks a map and starts the game.
+    selectorA.setSelectedMapIndexForTest(0);
+    selectorA.maybeSelectPlayerOrMap();
+    await imageFactoryA.completeAllImages();
+    for (int i = 0; i < 8; i++) {
+      worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+    await imageFactoryB.completeAllImages();
+    await imageFactoryC.completeAllImages();
+    for (int i = 0; i < 20; i++) {
+      worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+    expect(worldA.loaderCompleted(), isTrue);
+    expect(worldB.loaderCompleted(), isTrue);
+    expect(worldC.loaderCompleted(), isTrue);
+    expect(worldA.network().getGameState().playerInfoList(), hasLength(3));
+
+    // Unbuffer 'd' and 'e': they attempt to join 'a', get REJECT_FULL, and stay in WORLD_SELECT!
+    for (final String delayedId in ['d', 'e']) {
+      for (final TestConnection conn in testConnections[delayedId] ?? const <TestConnection>[]) {
+        conn.buffer = false;
+      }
+    }
+    for (int i = 0; i < 15; i++) {
+      for (final WormWorld w in allWorlds) {
+        w.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+    }
+
+    expect(worldD.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+    expect(worldE.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+    expect(worldD.network().getGameState().hasCommander(), isFalse);
+    expect(worldE.network().getGameState().hasCommander(), isFalse);
+
+    // Now 'd' and 'e' start their own 2-player game together!
+    selectorD.setSelectedMapIndexForTest(5);
+    selectorD.maybeSelectPlayerOrMap();
+    await imageFactoryD.completeAllImages();
+    for (int i = 0; i < 10; i++) {
+      for (final WormWorld w in allWorlds) {
+        w.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+    }
+    await imageFactoryE.completeAllImages();
+    for (int i = 0; i < 25; i++) {
+      for (final WormWorld w in allWorlds) {
+        w.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+    }
+
+    // Group 1 ('a', 'b', 'c') and Group 2 ('d', 'e') are each playing their own separate game!
+    expect(worldA.network().getGameState().playerInfoList(), hasLength(3));
+    expect(worldA.network().getGameState().gameStateProto.actingCommanderId, equals('a'));
+
+    expect(worldD.loaderCompleted(), isTrue);
+    expect(worldE.loaderCompleted(), isTrue);
+    expect(worldD.isCommander, isTrue);
+    expect(worldD.network().getGameState().playerInfoList(), hasLength(2));
+    expect(worldE.network().getGameState().playerInfoList(), hasLength(2));
+    expect(worldD.network().getGameState().gameStateProto.actingCommanderId, equals('d'));
+    expect(worldE.network().getGameState().gameStateProto.actingCommanderId, equals('d'));
   });
 
   test('E2E_FourthPlayerCompletesFullLoaderJoinWithoutFullGameDisconnect', () async {
