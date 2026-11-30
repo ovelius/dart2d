@@ -2463,6 +2463,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
   static const double SHARK_WIDTH = 56.0;
   static const double SHARK_HEIGHT = 42.0;
   static const int BITE_DAMAGE = 80;
+  static const int BASE_HEALTH = 150;
   static const double BITE_RANGE = 18.0;
   static const double LIFETIME_SECONDS = 60.0;
   static const double GLASSES_DROP_DURATION = 1.275;
@@ -2555,7 +2556,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
     this.gravityAffect = 0.0;
     this.flags |= Sprite.FLAG_NO_GRAVITY;
     this.bounche = 1.0;
-    this.health = LocalPlayerSprite.MAX_HEALTH;
+    this.health = BASE_HEALTH;
     this.showCounter = false;
     this.removeOnCollision = false;
     this.explodeAfter = LIFETIME_SECONDS;

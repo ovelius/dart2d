@@ -646,6 +646,7 @@ class PlayerWorldSelector {
       if (_canJoinGameFromPlayerSelect()) {
         _commitPlayerSelection();
         _forceCreateNewGame = false;
+        _network.world.connectToAllPeersInGameState();
       } else if (_imageIndex.finishedLoadingImages()) {
         createNewGameFromPlayerSelect();
       }

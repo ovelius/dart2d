@@ -924,6 +924,12 @@ class WormWorld extends World {
    * We also ensure the sprites in the world have consistent owners.
    */
   void connectToAllPeersInGameState() {
+    final bool committedToJoin = loader.completed() ||
+        (loader.playerWorldSelector.playerSelected() &&
+            !loader.playerWorldSelector.forceCreateNewGame);
+    if (!committedToJoin) {
+      return;
+    }
     final String? selfId = _network.peer.id;
     final String commanderId =
         _network.gameState.gameStateProto.actingCommanderId;

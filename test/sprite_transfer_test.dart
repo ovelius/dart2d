@@ -2452,7 +2452,8 @@ void main() {
           .map((id) => worldB.spriteIndex[id])
           .whereType<HunterSharkProjectile>()
           .single;
-      expect(sharkB.health, equals(LocalPlayerSprite.MAX_HEALTH));
+      expect(HunterSharkProjectile.BASE_HEALTH, equals(150));
+      expect(sharkB.health, equals(HunterSharkProjectile.BASE_HEALTH));
       FakeCanvas canvas = FakeCanvas();
       sharkB.draw(canvas.context2D, false);
 
@@ -2506,13 +2507,13 @@ void main() {
 
       // 5. Player B escapes slightly during the 1s bite pause, shoots back with Hyper, and kills the shark!
       playerBOnA.setCenter(Vec2(400.0, 200.0));
-      final Hyper killShot1 = Hyper.createWithOwner(worldA, playerBOnA, 60, playerBOnA.gun);
+      final Hyper killShot1 = Hyper.createWithOwner(worldA, playerBOnA, 90, playerBOnA.gun);
       killShot1.collide(sharkA, null, null);
-      expect(sharkA.health, lessThan(100));
+      expect(sharkA.health, lessThan(HunterSharkProjectile.BASE_HEALTH));
       expect(sharkA.health, greaterThan(0));
       expect(sharkA.remove, isFalse);
 
-      final Hyper killShot2 = Hyper.createWithOwner(worldA, playerBOnA, 50, playerBOnA.gun);
+      final Hyper killShot2 = Hyper.createWithOwner(worldA, playerBOnA, 70, playerBOnA.gun);
       killShot2.collide(sharkA, null, null);
       expect(sharkA.health, equals(0));
       expect(sharkA.remove, isTrue);

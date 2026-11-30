@@ -1448,6 +1448,43 @@ void main() {
       expect(channelA.listeningForNewPeers, isFalse);
     });
 
+    test('Player at PLAYER_SELECT does not connect to other GameState peers until committed to join',
+        () async {
+      logConnectionData = false;
+      WormWorld commander = await createTestWorld("a");
+      WormWorld playerB = await createTestWorld("b");
+      commander.startAsServer("nameA");
+      playerB.connectTo("a", "nameB");
+      for (int i = 0; i < 6; i++) {
+        commander.frameDraw(0.05);
+        playerB.frameDraw(0.05);
+      }
+      expect(commander.network().getGameState().playerInfoList(), hasLength(2));
+
+      // Joiner 'c' is in PLAYER_SELECT and discovers commander 'a' (whose GameState includes 'b').
+      WormWorld joiner = await createTestWorld(
+        "c",
+        signalPeerOpen: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      await signalOpen(joiner, <String>["a"]);
+      for (int i = 0; i < 4; i++) {
+        commander.frameDraw(0.05);
+        joiner.frameDraw(0.05);
+      }
+
+      // While in PLAYER_SELECT, joiner must NOT open a neighbour connection to 'b'.
+      expect(joiner.network().hasJoinableGame(), isTrue);
+      expect(joiner.network().peer.connections.containsKey("b"), isFalse);
+
+      // Choosing PLAY NOW! commits to joining and immediately connects to 'b'.
+      joiner.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      expect(joiner.network().peer.connections.containsKey("b"), isTrue);
+    });
+
     test('SpriteId allocation wraps within local range and avoids player collisions', () async {
       logConnectionData = false;
       WormWorld worldA = await createTestWorld("a");
