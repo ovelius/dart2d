@@ -2867,6 +2867,54 @@ void main() {
       final FakeCanvas canvas = FakeCanvas();
       hyperB.draw(canvas.context2D, false);
     });
+
+    test('Jetpack_KeepsSingleParticlesSpriteAliveWhileHeldAndRemovesOnRelease',
+        () async {
+      WormWorld worldA = await createTestWorld('a');
+      worldA.network().disableCommandTransferHeuristicForTest = true;
+      worldA.startAsServer('nameA');
+      worldA.frameDraw(0.05);
+
+      final LocalPlayerSprite player = worldA.playerSprite!;
+      player.info.inGame = true;
+      player.jetPackSec = 60.0;
+
+      final int jumpKey = player.getControls()['Jump']!;
+      // Press Jump and hold for 25 frames (>10 frames old sprite lifetime).
+      worldA.localKeyState.onKeyDown(jumpKey);
+      worldA.frameDraw(0.016);
+      worldA.frameDraw(0.016);
+
+      List<Particles> sodaSprites() => worldA.spriteIndex.spriteIds()
+          .map((int id) => worldA.spriteIndex[id])
+          .whereType<Particles>()
+          .where((Particles p) => p.particleType == ParticleEffects_ParticleType.SODA)
+          .toList();
+
+      final List<Particles> initial = sodaSprites();
+      expect(initial, hasLength(1));
+      final Particles jetSprite = initial.first;
+      expect(jetSprite.lifeTime, equals(Sprite.UNLIMITED_LIFETIME));
+      expect(jetSprite.particleLifeTime, equals(10));
+      final ParticleEffects wire = jetSprite.toNetworkUpdate();
+      expect(wire.lifetimeFrames, equals(10));
+      expect(wire.spriteLifetimeFrames, equals(20));
+
+      for (int i = 0; i < 25; i++) {
+        worldA.frameDraw(0.016);
+      }
+      final List<Particles> afterHold = sodaSprites();
+      expect(afterHold, hasLength(1));
+      expect(identical(afterHold.first, jetSprite), isTrue,
+          reason: 'Jetpack must reuse the single Particles sprite instead of respawning every 10 frames');
+
+      // Releasing Jump removes the jetpack particles sprite.
+      worldA.localKeyState.onKeyUp(jumpKey);
+      worldA.frameDraw(0.016);
+      expect(jetSprite.remove, isTrue);
+      worldA.frameDraw(0.016);
+      expect(sodaSprites(), isEmpty);
+    });
   });
 }
 

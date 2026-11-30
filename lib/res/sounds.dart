@@ -70,6 +70,7 @@ class Sounds implements NetworkResourceStore {
   final Map<String, List<HTMLAudioElement>> _loadedSounds = {};
   final Map<String, Future> _loadingSounds = {};
   final Map<String, HTMLAudioElement> _uniquePlays = {};
+  final Set<HTMLAudioElement> _pendingCanPlay = {};
   final Map<int, Sound> _soundByIndex = {};
   final Map<Sound, int> _indexBySound = {};
   final Map<int, String> _rawSoundDataUrls = {};
@@ -145,14 +146,26 @@ class Sounds implements NetworkResourceStore {
   }
 
   Future _playElement(HTMLAudioElement element, double volume) {
+    if (element.error != null) {
+      return Future.value(null);
+    }
     if (!element.paused) {
       element.pause();
     }
     element.volume = volume;
     element.currentTime = 0;
     if (element.readyState == HTMLMediaElement.HAVE_NOTHING) {
-      return element.onCanPlay.first
-          .then((_) => element.play().toDart.catchError((_) => null));
+      if (!_pendingCanPlay.add(element)) {
+        return Future.value(null);
+      }
+      return element.onCanPlay.first.then((_) {
+        _pendingCanPlay.remove(element);
+        if (element.error != null) return null;
+        return element.play().toDart.catchError((_) => null);
+      }).catchError((_) {
+        _pendingCanPlay.remove(element);
+        return null;
+      });
     } else {
       return element.play().toDart.catchError((_) => null);
     }

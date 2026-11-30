@@ -31,11 +31,11 @@ class Particles extends MovingSprite {
   LocalPlayerSprite? owner;
 
   Particles(WormWorld world, Sprite? follow, Vec2 position, Vec2 velocityBase,
-  {Vec2? followOffset, double radius = 10.0, int count = 30, int lifeTime = 35, shrinkPerStep = 1.0, ParticleEffects_ParticleType particleType = ParticleEffects_ParticleType.COLORFUL}) :
+  {Vec2? followOffset, double radius = 10.0, int count = 30, int lifeTime = 35, int? spriteLifeTime, shrinkPerStep = 1.0, ParticleEffects_ParticleType particleType = ParticleEffects_ParticleType.COLORFUL}) :
       super(position, new Vec2(1, 1), SpriteType.CUSTOM) {
     this.follow = follow;
     this.velocity = velocityBase;
-    this.lifeTime = lifeTime;
+    this.lifeTime = spriteLifeTime ?? lifeTime;
     this.particleType = particleType;
     this.shrinkPerStep = shrinkPerStep;
     this.followOffset = followOffset;
@@ -87,16 +87,20 @@ class Particles extends MovingSprite {
   }
   
   ParticleEffects toNetworkUpdate() {
+    final int wireSpriteLifeTime =
+        (lifeTime == Sprite.UNLIMITED_LIFETIME &&
+                particleType == ParticleEffects_ParticleType.SODA)
+            ? 20
+            : lifeTime;
     ParticleEffects particle = ParticleEffects()
       ..position = position.toProto()
       ..velocity = velocity.toProto()
       ..radius = radius
       ..lifetimeFrames = particleLifeTime
-      ..spriteLifetimeFrames = lifeTime
+      ..spriteLifetimeFrames = wireSpriteLifeTime
       ..particleType = particleType
       ..shrinkPerStep = shrinkPerStep
-      ..particleCount = particles.length
-      ..lifetimeFrames = lifeTime;
+      ..particleCount = particles.length;
 
     if (followOffset != null) {
       particle.followOffset = followOffset!.toProto();

@@ -1011,7 +1011,8 @@ class LocalPlayerSprite extends MovingSprite {
         if (_jetParticles == null) {
           _jetParticles = new Particles(weaponState!.world,
               this, new Vec2.copy(this.position), new Vec2(0, velocity.y + 50),
-              followOffset: new Vec2(0, size.y / 2), radius: 10.0, count: 10, lifeTime: 10,
+              followOffset: new Vec2(0, size.y / 2), radius: 10.0, count: 10,
+              lifeTime: 10, spriteLifeTime: Sprite.UNLIMITED_LIFETIME,
               shrinkPerStep: 0.8, particleType:  ParticleEffects_ParticleType.SODA);
           _jetParticles!.sendToNetwork = true;
           _jetParticles!.spawn_sound = Sound.FIZZ;

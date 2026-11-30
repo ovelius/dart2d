@@ -102,6 +102,9 @@ class WeaponState {
     _rouletteBingoTier = BingoTier.none;
   }
 
+  static const double _BURN_SOUND_COOLDOWN_SECONDS = 0.35;
+  double _burnSoundCooldown = 0.0;
+
   bool get isSandboxMode {
     if (_remoteSandboxActive) {
       return true;
@@ -194,7 +197,10 @@ class WeaponState {
       p.world = weaponState.world;
       p.collision = true;
       p.damage = 7;
-      p.spawn_sound = Sound.BURN;
+      if (weaponState._burnSoundCooldown <= 0.0) {
+        p.spawn_sound = Sound.BURN;
+        weaponState._burnSoundCooldown = _BURN_SOUND_COOLDOWN_SECONDS;
+      }
       p.owner = weaponState.owner;
       weaponState.world.addSprite(p);
     }, isMysteryWeapon: true),
@@ -839,6 +845,9 @@ class WeaponState {
   think(double duration) {
     changeTime -= duration;
     _laserTime += duration;
+    if (_burnSoundCooldown > 0.0) {
+      _burnSoundCooldown = max(0.0, _burnSoundCooldown - duration);
+    }
     if (_reloadReadyFlash > 0.0) {
       _reloadReadyFlash = max(0.0, _reloadReadyFlash - duration * 3.6);
     }
