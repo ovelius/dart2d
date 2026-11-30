@@ -15,11 +15,11 @@ void main() {
 
   // Keep in sync with Sound enum URLs in lib/res/sounds.dart.
   final File soundsFile = File('lib/res/sounds.dart');
-  final RegExp urlRegex = RegExp(r'\("([^"]+)"\)');
+  final RegExp urlRegex = RegExp(r'[A-Z0-9_]+\("([^"]+\.(?:mp3|ogg|wav|m4a))"\)');
   final Set<String> soundNames = <String>{};
   for (final Match m in urlRegex.allMatches(soundsFile.readAsStringSync())) {
     final String url = m.group(1)!;
-    if (url != 'silenece.ogg') {
+    if (url != 'silenece.ogg' && url != 'silence.mp3') {
       soundNames.add(url);
     }
   }

@@ -18,32 +18,32 @@ const SOUND_BASE_URL = "./snd/";
 //   dart run tool/generate_sound_hashes.dart
 // to regenerate `lib/res/sound_hashes.dart`.
 enum Sound {
-  SILENCE("silenece.ogg"),
+  SILENCE("silence.mp3"),
   DEATH("boom.mp3"),
   THUD("thud.mp3"),
-  DARTGUN("dartgun.ogg"),
-  EXPLOSION("explosion.ogg"),
-  ZOOKA("zooka.ogg"),
+  DARTGUN("dartgun.mp3"),
+  EXPLOSION("explosion.mp3"),
+  ZOOKA("zooka.mp3"),
   // morganpurkis of freesound.
-  SHOTGUN("shotgun.ogg"),
-  HYPER("hyper.ogg"),
+  SHOTGUN("shotgun.mp3"),
+  HYPER("hyper.mp3"),
   // bumpelsnake of freesound.
-  BUZZ("buzz.ogg"),
+  BUZZ("buzz.mp3"),
   // https://freesound.org/people/Geoff-Bremner-Audio/
   WHIP("whip.mp3"),
   // https://freesound.org/people/kwahmah_02/
   SWOSH("swosh.mp3"),
   // Oh comes from https://freesound.org/people/balloonhead/
-  OW("ow.ogg"),
+  OW("ow.mp3"),
   // Coin sound from https://freesound.org/people/Phenala/.
   POWERUP("powerup.mp3"),
   // From https://freesound.org/people/jwsoundfoley/
-  FIZZ("fizz.ogg"),
+  FIZZ("fizz.mp3"),
   // From https://freesound.org/people/kyles/.
-  BURN("burn.ogg"),
+  BURN("burn.mp3"),
   // A version of a sound from
   // https://freesound.org/people/BlueSiren/
-  BLUBB("blubb.ogg"),
+  BLUBB("blubb.mp3"),
   // This is a version of the powerup sound from
   // https://freesound.org/people/AbbasGamez/
   JUMP("jump.mp3"),
