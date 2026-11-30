@@ -1,6 +1,9 @@
 library dart2d;
 
+import 'dart:convert';
 import 'dart:math';
+
+import 'package:clock/clock.dart';
 
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -2312,6 +2315,56 @@ void main() {
         peerC.frameDraw(0.1);
       }
       expect(peerC.spriteIndex[playerId(1)]!.position.x, closeTo(35.0, 3.0));
+    });
+
+    test('Simultaneous offer collision (glare) resolves via lexicographical ID tie-breaker', () async {
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+
+      // Place unopened outbound ConnectionWrappers on both sides (simulating glare
+      // before either signaling offer has arrived).
+      final ConnectionWrapper pendingOnA = ConnectionWrapper(
+        worldA.network(),
+        worldA.hudMessages,
+        'b',
+        PacketListenerBindings(),
+        worldA.config(),
+        ConnectionFrameHandler(worldA.config()),
+        const Clock(),
+      );
+      final ConnectionWrapper pendingOnB = ConnectionWrapper(
+        worldB.network(),
+        worldB.hudMessages,
+        'a',
+        PacketListenerBindings(),
+        worldB.config(),
+        ConnectionFrameHandler(worldB.config()),
+        const Clock(),
+      );
+      worldA.network().peer.connections['b'] = pendingOnA;
+      worldB.network().peer.connections['a'] = pendingOnB;
+
+      final WebRtcDanceProto offerFromB = WebRtcDanceProto()
+        ..sdp = "sdp_b_a"
+        ..sdpType = "offer"
+        ..candidates.add("candidate1");
+
+      // 'a' (smaller ID) keeps its outbound connection and ignores 'b's offer.
+      (worldB.network().peer.serverChannel as TestServerChannel).sendData(
+        'a',
+        WebRtcNegotiationProto_Type.OFFER.value.toString(),
+        base64Encode(offerFromB.writeToBuffer()),
+      );
+      expect(identical(worldA.network().peer.connections['b'], pendingOnA), isTrue);
+
+      // Now let 'a' initiate a real TestConnectionFactory outbound connection to 'b'
+      // while 'b' still holds its unopened pendingOnB: 'b' (larger ID) yields
+      // pendingOnB, accepts 'a's offer, and completes the handshake!
+      worldA.network().peer.connections.remove('b');
+      worldA.network().peer.connectTo('b');
+      expect(identical(worldB.network().peer.connections['a'], pendingOnB), isFalse);
+      expect(worldA.network().peer.hasConnectionTo('b'), isTrue);
+      expect(worldB.network().peer.hasConnectionTo('a'), isTrue);
     });
   });
 }

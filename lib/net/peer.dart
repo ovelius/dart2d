@@ -442,10 +442,31 @@ class PeerWrapper {
     switch (type) {
       case WebRtcNegotiationProto_Type.OFFER:
         ConnectionWrapper? connection = connections[src];
+        bool acceptOffer = connection == null;
         if (connection != null) {
-          log.warning(
-              "Received offer from peer that has connection? ${src} Existing connection: ${connection}");
-        } else {
+          if (!connection.wasOpen() &&
+              !connection.isActiveConnection() &&
+              this.id != null &&
+              this.id!.compareTo(src) > 0) {
+            // Simultaneous offer collision (glare): polite peer (larger ID)
+            // yields and replaces its unopened outbound connection with the
+            // incoming offer.
+            log.info(
+                "Glare tie-break: yielding unopened outbound connection to $src and accepting offer.");
+            connections.remove(src);
+            try {
+              connection.rtcConnection()?.close();
+            } catch (_) {}
+            acceptOffer = true;
+          } else if (!connection.wasOpen() && !connection.isActiveConnection()) {
+            log.info(
+                "Glare tie-break: keeping outbound connection to $src and ignoring incoming offer.");
+          } else {
+            log.warning(
+                "Received offer from peer that has connection? ${src} Existing connection: ${connection}");
+          }
+        }
+        if (acceptOffer) {
           log.info("Handling offer from ${src} offer: ${proto.toDebugString()}");
           ConnectionWrapper wrapper = _createWrapper(src);
           wrapper.negotiator.onNegotiationComplete((WebRtcDanceProto proto) {
