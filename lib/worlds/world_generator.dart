@@ -10382,7 +10382,7 @@ class WorldGenerator {
   }
 
   // =========================================================================
-  // 12. CITY / ROOFTOPS / 3-LEVEL SEWERS (1872x1800, -10% NARROWER, +100% TALLER)
+  // 12. CITY / ROOFTOPS / 3-LEVEL SEWERS (2160x1800, +100% TALLER)
   // =========================================================================
 
   static void _drawBrickBuilding(
@@ -10920,6 +10920,1009 @@ class WorldGenerator {
     ctx.restore();
   }
 
+  /// Draws a glossy brown sewer cockroach on a pipe or ledge.
+  static void _drawSewerRoach(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Six spindly legs.
+    ctx.strokeStyle = '#291509'.toJS;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (final double lx in [-7.0, 0.0, 6.0]) {
+      ctx.moveTo(lx, -3.0);
+      ctx.lineTo(lx - 3.5, 0.0);
+      ctx.moveTo(lx, -5.0);
+      ctx.lineTo(lx + 2.5, -8.5);
+    }
+    ctx.stroke();
+
+    // Long swept-back antennae.
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(10.0, -5.5);
+    ctx.quadraticCurveTo(18.0, -14.0, 24.0, -12.0);
+    ctx.moveTo(10.0, -4.0);
+    ctx.quadraticCurveTo(19.0, -9.0, 25.0, -5.0);
+    ctx.stroke();
+
+    // Carapace body.
+    ctx.fillStyle = '#5c2d14'.toJS;
+    ctx.strokeStyle = '#241005'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0.0, -5.0, 10.5, 4.4, -0.05, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Wing segment sheen + pronotum shield.
+    ctx.fillStyle = '#7c3f1d'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(6.5, -5.2, 4.2, 3.4, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.strokeStyle = '#3b1b0a'.toJS;
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(-6.0, -5.0);
+    ctx.lineTo(2.0, -5.2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /// Draws a warty swamp-green sewer frog perched on a pipe or ledge.
+  static void _drawSewerFrog(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Folded hind leg.
+    ctx.fillStyle = '#15803d'.toJS;
+    ctx.strokeStyle = '#052e16'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(-6.0, -4.5, 6.5, 4.5, -0.35, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Plump frog torso.
+    ctx.fillStyle = '#22c55e'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(1.5, -7.5, 9.5, 6.8, -0.15, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pale lime belly/throat.
+    ctx.fillStyle = '#bef264'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(4.5, -5.2, 6.0, 3.5, 0.1, 0, pi * 2.0);
+    ctx.fill();
+
+    // Front leg.
+    ctx.strokeStyle = '#052e16'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(6.5, -5.0);
+    ctx.lineTo(8.5, 0.0);
+    ctx.lineTo(11.5, 0.0);
+    ctx.stroke();
+
+    // Bulging golden eye + dark pupil + wide grin.
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.strokeStyle = '#052e16'.toJS;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(6.0, -13.5, 3.4, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(6.5, -13.5, 1.5, 1.0, 0, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.strokeStyle = '#14532d'.toJS;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(4.0, -8.5);
+    ctx.quadraticCurveTo(8.5, -7.2, 11.0, -9.2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /// Draws a sewer spider dangling on a silk thread from a ceiling or pipe.
+  static void _drawSewerSpider(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double ceilingY,
+    double scale, {
+    double dropLength = 26.0,
+  }) {
+    ctx.save();
+    ctx.translate(x, ceilingY);
+    ctx.scale(scale, scale);
+
+    // Silk web line.
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)'.toJS;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, dropLength);
+    ctx.stroke();
+
+    ctx.translate(0, dropLength);
+
+    // Eight jointed legs.
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (int side = -1; side <= 1; side += 2) {
+      for (final double dy in [-4.0, -1.0, 2.5, 5.5]) {
+        ctx.moveTo(side * 3.0, dy);
+        ctx.lineTo(side * 9.5, dy - 3.5);
+        ctx.lineTo(side * 12.5, dy + 2.5);
+      }
+    }
+    ctx.stroke();
+
+    // Plump abdomen & head.
+    ctx.fillStyle = '#1e1b4b'.toJS;
+    ctx.strokeStyle = '#020617'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, -1.5, 5.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 4.5, 3.6, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing red spider eyes.
+    ctx.fillStyle = '#ef4444'.toJS;
+    ctx.beginPath();
+    ctx.arc(-1.4, 5.8, 1.0, 0, pi * 2.0);
+    ctx.arc(1.4, 5.8, 1.0, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /// Draws a little bat hanging upside-down from a sewer ceiling or pipe.
+  static void _drawSewerBat(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double ceilingY,
+    double scale,
+  ) {
+    ctx.save();
+    ctx.translate(x, ceilingY);
+    ctx.scale(scale, scale);
+
+    // Claws gripping ceiling.
+    ctx.strokeStyle = '#94a3b8'.toJS;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-3.0, 0.0);
+    ctx.lineTo(-2.0, 4.5);
+    ctx.moveTo(3.0, 0.0);
+    ctx.lineTo(2.0, 4.5);
+    ctx.stroke();
+
+    // Folded bat wings wrapping the body.
+    ctx.fillStyle = '#334155'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 4.0);
+    ctx.quadraticCurveTo(-11.0, 8.0, -7.5, 20.0);
+    ctx.lineTo(-3.0, 17.0);
+    ctx.lineTo(0, 21.0);
+    ctx.lineTo(3.0, 17.0);
+    ctx.lineTo(7.5, 20.0);
+    ctx.quadraticCurveTo(11.0, 8.0, 0, 4.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Fuzzy head + pointy ears at the bottom (upside-down).
+    ctx.fillStyle = '#475569'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, 18.5, 4.6, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-3.8, 21.0);
+    ctx.lineTo(-5.5, 26.5);
+    ctx.lineTo(-1.0, 22.8);
+    ctx.moveTo(3.8, 21.0);
+    ctx.lineTo(5.5, 26.5);
+    ctx.lineTo(1.0, 22.8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Amber eyes.
+    ctx.fillStyle = '#fbbf24'.toJS;
+    ctx.beginPath();
+    ctx.arc(-1.6, 19.2, 1.0, 0, pi * 2.0);
+    ctx.arc(1.6, 19.2, 1.0, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /// Draws a wiggly segmented worm poking out of a damp sewer mound.
+  static void _drawSewerWorm(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Small mud mound.
+    ctx.fillStyle = '#451a03'.toJS;
+    ctx.strokeStyle = '#1c0a00'.toJS;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9.0, 3.2, 0, pi, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Segmented body curving up and forward.
+    final List<List<double>> segs = [
+      [-1.0, -3.5, 3.4],
+      [1.0, -7.2, 3.3],
+      [4.2, -10.2, 3.2],
+      [8.0, -11.4, 3.3],
+      [11.8, -10.6, 3.4],
+    ];
+    for (int i = 0; i < segs.length; i++) {
+      ctx.fillStyle = (i == 2 ? '#fda4af' : '#fb7185').toJS;
+      ctx.strokeStyle = '#9f1239'.toJS;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(segs[i][0], segs[i][1], segs[i][2], 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Tiny eye dot.
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(13.2, -11.4, 0.9, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /// Draws a bumpy olive-green sewer alligator resting on the tunnel floor.
+  static void _drawSewerAlligator(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Long ridged tail sweeping behind.
+    ctx.fillStyle = '#4d7c0f'.toJS;
+    ctx.strokeStyle = '#1a2e05'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-22, -6);
+    ctx.quadraticCurveTo(-48, -3, -64, -10);
+    ctx.quadraticCurveTo(-46, 2, -20, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Main low-slung body.
+    ctx.fillStyle = '#65a30d'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(2, -9, 28, 10, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pale ribbed belly.
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(4, -3.5, 22, 4.5, 0, 0, pi);
+    ctx.fill();
+
+    // Dorsal back scutes.
+    ctx.fillStyle = '#365314'.toJS;
+    for (final double sx in [-34.0, -24.0, -14.0, -4.0, 6.0, 14.0]) {
+      ctx.beginPath();
+      ctx.moveTo(sx - 3.5, -14.0);
+      ctx.lineTo(sx, -20.5);
+      ctx.lineTo(sx + 3.5, -14.0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Long toothy snout & jaw.
+    ctx.fillStyle = '#65a30d'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(22, -14);
+    ctx.lineTo(54, -10);
+    ctx.quadraticCurveTo(58, -6, 52, -3);
+    ctx.lineTo(24, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Jagged white teeth along the grin!
+    ctx.fillStyle = '#ffffff'.toJS;
+    for (final double tx in [30.0, 36.0, 42.0, 48.0]) {
+      ctx.beginPath();
+      ctx.moveTo(tx - 1.8, -5.5);
+      ctx.lineTo(tx, -2.0);
+      ctx.lineTo(tx + 1.8, -5.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Yellow slit eye bump.
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.beginPath();
+    ctx.arc(28, -16.5, 3.6, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.fillRect(27.4, -19.0, 1.4, 5.0);
+
+    // Stubby clawed legs.
+    ctx.fillStyle = '#4d7c0f'.toJS;
+    for (final double lx in [-12.0, 14.0]) {
+      ctx.beginPath();
+      ctx.ellipse(lx, -2.0, 5.5, 3.5, 0.1, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  /// Draws a pizza-loving ninja-turtle homage standing in the sewer!
+  static void _drawNinjaTurtleHomage(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+    String bandanaColor = '#ef4444',
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Domed dark-brown/olive back shell peeking behind torso.
+    ctx.fillStyle = '#78350f'.toJS;
+    ctx.strokeStyle = '#1c1917'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(-5.5, -21.0, 10.5, 13.5, -0.1, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Legs & two-toed turtle feet.
+    ctx.fillStyle = '#22c55e'.toJS;
+    for (final double lx in [-5.0, 5.0]) {
+      ctx.fillRect(lx - 3.0, -10.0, 6.0, 10.0);
+      ctx.strokeRect(lx - 3.0, -10.0, 6.0, 10.0);
+      ctx.beginPath();
+      ctx.ellipse(lx + 1.5, -1.5, 4.5, 2.4, 0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Green torso + yellow-tan segmented plastron.
+    ctx.fillStyle = '#22c55e'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(1.0, -21.0, 9.5, 12.0, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde047'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(2.5, -21.0, 6.5, 9.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Utility belt + buckle.
+    ctx.fillStyle = '#713f12'.toJS;
+    ctx.fillRect(-7.5, -16.5, 17.0, 4.2);
+    ctx.strokeRect(-7.5, -16.5, 17.0, 4.2);
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.fillRect(0.0, -16.8, 4.8, 4.8);
+
+    // Round green head.
+    ctx.fillStyle = '#22c55e'.toJS;
+    ctx.beginPath();
+    ctx.arc(2.0, -37.5, 8.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Signature colourful eye-mask bandana + trailing ribbon tails!
+    ctx.fillStyle = bandanaColor.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-6.5, -40.5);
+    ctx.lineTo(-16.0, -44.0);
+    ctx.lineTo(-13.5, -38.5);
+    ctx.lineTo(-17.0, -35.0);
+    ctx.lineTo(-6.5, -36.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillRect(-6.2, -41.0, 16.4, 5.4);
+    ctx.strokeRect(-6.2, -41.0, 16.4, 5.4);
+
+    // Determined white eyes inside the mask + big happy grin.
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(1.8, -38.4, 2.0, 1.5, 0, 0, pi * 2.0);
+    ctx.ellipse(6.5, -38.4, 2.0, 1.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(2.3, -38.4, 0.9, 0, pi * 2.0);
+    ctx.arc(7.0, -38.4, 0.9, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.strokeStyle = '#14532d'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(3.5, -34.0, 3.8, 0.1, pi - 0.2);
+    ctx.stroke();
+
+    // Outstretched arm holding a cheesy pepperoni pizza slice!
+    ctx.strokeStyle = '#1c1917'.toJS;
+    ctx.fillStyle = '#22c55e'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(7.0, -25.0);
+    ctx.lineTo(17.0, -27.5);
+    ctx.lineTo(17.0, -23.0);
+    ctx.lineTo(7.0, -21.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Pepperoni pizza slice!
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.strokeStyle = '#92400e'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(15.0, -26.5);
+    ctx.lineTo(28.5, -35.0);
+    ctx.lineTo(29.5, -24.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Crust edge.
+    ctx.strokeStyle = '#d97706'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(28.5, -35.0);
+    ctx.lineTo(29.5, -24.5);
+    ctx.stroke();
+    // Pepperoni dots.
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.beginPath();
+    ctx.arc(23.0, -28.0, 1.6, 0, pi * 2.0);
+    ctx.arc(26.2, -30.5, 1.5, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /// Draws a discarded rubber car tyre resting on the sewer floor.
+  static void _drawSewerTyre(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    double tilt = 0.0,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY - 14.0 * scale);
+    ctx.rotate(tilt);
+    ctx.scale(scale, scale);
+
+    // Outer rubber tyre with chunky tread.
+    ctx.fillStyle = '#1e293b'.toJS;
+    ctx.strokeStyle = '#020617'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner sidewall & hollow centre.
+    ctx.strokeStyle = '#475569'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.6, 0, pi * 2.0);
+    ctx.stroke();
+
+    ctx.fillStyle = '#334155'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.stroke();
+
+    // Subtle tread notches.
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.0;
+    for (int i = 0; i < 8; i++) {
+      final double a = i * (pi / 4.0);
+      ctx.beginPath();
+      ctx.moveTo(cos(a) * 11.2, sin(a) * 11.2);
+      ctx.lineTo(cos(a) * 14.0, sin(a) * 14.0);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  /// Draws a slumped cartoon skeleton resting on the sewer floor.
+  static void _drawSewerSkeleton(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.fillStyle = '#f1f5f9'.toJS;
+    ctx.lineWidth = 1.6;
+
+    // Outstretched leg bones.
+    ctx.beginPath();
+    ctx.moveTo(2, -3);
+    ctx.lineTo(18, -5);
+    ctx.lineTo(28, -2);
+    ctx.moveTo(4, -2);
+    ctx.lineTo(16, 0);
+    ctx.lineTo(24, -1);
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = '#e2e8f0'.toJS;
+    ctx.stroke();
+
+    // Pelvis + spine + ribcage.
+    ctx.strokeStyle = '#475569'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(2, -4, 5.5, 3.2, 0.1, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#e2e8f0'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.quadraticCurveTo(-5, -14, -7, -21);
+    ctx.stroke();
+
+    // Curved ribs.
+    ctx.lineWidth = 2.0;
+    for (final double ry in [-10.0, -13.5, -17.0]) {
+      ctx.beginPath();
+      ctx.moveTo(-4, ry);
+      ctx.quadraticCurveTo(3, ry - 1.5, 4, ry + 2.0);
+      ctx.stroke();
+    }
+
+    // Skull resting against the shoulder.
+    ctx.fillStyle = '#f8fafc'.toJS;
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(-9.0, -25.0, 6.8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(-11.5, -20.5, 6.5, 3.2);
+    ctx.strokeRect(-11.5, -20.5, 6.5, 3.2);
+
+    // Dark eye sockets & teeth lines.
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(-10.5, -25.5, 1.8, 0, pi * 2.0);
+    ctx.arc(-6.0, -25.2, 1.7, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /// Draws an abandoned rusty bicycle propped on the sewer floor.
+  static void _drawSewerBike(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Two spoked wheels.
+    for (final double wx in [-16.0, 16.0]) {
+      ctx.strokeStyle = '#1e293b'.toJS;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(wx, -10.5, 10.0, 0, pi * 2.0);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#94a3b8'.toJS;
+      ctx.lineWidth = 1.0;
+      for (int s = 0; s < 6; s++) {
+        final double a = s * (pi / 3.0);
+        ctx.beginPath();
+        ctx.moveTo(wx, -10.5);
+        ctx.lineTo(wx + cos(a) * 9.0, -10.5 + sin(a) * 9.0);
+        ctx.stroke();
+      }
+    }
+
+    // Rusty diamond frame.
+    ctx.strokeStyle = '#b45309'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-16.0, -10.5);
+    ctx.lineTo(-2.0, -10.5);
+    ctx.lineTo(-7.0, -23.0);
+    ctx.closePath();
+    ctx.moveTo(-7.0, -23.0);
+    ctx.lineTo(9.0, -23.5);
+    ctx.lineTo(-2.0, -10.5);
+    ctx.moveTo(16.0, -10.5);
+    ctx.lineTo(8.0, -27.5);
+    ctx.stroke();
+
+    // Handlebars & saddle.
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(8.0, -27.5);
+    ctx.lineTo(13.5, -27.5);
+    ctx.moveTo(-7.0, -23.0);
+    ctx.lineTo(-8.5, -26.5);
+    ctx.stroke();
+
+    ctx.fillStyle = '#451a03'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-9.0, -27.2, 4.5, 1.8, 0, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /// Draws fossilized dinosaur bones embedded deep beneath the city & sewers.
+  static void _drawDinosaurBones(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double centerY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, centerY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    ctx.fillStyle = '#e7e5e4'.toJS;
+    ctx.strokeStyle = '#57534e'.toJS;
+    ctx.lineWidth = 2.0;
+
+    // Long tapering tail + spine vertebrae.
+    for (int i = 0; i < 16; i++) {
+      final double vx = -110.0 + i * 11.5;
+      final double vy = sin(i * 0.35) * 5.0 - (i > 11 ? (i - 11) * 2.5 : 0.0);
+      final double r = 2.6 + (i < 9 ? i * 0.25 : 2.2);
+      ctx.beginPath();
+      ctx.ellipse(vx, vy, r * 1.35, r, 0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Sweeping fossil ribcage.
+    ctx.lineWidth = 3.4;
+    ctx.strokeStyle = '#d6d3d1'.toJS;
+    for (int r = 0; r < 6; r++) {
+      final double rx = -18.0 + r * 9.5;
+      final double ribDrop = 16.0 + sin(r / 5.0 * pi) * 8.0;
+      ctx.beginPath();
+      ctx.moveTo(rx, -2.0);
+      ctx.quadraticCurveTo(rx + 6.0, ribDrop * 0.55, rx + 2.0, ribDrop);
+      ctx.stroke();
+    }
+
+    // Pelvis + sturdy fossil femur & foot claws.
+    ctx.fillStyle = '#e7e5e4'.toJS;
+    ctx.strokeStyle = '#57534e'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(-28.0, 4.0, 9.0, 5.5, -0.3, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth = 4.2;
+    ctx.strokeStyle = '#d6d3d1'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-27.0, 6.0);
+    ctx.lineTo(-34.0, 19.0);
+    ctx.lineTo(-24.0, 26.0);
+    ctx.stroke();
+
+    // Giant toothy T-Rex skull!
+    ctx.fillStyle = '#e7e5e4'.toJS;
+    ctx.strokeStyle = '#57534e'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(64.0, -16.0);
+    ctx.lineTo(104.0, -11.0);
+    ctx.quadraticCurveTo(110.0, -4.0, 102.0, 1.0);
+    ctx.lineTo(74.0, 1.0);
+    ctx.lineTo(66.0, 9.0);
+    ctx.lineTo(100.0, 9.0);
+    ctx.lineTo(96.0, 15.0);
+    ctx.lineTo(60.0, 13.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Skull fenestra & eye socket.
+    ctx.fillStyle = '#44403c'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(76.0, -9.0, 5.2, 4.2, -0.2, 0, pi * 2.0);
+    ctx.ellipse(90.0, -7.5, 4.0, 2.8, 0.1, 0, pi * 2.0);
+    ctx.fill();
+
+    // Sharp fossil teeth!
+    ctx.fillStyle = '#fafaf9'.toJS;
+    for (final double tx in [76.0, 82.0, 88.0, 94.0, 99.0]) {
+      ctx.beginPath();
+      ctx.moveTo(tx - 1.8, 1.0);
+      ctx.lineTo(tx, 6.2);
+      ctx.lineTo(tx + 1.8, 1.0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /// Draws a 2003 "Big Rigs: Over the Road Racing" homage semi-truck with
+  /// racing trailer, chrome exhaust stacks, and a "BIG RIGS" plate.
+  static void _drawBigRigsTruck(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double streetY,
+    double scale, {
+    bool facingLeft = true,
+  }) {
+    ctx.save();
+    ctx.translate(x, streetY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // Helper so text stays upright and un-mirrored when facingLeft is true.
+    void drawLabel(
+      String text,
+      double lx,
+      double ly, {
+      required String font,
+      required String color,
+      String align = 'center',
+    }) {
+      ctx.save();
+      ctx.translate(lx, ly);
+      if (facingLeft) {
+        ctx.scale(-1.0, 1.0);
+      }
+      ctx.font = font;
+      ctx.fillStyle = color.toJS;
+      ctx.textAlign = align;
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    }
+
+    // Dark chassis frame & fifth-wheel hitch connecting trailer and cab.
+    ctx.fillStyle = '#1e293b'.toJS;
+    ctx.strokeStyle = '#020617'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.fillRect(-94.0, -18.0, 194.0, 8.0);
+    ctx.strokeRect(-94.0, -18.0, 194.0, 8.0);
+
+    // 1. Box Semi-Trailer with 2003 racing stripes & "BIG RIGS" livery.
+    ctx.fillStyle = '#f8fafc'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.fillRect(-100.0, -68.0, 114.0, 51.0);
+    ctx.strokeRect(-100.0, -68.0, 114.0, 51.0);
+
+    // Subtle vertical corrugated trailer ribs.
+    ctx.strokeStyle = '#cbd5e1'.toJS;
+    ctx.lineWidth = 1.0;
+    for (double rx = -92.0; rx <= 8.0; rx += 8.0) {
+      ctx.beginPath();
+      ctx.moveTo(rx, -66.0);
+      ctx.lineTo(rx, -19.0);
+      ctx.stroke();
+    }
+
+    // Diagonal red / blue / gold racing stripes on the trailer.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-99.0, -67.0, 112.0, 49.0);
+    ctx.clip();
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-102.0, -24.0);
+    ctx.lineTo(-54.0, -68.0);
+    ctx.lineTo(-40.0, -68.0);
+    ctx.lineTo(-88.0, -24.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#1d4ed8'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-88.0, -24.0);
+    ctx.lineTo(-40.0, -68.0);
+    ctx.lineTo(-30.0, -68.0);
+    ctx.lineTo(-78.0, -24.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.fillRect(-99.0, -26.0, 112.0, 4.0);
+    ctx.restore();
+
+    // Trailer lettering + cheeky 2003 "YOU'RE WINNER!" badge.
+    drawLabel(
+      'BIG RIGS',
+      -34.0,
+      -44.0,
+      font: '900 13px Impact, Arial Black, sans-serif',
+      color: '#b91c1c',
+    );
+    drawLabel(
+      'OVER THE ROAD RACING',
+      -34.0,
+      -33.0,
+      font: 'bold 6.5px Arial, sans-serif',
+      color: '#1e3a8a',
+    );
+    drawLabel(
+      "YOU'RE WINNER !",
+      -34.0,
+      -57.0,
+      font: 'bold 5.5px Arial, sans-serif',
+      color: '#b45309',
+    );
+
+    // 2. Tall twin chrome exhaust stacks behind sleeper cab.
+    ctx.fillStyle = '#e2e8f0'.toJS;
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(42.0, -76.0, 4.5, 56.0);
+    ctx.strokeRect(42.0, -76.0, 4.5, 56.0);
+    ctx.fillRect(48.0, -73.0, 3.8, 53.0);
+    ctx.strokeRect(48.0, -73.0, 3.8, 53.0);
+
+    // 3. Long-nose American Sleeper Semi-Cab (glossy crimson + racing flames).
+    // Sleeper cabin.
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.fillRect(22.0, -63.0, 24.0, 46.0);
+    ctx.strokeRect(22.0, -63.0, 24.0, 46.0);
+    // Main cab.
+    ctx.fillRect(46.0, -59.0, 30.0, 42.0);
+    ctx.strokeRect(46.0, -59.0, 30.0, 42.0);
+    // Long hood.
+    ctx.beginPath();
+    ctx.moveTo(76.0, -43.0);
+    ctx.lineTo(100.0, -40.0);
+    ctx.lineTo(101.0, -17.0);
+    ctx.lineTo(76.0, -17.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gold/yellow racing flame stripe along sleeper, cab & hood.
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(23.0, -32.0);
+    ctx.lineTo(99.0, -30.0);
+    ctx.lineTo(99.0, -25.0);
+    ctx.lineTo(23.0, -27.0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Angled windshield + side window + chrome sun visor.
+    ctx.fillStyle = '#38bdf8'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(54.0, -54.0, 18.0, 13.0);
+    ctx.strokeRect(54.0, -54.0, 18.0, 13.0);
+    ctx.fillStyle = '#e2e8f0'.toJS;
+    ctx.fillRect(72.0, -56.0, 6.0, 3.0);
+
+    // Chrome front grille, headlight & heavy front bumper.
+    ctx.fillStyle = '#cbd5e1'.toJS;
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.fillRect(98.0, -39.0, 5.0, 21.0);
+    ctx.strokeRect(98.0, -39.0, 5.0, 21.0);
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.beginPath();
+    ctx.arc(100.5, -22.5, 2.5, 0, pi * 2.0);
+    ctx.fill();
+
+    ctx.fillStyle = '#e2e8f0'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.fillRect(94.0, -18.5, 13.0, 7.5);
+    ctx.strokeRect(94.0, -18.5, 13.0, 7.5);
+
+    // 4. Prominent "BIG RIGS" license plate mounted on the cab/chassis side!
+    ctx.fillStyle = '#fde047'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(54.0, -24.5, 36.0, 10.5);
+    ctx.strokeRect(54.0, -24.5, 36.0, 10.5);
+    drawLabel(
+      'BIG RIGS',
+      72.0,
+      -16.8,
+      font: '900 6.5px Arial Black, sans-serif',
+      color: '#0f172a',
+    );
+
+    // 5. Heavy semi-truck wheels (2 trailer tandem + 2 drive + 1 steer).
+    for (final double wx in [-80.0, -57.0, 33.0, 55.0, 86.0]) {
+      ctx.fillStyle = '#0f172a'.toJS;
+      ctx.strokeStyle = '#020617'.toJS;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(wx, -10.5, 10.5, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#cbd5e1'.toJS;
+      ctx.beginPath();
+      ctx.arc(wx, -10.5, 5.2, 0, pi * 2.0);
+      ctx.fill();
+      ctx.fillStyle = '#475569'.toJS;
+      ctx.beginPath();
+      ctx.arc(wx, -10.5, 2.0, 0, pi * 2.0);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   static void _generateCity(
     CanvasRenderingContext2D tCtx,
     CanvasRenderingContext2D bCtx,
@@ -11092,25 +12095,50 @@ class WorldGenerator {
         tCtx.restore();
       }
 
-      // Rats perched atop the left/right green end-pipes cleanly clear of floor!
-      _drawSewerRat(
-        tCtx,
-        tunnelLeft - 8.0,
-        floorY - 94.0,
-        1.02,
-        facingLeft: false,
-        hasCheese: levelIdx == 2,
-      );
-      _drawSewerRat(
-        tCtx,
-        tunnelRight + 8.0,
-        floorY - 94.0,
-        0.96,
-        facingLeft: true,
-        hasCheese: levelIdx == 0,
-      );
+      // Diverse critters perched atop the left/right green end-pipes (only 2 rats total!).
+      if (levelIdx == 2) {
+        _drawSewerRat(
+          tCtx,
+          tunnelLeft - 8.0,
+          floorY - 94.0,
+          1.02,
+          facingLeft: false,
+          hasCheese: true,
+        );
+      } else if (levelIdx == 0) {
+        _drawSewerFrog(tCtx, tunnelLeft - 8.0, floorY - 94.0, 1.05);
+      } else {
+        _drawSewerRoach(tCtx, tunnelLeft - 8.0, floorY - 94.0, 1.05);
+      }
 
-      // Overhead rust drainage pipes tucked high near ceiling with scurrying rats!
+      if (levelIdx == 0) {
+        _drawSewerRat(
+          tCtx,
+          tunnelRight + 8.0,
+          floorY - 94.0,
+          0.96,
+          facingLeft: true,
+          hasCheese: true,
+        );
+      } else if (levelIdx == 1) {
+        _drawSewerFrog(
+          tCtx,
+          tunnelRight + 8.0,
+          floorY - 94.0,
+          1.0,
+          facingLeft: true,
+        );
+      } else {
+        _drawSewerRoach(
+          tCtx,
+          tunnelRight + 8.0,
+          floorY - 94.0,
+          1.05,
+          facingLeft: true,
+        );
+      }
+
+      // Overhead rust drainage pipes tucked high near ceiling with diverse sewer critters!
       final List<double> pipeXs = switch (levelIdx) {
         0 => [wf * 0.34, wf * 0.58, wf * 0.82],
         1 => [wf * 0.285, wf * 0.64, wf * 0.765],
@@ -11124,24 +12152,62 @@ class WorldGenerator {
         tCtx.lineWidth = 2.4;
         tCtx.fillRect(px - 36.0, pipeY, 72.0, 10.0);
         tCtx.strokeRect(px - 36.0, pipeY, 72.0, 10.0);
-        _drawSewerRat(
+        final int critterKind = (levelIdx * 3 + p) % 4;
+        if (critterKind == 0) {
+          _drawSewerRoach(
+            tCtx,
+            px + (p.isEven ? -8.0 : 8.0),
+            pipeY,
+            1.0,
+            facingLeft: p.isOdd,
+          );
+        } else if (critterKind == 1) {
+          _drawSewerSpider(tCtx, px, pipeY + 10.0, 1.0, dropLength: 24.0);
+        } else if (critterKind == 2) {
+          _drawSewerBat(tCtx, px + 6.0, pipeY + 10.0, 0.95);
+        } else {
+          _drawSewerFrog(
+            tCtx,
+            px + (p.isEven ? -8.0 : 8.0),
+            pipeY,
+            0.95,
+            facingLeft: p.isOdd,
+          );
+        }
+      }
+
+      // Floor props, critters & sewer legends cleanly placed between vertical shafts!
+      if (levelIdx == 0) {
+        _drawSewerTyre(tCtx, wf * 0.33, floorY, 1.05, tilt: -0.15);
+        _drawSewerWorm(tCtx, wf * 0.84, floorY, 1.08, facingLeft: true);
+      } else if (levelIdx == 1) {
+        _drawNinjaTurtleHomage(
           tCtx,
-          px + (p.isEven ? -8.0 : 8.0),
-          pipeY,
-          0.95,
-          facingLeft: p.isOdd,
-          hasCheese: (levelIdx + p).isEven,
+          wf * 0.46,
+          floorY,
+          1.06,
+          facingLeft: false,
+          bandanaColor: '#ef4444',
         );
+        _drawSewerBike(tCtx, wf * 0.71, floorY, 1.06, facingLeft: true);
+      } else {
+        _drawSewerSkeleton(tCtx, wf * 0.24, floorY, 1.06, facingLeft: false);
+        _drawSewerAlligator(tCtx, wf * 0.465, floorY, 1.08, facingLeft: true);
+        _drawSewerTyre(tCtx, wf * 0.73, floorY, 1.0, tilt: 0.2);
       }
     }
     tCtx.restore();
 
-    // 4. Four Detailed Multi-Story Brick Rooftop Buildings flanking the alleys!
+    // Giant fossilized dinosaur bones buried deep beneath the city & sewers!
+    _drawDinosaurBones(tCtx, wf * 0.50, hf * 0.968, 1.35, facingLeft: false);
+
+    // 4. Four Detailed Multi-Story Brick Rooftop Buildings flanking the alleys,
+    // leaving a wide open street on the right for the Big Rigs racing truck!
     _drawBrickBuilding(
       tCtx,
-      wf * 0.03,
+      wf * 0.025,
       hf * 0.26,
-      wf * 0.15,
+      wf * 0.145,
       streetY - hf * 0.26 + 4.0,
       brickColor: '#b5493a',
       awningColor: '#e53935',
@@ -11152,7 +12218,7 @@ class WorldGenerator {
       tCtx,
       wf * 0.255,
       hf * 0.18,
-      wf * 0.165,
+      wf * 0.155,
       streetY - hf * 0.18 + 4.0,
       brickColor: '#96474b',
       awningColor: '#2ecc71',
@@ -11163,7 +12229,7 @@ class WorldGenerator {
       tCtx,
       wf * 0.50,
       hf * 0.23,
-      wf * 0.16,
+      wf * 0.15,
       streetY - hf * 0.23 + 4.0,
       brickColor: '#a85038',
       awningColor: '#ff9800',
@@ -11173,15 +12239,18 @@ class WorldGenerator {
     );
     _drawBrickBuilding(
       tCtx,
-      wf * 0.74,
+      wf * 0.73,
       hf * 0.17,
-      wf * 0.165,
+      wf * 0.115,
       streetY - hf * 0.17 + 4.0,
       brickColor: '#7a4a5e',
       awningColor: '#e91e63',
       rng: rng,
       hasAntenna: true,
     );
+
+    // 2003 "Big Rigs: Over the Road Racing" semi-truck parked on the wide right street!
+    _drawBigRigsTruck(tCtx, wf * 0.922, streetY, 1.04, facingLeft: true);
 
     // 5. Giant Miami-Style "Zooblast" Sunglass-Shark Rooftop Billboard + Skybridge!
     _drawFloatingCartoonIsland(

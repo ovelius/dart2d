@@ -160,7 +160,7 @@ const List<WorldThemeSpec> WORLD_THEMES = [
     name: 'CITY',
     subtitle: 'Rooftops & Sewers',
     gravity: DEFAULT_WORLD_GRAVITY,
-    width: 1872, // -10% narrower
+    width: 2160, // wider right-hand street for Big Rigs racing truck
     height: 1800, // +100% taller (3-level sewer system)
     accentColor: '#ff4dc4',
     badgeText: 'TALL',

@@ -738,9 +738,20 @@ void main() {
       final GeneratedWorldResult? city =
           WorldGenerator.generateFromMapKey('gen:city:404');
       expect(city, isNotNull);
-      expect(city!.terrainCanvas.width, equals(1872)); // -10% narrower
+      expect(city!.terrainCanvas.width, equals(2160));
       expect(city.terrainCanvas.height, equals(1800)); // +100% taller
       expect(_countOpaquePixels(city.terrainCanvas), greaterThan(50000));
+      // Widened right-hand street contains the Big Rigs semi-truck above streetY.
+      expect(
+        _countOpaquePixels(
+          city.terrainCanvas,
+          startX: (2160 * 0.87).round(),
+          endX: (2160 * 0.97).round(),
+          startY: (1800 * 0.41).round(),
+          endY: (1800 * 0.46).round(),
+        ),
+        greaterThan(3000),
+      );
 
       for (final WorldThemeId id in const [
         WorldThemeId.ocean,
