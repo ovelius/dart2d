@@ -1,9 +1,5 @@
 5) Work I Safari/iOS.
-9) Offer new game or join immediately.
 6) Visual error smoothing to reduce only the visual jitter is smoothed out.
-
-9) Connect tthrough other players, disconnect signaling server.
-
 WormWorld: WARNING: 2026-11-28 23:42:38.366: Winner no longer in game, can't render scorescreen
 js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.376: Winner no longer in game, can't render scorescreen
 js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.386: Winner no longer in game, can't render scorescreen
@@ -14,8 +10,4 @@ js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.427: Winner no lon
 js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.437: Winner no longer in game, can't render scorescreen
 js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.448: Winner no longer in game, can't render scorescreen
 js_primitives.dart:28 WormWorld: WARNING: 2026-11-28 23:42:38.457: Winner no longer in game, can't render scorescreen
-
 7) Full game restart flow.
-
-
-<meta name="apple-mobile-web-app-capable" content="yes"> is deprecated. Please include <meta name="mobile-web-app-capable" content="yes">

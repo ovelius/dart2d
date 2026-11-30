@@ -248,5 +248,40 @@ void main() {
       expect(soundsB.resourceIsLoading(deathId) || soundsB.isLoaded(Sound.DEATH),
           isTrue);
     });
+
+    test('Server fetch CRC32 mismatch does not loop infinitely', () async {
+      final _MismatchFetchSoundFactory factory = _MismatchFetchSoundFactory();
+      final Sounds sounds = Sounds(factory);
+      sounds.loadSoundsFromNetwork();
+      sounds.verifySoundHashes = true;
+      sounds.expectedSoundHashes = {Sound.SHOTGUN.url: 0xDEADBEEF};
+      expectWarningContaining('failed CRC32 verification');
+
+      final int shotgunId = Sounds.resourceIdForSound(Sound.SHOTGUN);
+      final Future loadFuture = sounds.addSingleResourceByIndex(shotgunId);
+      await Future.delayed(Duration.zero);
+      await factory.loadAllAudio();
+      await loadFuture;
+
+      expect(factory.fetchCalls, equals(1));
+      expect(factory.lastFetchedUrl, contains('?v=deadbeef'));
+      expect(sounds.isLoaded(Sound.SHOTGUN), isTrue);
+      expect(() => sounds.getResourceDataUrl(shotgunId), throwsStateError);
+    });
   });
+}
+
+class _MismatchFetchSoundFactory extends FakeSoundFactory {
+  int fetchCalls = 0;
+  String? lastFetchedUrl;
+
+  @override
+  bool get supportsRawFetch => true;
+
+  @override
+  Future<String?> fetchSoundDataUrl(String url, Sound sound) async {
+    fetchCalls++;
+    lastFetchedUrl = url;
+    return 'data:audio/mpeg;base64,AAAA';
+  }
 }

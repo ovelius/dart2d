@@ -75,6 +75,8 @@ class WorldListener {
         playerSprite.health = LocalPlayerSprite.MAX_HEALTH;
         playerSprite.shieldPoints = 0;
         playerSprite.collision = true;
+        playerSprite.velocity = Vec2.ZERO;
+        playerSprite.acceleration = Vec2.ZERO;
       }
       game.markAsUrgent();
     });

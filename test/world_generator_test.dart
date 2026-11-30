@@ -788,6 +788,53 @@ void main() {
       expect(selfKillMessage('diver', Mod.DROWNING), isNotEmpty);
     });
 
+    test('Ocean world does not drop not-in-game client into bottom water before entering game', () async {
+      final WormWorld world = await createTestWorld('ocean_join_1');
+      world.startAsServer('host');
+      final String oceanKey = encodeGeneratedMapName(WorldThemeId.ocean, 101);
+      world.network().getGameState().gameStateProto.mapName = oceanKey;
+      world.byteWorld.setWorldImage(
+          world.imageIndex().imageFactory.createWithSize(416, 180));
+      while (!world.byteWorld.bedrockComputed()) {
+        world.byteWorld.bedrockStep();
+      }
+
+      // Simulate a newly connected player waiting to enter the game (inGame == false).
+      final LocalPlayerSprite player = world.playerSprite!;
+      player.info.inGame = false;
+      player.collision = false;
+      player.spawnIn = 10000000000.0;
+      player.position = Vec2(208.0, 20.0);
+      player.velocity = Vec2(0.0, 120.0);
+
+      // Simulate multiple frames with strong gravity while not yet in game.
+      for (int i = 0; i < 60; i++) {
+        player.frame(0.05, i + 1, Vec2(0.0, 400.0));
+      }
+
+      // Must stay at its spawn height rather than falling through terrain to the ocean floor.
+      expect(player.position.y, equals(20.0));
+      expect(player.velocity.y, equals(0.0));
+
+      // Entering the game should keep the player alive above the water.
+      player.info.inGame = true;
+      player.collision = true;
+      player.health = LocalPlayerSprite.MAX_HEALTH;
+      player.frame(0.05, 61, Vec2(0.0, 400.0));
+      expect(player.inGame(), isTrue);
+      expect(player.health, equals(LocalPlayerSprite.MAX_HEALTH));
+
+      // randomNotSolidPoint should also avoid spawning at the lethal bottom edge.
+      for (int i = 0; i < 20; i++) {
+        final Vec2 p =
+            world.byteWorld.randomNotSolidPoint(LocalPlayerSprite.DEFAULT_PLAYER_SIZE);
+        expect(
+          p.y + LocalPlayerSprite.DEFAULT_PLAYER_SIZE.y,
+          lessThan(world.byteWorld.height - 6.0),
+        );
+      }
+    });
+
     test('City world has an explorable 3-level underground sewer tunnel system with open vertical access shafts', () {
       final GeneratedWorldResult? city =
           WorldGenerator.generateFromMapKey('gen:city:404');

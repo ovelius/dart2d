@@ -11923,6 +11923,178 @@ class WorldGenerator {
     ctx.restore();
   }
 
+  /// Draws a caped masked mallard vigilante hero perched dramatically on a city
+  /// rooftop with a billowing purple cape and wide-brimmed fedora.
+  static void _drawCapedMallardHero(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double baseY,
+    double scale, {
+    bool facingLeft = false,
+  }) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale * (facingLeft ? -1.0 : 1.0), scale);
+
+    // 1. Billowing purple vigilante cape swept back in the breeze!
+    ctx.fillStyle = '#581c87'.toJS;
+    ctx.strokeStyle = '#1e1b4b'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-4.0, -34.0);
+    ctx.quadraticCurveTo(-26.0, -30.0, -32.0, -6.0);
+    ctx.lineTo(-22.0, -9.0);
+    ctx.lineTo(-16.0, -3.0);
+    ctx.lineTo(-7.0, -8.0);
+    ctx.lineTo(-1.0, -4.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 2. Orange webbed duck feet & legs.
+    ctx.fillStyle = '#f97316'.toJS;
+    ctx.strokeStyle = '#431407'.toJS;
+    ctx.lineWidth = 1.6;
+    for (final double lx in [-5.0, 5.0]) {
+      ctx.fillRect(lx - 2.0, -10.0, 4.0, 9.0);
+      ctx.strokeRect(lx - 2.0, -10.0, 4.0, 9.0);
+      ctx.beginPath();
+      ctx.moveTo(lx - 3.0, 0.0);
+      ctx.lineTo(lx + 7.5, 0.0);
+      ctx.lineTo(lx + 4.5, -3.2);
+      ctx.lineTo(lx - 2.5, -2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 3. Double-breasted purple hero coat + popped high collar + white cravat.
+    ctx.fillStyle = '#7e22ce'.toJS;
+    ctx.strokeStyle = '#1e1b4b'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-9.0, -32.0);
+    ctx.lineTo(9.0, -32.0);
+    ctx.lineTo(11.0, -9.0);
+    ctx.lineTo(-11.0, -9.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Popped cape collar!
+    ctx.fillStyle = '#6b21a8'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-11.0, -32.0);
+    ctx.lineTo(-15.0, -41.0);
+    ctx.lineTo(-4.0, -35.0);
+    ctx.lineTo(7.0, -35.0);
+    ctx.lineTo(12.0, -40.0);
+    ctx.lineTo(9.0, -32.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cream turtleneck + gold coat buttons + dark belt.
+    ctx.fillStyle = '#f8fafc'.toJS;
+    ctx.fillRect(-3.5, -34.0, 7.0, 7.0);
+    ctx.fillStyle = '#1e1b4b'.toJS;
+    ctx.fillRect(-10.0, -18.0, 20.0, 3.6);
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.beginPath();
+    ctx.arc(-3.2, -23.0, 1.5, 0, pi * 2.0);
+    ctx.arc(3.2, -23.0, 1.5, 0, pi * 2.0);
+    ctx.fill();
+
+    // 4. White-feathered duck head + orange bill + purple domino mask!
+    ctx.fillStyle = '#f8fafc'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(1.0, -42.5, 7.8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Purple domino mask across eyes!
+    ctx.fillStyle = '#7e22ce'.toJS;
+    ctx.fillRect(-5.5, -45.5, 13.5, 5.0);
+    ctx.strokeRect(-5.5, -45.5, 13.5, 5.0);
+    // Determined white eyes inside the mask.
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(0.5, -43.0, 2.0, 1.4, -0.15, 0, pi * 2.0);
+    ctx.ellipse(5.2, -43.0, 2.0, 1.4, -0.15, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(1.0, -43.0, 0.9, 0, pi * 2.0);
+    ctx.arc(5.7, -43.0, 0.9, 0, pi * 2.0);
+    ctx.fill();
+
+    // Bright orange duck bill!
+    ctx.fillStyle = '#fb923c'.toJS;
+    ctx.strokeStyle = '#431407'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(6.0, -41.0);
+    ctx.quadraticCurveTo(17.5, -42.5, 17.0, -38.5);
+    ctx.quadraticCurveTo(16.5, -35.5, 6.0, -36.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 5. Wide-brimmed grey-slate fedora hat tilted heroically!
+    ctx.save();
+    ctx.translate(0.5, -49.0);
+    ctx.rotate(-0.12);
+    ctx.fillStyle = '#64748b'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 1.8;
+    // Crown.
+    ctx.beginPath();
+    ctx.moveTo(-7.5, 0.0);
+    ctx.lineTo(-5.5, -9.5);
+    ctx.lineTo(0.0, -8.0);
+    ctx.lineTo(5.5, -9.5);
+    ctx.lineTo(7.5, 0.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Dark hatband.
+    ctx.fillStyle = '#1e293b'.toJS;
+    ctx.fillRect(-7.2, -2.8, 14.4, 2.6);
+    // Wide brim.
+    ctx.fillStyle = '#64748b'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(0.0, 0.0, 14.5, 3.0, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 6. Outstretched arm holding signature gas-gun!
+    ctx.fillStyle = '#7e22ce'.toJS;
+    ctx.strokeStyle = '#1e1b4b'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(6.0, -29.0);
+    ctx.lineTo(15.5, -31.5);
+    ctx.lineTo(15.5, -27.5);
+    ctx.lineTo(6.0, -25.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gas-gun launcher.
+    ctx.fillStyle = '#94a3b8'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(14.5, -33.0, 9.5, 4.2);
+    ctx.strokeRect(14.5, -33.0, 9.5, 4.2);
+    ctx.fillRect(14.5, -29.0, 3.2, 4.5);
+    ctx.strokeRect(14.5, -29.0, 3.2, 4.5);
+
+    ctx.restore();
+  }
+
   static void _generateCity(
     CanvasRenderingContext2D tCtx,
     CanvasRenderingContext2D bCtx,
@@ -12213,6 +12385,14 @@ class WorldGenerator {
       awningColor: '#e53935',
       rng: rng,
       hasWaterTower: true,
+    );
+    // Caped masked mallard vigilante perched on the left rooftop!
+    _drawCapedMallardHero(
+      tCtx,
+      wf * 0.132,
+      hf * 0.26 - 14.0,
+      1.12,
+      facingLeft: false,
     );
     _drawBrickBuilding(
       tCtx,

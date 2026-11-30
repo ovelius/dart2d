@@ -933,7 +933,7 @@ class LocalPlayerSprite extends MovingSprite {
       _floatingNoticeRemaining =
           max(0.0, _floatingNoticeRemaining - duration);
     }
-    final bool immobilized = isImmobilizedByShark();
+    final bool immobilized = !inGame() || isImmobilizedByShark();
     if (immobilized) {
       velocity = Vec2.ZERO;
       acceleration = Vec2.ZERO;

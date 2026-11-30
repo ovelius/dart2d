@@ -210,8 +210,11 @@ class Sounds implements NetworkResourceStore {
   }
 
   Future _startServerLoad(Sound sound, {bool allowCaching = true}) {
-    final String url = SOUND_BASE_URL + sound.url;
     final int id = _indexBySound[sound] ?? resourceIdForSound(sound);
+    final int? expected = expectedSoundHash(id);
+    final String url = expected != null
+        ? '${SOUND_BASE_URL}${sound.url}?v=${expected.toRadixString(16)}'
+        : SOUND_BASE_URL + sound.url;
     if (_soundFactory.supportsRawFetch) {
       final Future future = _fetchAndLoadSound(sound, id, url, allowCaching);
       _loadingSounds[sound.url] = future;
@@ -233,8 +236,15 @@ class Sounds implements NetworkResourceStore {
       Sound sound, int id, String url, bool allowCaching) async {
     String? dataUrl = await _soundFactory.fetchSoundDataUrl(url, sound);
     if (dataUrl != null) {
-      await addFromSoundData(id, dataUrl, allowCaching);
-      return;
+      if (dataUrl.startsWith('data:audio/') &&
+          verifyResourceDataHash(id, dataUrl)) {
+        await addFromSoundData(id, dataUrl, allowCaching,
+            allowServerFallback: false);
+        return;
+      }
+      log.warning(
+          "Server sound ${sound.url} failed CRC32 verification; loading directly without caching.");
+      _removeFromLocalStorage(sound.url);
     }
     HTMLAudioElement audioElement = _soundFactory.createWithSrc(url, sound);
     await audioElement.onCanPlay.first;
@@ -261,7 +271,8 @@ class Sounds implements NetworkResourceStore {
     return actual != null && actual == expected;
   }
 
-  Future addFromSoundData(int index, String data, bool allowCaching) {
+  Future addFromSoundData(int index, String data, bool allowCaching,
+      {bool allowServerFallback = true}) {
     final Sound? sound = _soundByIndex[index];
     if (sound == null) {
       return Future.value();
@@ -269,13 +280,17 @@ class Sounds implements NetworkResourceStore {
     if (!data.startsWith('data:audio/')) {
       log.warning(
           "Dropping corrupted sound data for ${sound.url}, fallback to server.");
-      return _startServerLoad(sound, allowCaching: true);
+      return allowServerFallback
+          ? _startServerLoad(sound, allowCaching: true)
+          : Future.value();
     }
     if (!verifyResourceDataHash(index, data)) {
       log.warning(
           "Dropping corrupted sound data (CRC32 mismatch) for ${sound.url}, fallback to server.");
       _removeFromLocalStorage(sound.url);
-      return _startServerLoad(sound, allowCaching: true);
+      return allowServerFallback
+          ? _startServerLoad(sound, allowCaching: true)
+          : Future.value();
     }
     _rawSoundDataUrls[index] = data;
     HTMLAudioElement audioElement = _soundFactory.createWithSrc(data, sound);

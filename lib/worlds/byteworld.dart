@@ -705,10 +705,12 @@ class ByteWorld {
     assert(byteWorldReady());
     Vec2? point = null;
     Random r = Random();
+    final int safeMaxY = max(1, _height - sizeOffset.y.ceil() - 10);
     for (int i = 0; i < 50; i++) {
+      final int yBound = i < 40 ? safeMaxY : _height;
       point = new Vec2(
           r.nextInt(_width).toDouble(),
-          r.nextInt(_height).toDouble());
+          r.nextInt(yBound).toDouble());
       if (!isCanvasCollide(point.x.toInt(), point.y.toInt())) {
         return point;
       }
