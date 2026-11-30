@@ -10,7 +10,6 @@ import 'package:web/web.dart';
 import '../net/connection.dart';
 import '../net/helpers.dart';
 import '../net/network.dart';
-import 'world_data.dart';
 import 'world_generator.dart';
 import 'world_themes.dart';
 import 'package:dart2d/util/util.dart';
@@ -637,8 +636,9 @@ class PlayerWorldSelector {
     if (playerSelected()) {
       return;
     }
+    final bool bypassingExistingGame = _network.hasJoinableGame();
     _commitPlayerSelection();
-    _forceCreateNewGame = true;
+    _forceCreateNewGame = bypassingExistingGame;
   }
 
   void maybeSelectPlayerOrMap() {

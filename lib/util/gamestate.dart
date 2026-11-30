@@ -17,7 +17,7 @@ import '../net/state_updates.dart';
 class GameState {
   // Major changes to the game mechanics or protocol must 
   // bump this number.
-  static const int PROTOCOL_VERSION = 4;
+  static const int PROTOCOL_VERSION = 5;
   static const int DEFAULT_MAX_PLAYERS = 6;
   static int maxPlayers = DEFAULT_MAX_PLAYERS;
   final Logger log = new Logger('GameState');

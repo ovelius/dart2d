@@ -7,7 +7,6 @@ import 'package:dart2d/res/crc32.dart';
 import 'package:dart2d/res/image_hashes.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/util/util.dart';
-import 'package:dart2d/worlds/world_data.dart';
 
 void main() {
   late TestLocalStorage localStorage;
@@ -217,14 +216,10 @@ void main() {
       expect(crc32FromPngDataUrl('data:image/png;base64,!!!invalid!!!'), isNull);
     });
 
-    test('IMAGE_CRC32_HASHES covers all IMAGE_SOURCES and WORLDS maps', () {
+    test('IMAGE_CRC32_HASHES covers all IMAGE_SOURCES', () {
       for (String name in IMAGE_SOURCES) {
         expect(IMAGE_CRC32_HASHES.containsKey(name), isTrue,
             reason: 'Missing precomputed CRC32 hash for $name');
-      }
-      for (String worldMap in WORLDS.values) {
-        expect(IMAGE_CRC32_HASHES.containsKey(worldMap), isTrue,
-            reason: 'Missing precomputed CRC32 hash for $worldMap');
       }
     });
 

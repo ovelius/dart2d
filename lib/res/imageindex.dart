@@ -9,7 +9,6 @@ import 'package:dart2d/res/resources.dart';
 // to update `lib/res/image_hashes.dart`.
 import 'package:dart2d/res/image_hashes.dart';
 import 'package:dart2d/util/util.dart';
-import 'package:dart2d/worlds/world_data.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart' show Logger, Level, LogRecord;
 import 'package:web/web.dart';
@@ -53,9 +52,7 @@ List<String> GAME_SOURCES = [
 const LOADER_SPRITE = "shark.png";
 
 // Required for selecting world.
-Set<String> WORLD_SOURCES = new Set<String>.from(
-  WORLDS.keys
-);
+Set<String> WORLD_SOURCES = const <String>{};
 
 // The resources with the highest priority are first in the list here.
 List<String> IMAGE_SOURCES = new List.from(PLAYER_SOURCES)..addAll(GAME_SOURCES)..addAll(WORLD_SOURCES);
@@ -495,10 +492,9 @@ class ImageIndex implements NetworkResourceStore {
   }
 
   void _cacheInLocalStorage(int index) {
-    Set<String> dontCache = new Set.from(WORLDS.values);
     String image = imageNameFromIndex(index);
     // Never cache the world.
-    if (index <= WORLD_IMAGE_INDEX || dontCache.contains(image)) {
+    if (index <= WORLD_IMAGE_INDEX) {
       return;
     }
     String imageData = getImageDataUrl(index);

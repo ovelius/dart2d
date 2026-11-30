@@ -300,6 +300,8 @@ void main() {
       await fakeImageFactoryA.completeAllImages();
       await fakeImageFactoryB.completeAllImages();
 
+      worldA.network().disableCommandTransferHeuristicForTest = true;
+      worldB.network().disableCommandTransferHeuristicForTest = true;
       // Wait for it to finish computing and sync.
       for (int i = 0; i < 300; i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT);
