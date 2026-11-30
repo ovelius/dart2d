@@ -393,17 +393,16 @@ void main() {
       world.frameDraw(0.05);
       expect(world.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
 
-      // Scan for a touch hit on one of the character sprites by double-tapping to select + confirm.
-      for (int y = 120; y < 650 && !selector.playerSelected(); y += 25) {
-        for (int x = 60; x < 760 && !selector.playerSelected(); x += 25) {
-          controls.touchDown(0, x, y);
-          controls.touchUp(0);
-          controls.touchDown(0, x, y);
-          controls.touchUp(0);
-        }
-      }
+      // No active game exists, so tap CREATE NEW GAME to proceed to map selection.
+      final Rectangle<double> createBtn = selector.createNewGameButtonRectForTest!;
+      controls.touchDown(
+        0,
+        (createBtn.left + createBtn.width * 0.5).round(),
+        (createBtn.top + createBtn.height * 0.5).round(),
+      );
+      controls.touchUp(0);
       expect(selector.playerSelected(), isTrue,
-          reason: 'Double-tapping a character sprite should confirm character selection');
+          reason: 'Tapping CREATE NEW GAME should confirm character selection');
 
       // Render map select screen so _mapTileRects are populated.
       world.frameDraw(0.05);
@@ -472,9 +471,14 @@ void main() {
       // touching the PLAY button or character card on PLAYER_SELECT MUST select the player!
       expect(phoneWorld.network().getServerConnection(), isNotNull);
 
-      // Tap the bottom-center PLAY confirm pill on the 800x800 canvas -> selects character
+      // Tap the PLAY WITH ... confirm pill on the 800x800 canvas -> selects character
       // AND automatically enables isTouchSupported!
-      phoneControls.touchDown(0, 400, 755);
+      final Rectangle<double> playBtn = phoneSelector.playButtonRectForTest!;
+      phoneControls.touchDown(
+        0,
+        (playBtn.left + playBtn.width * 0.5).round(),
+        (playBtn.top + playBtn.height * 0.5).round(),
+      );
       phoneControls.touchUp(0);
       expect(phoneControls.isTouchSupported, isTrue,
           reason: 'Any touchDown event must auto-enable mobile controls');
@@ -538,7 +542,7 @@ void main() {
       expect(storage['playerName'], equals(nameInput.value));
 
       nameInput.value = 'Custom Hero';
-      selector.maybeSelectPlayerOrMap();
+      selector.createNewGameFromPlayerSelect();
       expect(storage['playerName'], equals('Custom Hero'));
       expect(selector.playerSelected(), isTrue);
       expect(overlay.style.display, equals('none'));
@@ -565,7 +569,7 @@ void main() {
       expect(world.localKeyState.debug, isFalse);
     });
 
-    test('PlayerSelect_PingsAfterImagesLoad_ButtonUnavailableUntilGameFoundOrExhausted',
+    test('PlayerSelect_PingsAfterImagesLoad_ShowsPlayWithPlayersAndCreateNewGame',
         () async {
       final WormWorld peerHost = await createTestWorld(
         'a',
@@ -581,27 +585,34 @@ void main() {
         initByteWorld: false,
       );
       final PlayerWorldSelector selector = joiner.loader.playerWorldSelector;
+      final double canvasCenterX = getIt<WorldCanvas>().width * 0.5;
+      final MobileControls joinerControls = getIt<MobileControls>();
 
-      // Before signaling/peer IDs arrive, game search cannot finish: button is unavailable.
+      // Before a joinable game is found, CREATE NEW GAME is centered and PLAY NOW! is hidden.
       joiner.frameDraw(0.05);
       expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
       expect(selector.isPlayerConfirmEnabledForTest, isFalse);
-      expect(selector.playerConfirmLabelForTest, equals('PLAY ▶'));
-      selector.maybeSelectPlayerOrMap();
+      expect(selector.playButtonRectForTest, isNull);
+      expect(selector.playerConfirmSubtitleForTest, isNull);
+      expect(selector.createNewGameSubtitleForTest, isNull);
+      final Rectangle<double> soloCreateRect =
+          selector.createNewGameButtonRectForTest!;
+      expect(soloCreateRect.left + soloCreateRect.width * 0.5,
+          closeTo(canvasCenterX, 1.0));
       expect(selector.playerSelected(), isFalse);
 
-      // Connect to peer 'a' (not yet a commander): joiner pings 'a' while in PLAYER_SELECT,
-      // 'a' replies with pong only, options are exhausted -> button reads CREATE GAME.
+      // Connect to peer 'a' (not a commander): CREATE NEW GAME stays centered.
       await signalOpen(joiner, <String>['a']);
       for (int i = 0; i < 4; i++) {
         peerHost.frameDraw(0.05);
         joiner.frameDraw(0.05);
       }
-      expect(selector.isPlayerConfirmEnabledForTest, isTrue);
-      expect(selector.playerConfirmLabelForTest, equals('CREATE GAME'));
+      expect(selector.isPlayerConfirmEnabledForTest, isFalse);
+      expect(selector.playButtonRectForTest, isNull);
+      expect(selector.playerConfirmSubtitleForTest, isNull);
 
-      // Now if a commander ('b') hosts an active game and joiner discovers it while still
-      // in PLAYER_SELECT, the button switches to enabled PLAY ▶.
+      // Once commander 'b' hosts an active game, PLAY NOW! is centered & larger while
+      // CREATE NEW GAME becomes a smaller side option with "Coward!".
       final WormWorld commander = await createTestWorld('b');
       commander.startAsServer('b');
       commander.frameDraw(0.05);
@@ -612,9 +623,54 @@ void main() {
       }
       expect(joiner.network().hasJoinableGame(), isTrue);
       expect(selector.isPlayerConfirmEnabledForTest, isTrue);
-      expect(selector.playerConfirmLabelForTest, equals('PLAY ▶'));
-      selector.maybeSelectPlayerOrMap();
+      expect(selector.playerConfirmLabelForTest, equals('PLAY NOW!'));
+      expect(selector.playerConfirmSubtitleForTest, equals('with b'));
+      expect(selector.createNewGameSubtitleForTest, equals('Coward!'));
+      final Rectangle<double> playRect = selector.playButtonRectForTest!;
+      final Rectangle<double> sideCreateRect =
+          selector.createNewGameButtonRectForTest!;
+      expect(playRect.left + playRect.width * 0.5,
+          closeTo(canvasCenterX, 1.0));
+      expect(sideCreateRect.left, greaterThan(playRect.right));
+      expect(sideCreateRect.width, lessThan(playRect.width));
+      expect(sideCreateRect.height, lessThan(playRect.height));
+
+      // Choosing CREATE NEW GAME even when a game is found enters WORLD_SELECT as a new host.
+      selector.createNewGameFromPlayerSelect();
       expect(selector.playerSelected(), isTrue);
+      expect(selector.forceCreateNewGame, isTrue);
+      joiner.frameDraw(0.05);
+      expect(joiner.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+
+      // Top-left back arrow button is visible in WORLD_SELECT and returns to PLAYER_SELECT.
+      final Rectangle<double>? backRect = selector.backButtonRectForTest;
+      expect(backRect, isNotNull);
+      expect(backRect!.left, lessThan(40.0));
+      expect(backRect.top, lessThan(40.0));
+      joinerControls.touchDown(
+        0,
+        (backRect.left + backRect.width * 0.5).round(),
+        (backRect.top + backRect.height * 0.5).round(),
+      );
+      joinerControls.touchUp(0);
+      expect(selector.playerSelected(), isFalse);
+      expect(selector.forceCreateNewGame, isFalse);
+      joiner.frameDraw(0.05);
+      expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(selector.backButtonRectForTest, isNull);
+      // Ongoing game option must still be available after going back!
+      expect(joiner.network().hasJoinableGame(), isTrue);
+      expect(selector.playButtonRectForTest, isNotNull);
+      expect(selector.playerConfirmSubtitleForTest, equals('with b'));
+
+      // Browser back (popstate) from WORLD_SELECT also returns to PLAYER_SELECT.
+      selector.createNewGameFromPlayerSelect();
+      joiner.frameDraw(0.05);
+      expect(joiner.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+      selector.handleBrowserBackForTest();
+      expect(selector.playerSelected(), isFalse);
+      joiner.frameDraw(0.05);
+      expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
     });
   });
 }

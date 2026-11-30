@@ -12,6 +12,79 @@ import 'package:web/web.dart';
 
 class Particles extends MovingSprite {
   static final Random _drawRng = Random();
+  static const int _STAMP_SIZE = 64;
+  static List<HTMLCanvasElement>? _smokeStamps;
+  static List<HTMLCanvasElement>? _flameStamps;
+  static HTMLCanvasElement? _steamStamp;
+  static bool _stampInitFailed = false;
+
+  static int get cachedStampCountForTest =>
+      (_smokeStamps?.length ?? 0) +
+      (_flameStamps?.length ?? 0) +
+      (_steamStamp != null ? 1 : 0);
+
+  static void resetStampCacheForTest() {
+    _smokeStamps = null;
+    _flameStamps = null;
+    _steamStamp = null;
+    _stampInitFailed = false;
+  }
+
+  static HTMLCanvasElement _buildRadialStamp(
+      void Function(CanvasGradient grad) configureStops) {
+    final HTMLCanvasElement canvas = HTMLCanvasElement()
+      ..width = _STAMP_SIZE
+      ..height = _STAMP_SIZE;
+    final CanvasRenderingContext2D ctx = canvas.context2D;
+    final double half = _STAMP_SIZE * 0.5;
+    final CanvasGradient grad =
+        ctx.createRadialGradient(half, half, 0, half, half, half);
+    configureStops(grad);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, _STAMP_SIZE, _STAMP_SIZE);
+    return canvas;
+  }
+
+  static void _ensureRadialStamps() {
+    if (_smokeStamps != null || _stampInitFailed) {
+      return;
+    }
+    try {
+      const List<int> smokeShades = <int>[110, 145, 180, 210];
+      _smokeStamps = smokeShades
+          .map((int shade) => _buildRadialStamp((CanvasGradient grad) {
+                grad.addColorStop(
+                    0.0, "rgba($shade, ${shade - 3}, ${shade - 6}, 1.0)");
+                grad.addColorStop(0.55, "rgba($shade, $shade, $shade, 0.6)");
+                grad.addColorStop(1.0, "rgba($shade, $shade, $shade, 0)");
+              }))
+          .toList(growable: false);
+
+      const List<double> flameSteps = <double>[0.25, 0.5, 0.75, 1.0];
+      _flameStamps = flameSteps
+          .map((double flameT) => _buildRadialStamp((CanvasGradient grad) {
+                final int gVal = (90 + 165 * flameT).toInt().clamp(0, 255);
+                final int bVal = (210 * flameT * flameT).toInt().clamp(0, 255);
+                grad.addColorStop(0.0, "rgba(255, $gVal, $bVal, 1.0)");
+                grad.addColorStop(
+                    0.5, "rgba(255, ${(gVal * 0.65).toInt()}, 15, 0.6)");
+                grad.addColorStop(1.0, "rgba(220, 40, 0, 0)");
+              }))
+          .toList(growable: false);
+
+      _steamStamp = _buildRadialStamp((CanvasGradient grad) {
+        grad.addColorStop(0.0, "rgba(242, 232, 218, 1.0)");
+        grad.addColorStop(0.6, "rgba(225, 212, 196, 0.5)");
+        grad.addColorStop(1.0, "rgba(220, 208, 195, 0)");
+      });
+    } catch (_) {
+      _smokeStamps = null;
+      _flameStamps = null;
+      _steamStamp = null;
+      _stampInitFailed = true;
+    }
+  }
+
   final Set<ParticleEffects_ParticleType> RANDOM_VELOCITY_PARTICLES =
       Set.of([ParticleEffects_ParticleType.CONFETTI, ParticleEffects_ParticleType.BLOOD]);
   late double radius;
@@ -237,8 +310,10 @@ class Particles extends MovingSprite {
       CanvasRenderingContext2D context, Random r, double lod) {
     int dead = 0;
     double maxLife = max(1, this.particleLifeTime).toDouble();
-    final bool useGradients = lod >= 0.85;
     final bool lowDetail = lod <= 0.35;
+    _ensureRadialStamps();
+    final List<HTMLCanvasElement>? smokeStamps = _smokeStamps;
+    final List<HTMLCanvasElement>? flameStamps = _flameStamps;
 
     // First handle respawns and draw billowing smoke puffs (normal alpha blend).
     context.globalCompositeOperation = "source-over";
@@ -266,24 +341,28 @@ class Particles extends MovingSprite {
       if (smokeAlpha <= 0.01) {
         continue;
       }
-      int shade = (95 + (115 * ageFrac)).toInt().clamp(90, 215);
-      if (useGradients) {
-        CanvasGradient grad = context.createRadialGradient(
-            p.location.x, p.location.y, 0, p.location.x, p.location.y, smokeRadius);
-        grad.addColorStop(0.0, "rgba($shade, ${shade - 3}, ${shade - 6}, ${smokeAlpha.toStringAsFixed(2)})");
-        grad.addColorStop(0.55, "rgba($shade, $shade, $shade, ${(smokeAlpha * 0.6).toStringAsFixed(2)})");
-        grad.addColorStop(1.0, "rgba($shade, $shade, $shade, 0)");
-        context.fillStyle = grad;
+      if (!lowDetail && smokeStamps != null) {
+        final int bucket = (ageFrac * (smokeStamps.length - 1))
+            .round()
+            .clamp(0, smokeStamps.length - 1);
+        context.globalAlpha = smokeAlpha;
+        context.drawImage(
+          smokeStamps[bucket],
+          p.location.x - smokeRadius,
+          p.location.y - smokeRadius,
+          smokeRadius * 2,
+          smokeRadius * 2,
+        );
       } else {
-        // Fast flat circle fallback on Medium/Low FPS — avoids allocating CanvasGradient objects!
+        int shade = (95 + (115 * ageFrac)).toInt().clamp(90, 215);
+        context.globalAlpha = 1.0;
         context.fillStyle =
             "rgba($shade, $shade, $shade, ${(smokeAlpha * 0.65).toStringAsFixed(2)})"
                 .toJS;
+        context.beginPath();
+        context.arc(p.location.x, p.location.y, smokeRadius * 0.78, 0, pi * 2.0);
+        context.fill();
       }
-      context.beginPath();
-      context.arc(p.location.x, p.location.y,
-          useGradients ? smokeRadius : smokeRadius * 0.78, 0, pi * 2.0);
-      context.fill();
     }
 
     // Second pass: hot glowing exhaust flame right behind the rocket nozzle.
@@ -302,26 +381,32 @@ class Particles extends MovingSprite {
       }
       double flameT = ((lifeFrac - 0.68) / 0.32).clamp(0.0, 1.0); // 1.0 = hottest at nozzle
       double flameRadius = max(1.5, p.radius * (0.55 + 0.55 * flameT));
-      int gVal = (90 + 165 * flameT).toInt().clamp(0, 255);
-      int bVal = (210 * flameT * flameT).toInt().clamp(0, 255);
       double flameAlpha = (0.35 + 0.65 * flameT).clamp(0.0, 1.0);
-      if (useGradients) {
-        CanvasGradient grad = context.createRadialGradient(
-            p.location.x, p.location.y, 0, p.location.x, p.location.y, flameRadius);
-        grad.addColorStop(0.0, "rgba(255, $gVal, $bVal, ${flameAlpha.toStringAsFixed(2)})");
-        grad.addColorStop(0.5, "rgba(255, ${(gVal * 0.65).toInt()}, 15, ${(flameAlpha * 0.6).toStringAsFixed(2)})");
-        grad.addColorStop(1.0, "rgba(220, 40, 0, 0)");
-        context.fillStyle = grad;
+      if (!lowDetail && flameStamps != null) {
+        final int bucket = (flameT * (flameStamps.length - 1))
+            .round()
+            .clamp(0, flameStamps.length - 1);
+        context.globalAlpha = flameAlpha;
+        context.drawImage(
+          flameStamps[bucket],
+          p.location.x - flameRadius,
+          p.location.y - flameRadius,
+          flameRadius * 2,
+          flameRadius * 2,
+        );
       } else {
+        int gVal = (90 + 165 * flameT).toInt().clamp(0, 255);
+        int bVal = (210 * flameT * flameT).toInt().clamp(0, 255);
+        context.globalAlpha = 1.0;
         context.fillStyle =
             "rgba(255, $gVal, $bVal, ${(flameAlpha * 0.78).toStringAsFixed(2)})"
                 .toJS;
+        context.beginPath();
+        context.arc(p.location.x, p.location.y, flameRadius * 0.80, 0, pi * 2.0);
+        context.fill();
       }
-      context.beginPath();
-      context.arc(p.location.x, p.location.y,
-          useGradients ? flameRadius : flameRadius * 0.80, 0, pi * 2.0);
-      context.fill();
     }
+    context.globalAlpha = 1.0;
 
     return dead;
   }
@@ -330,8 +415,9 @@ class Particles extends MovingSprite {
       CanvasRenderingContext2D context, Random r, double lod) {
     int dead = 0;
     double maxLife = max(1, this.particleLifeTime).toDouble();
-    final bool useGradients = lod >= 0.85;
     final bool lowDetail = lod <= 0.35;
+    _ensureRadialStamps();
+    final HTMLCanvasElement? steamStamp = _steamStamp;
     context.globalCompositeOperation = "source-over";
 
     // Pass 1: Soft rising warm steam wisps around the coffee spray (skipped on LOW FPS,
@@ -362,23 +448,26 @@ class Particles extends MovingSprite {
       double steamAlpha = 0.26 * steamVisibility;
       double sx = p.location.x;
       double sy = p.location.y - steamRise;
-      if (useGradients) {
-        CanvasGradient grad =
-            context.createRadialGradient(sx, sy, 0, sx, sy, steamRadius);
-        grad.addColorStop(0.0, "rgba(242, 232, 218, ${steamAlpha.toStringAsFixed(2)})");
-        grad.addColorStop(0.6, "rgba(225, 212, 196, ${(steamAlpha * 0.5).toStringAsFixed(2)})");
-        grad.addColorStop(1.0, "rgba(220, 208, 195, 0)");
-        context.fillStyle = grad;
+      if (steamStamp != null) {
+        context.globalAlpha = steamAlpha;
+        context.drawImage(
+          steamStamp,
+          sx - steamRadius,
+          sy - steamRadius,
+          steamRadius * 2,
+          steamRadius * 2,
+        );
       } else {
+        context.globalAlpha = 1.0;
         context.fillStyle =
             "rgba(235, 224, 210, ${(steamAlpha * 0.65).toStringAsFixed(2)})"
                 .toJS;
+        context.beginPath();
+        context.arc(sx, sy, steamRadius * 0.72, 0, pi * 2.0);
+        context.fill();
       }
-      context.beginPath();
-      context.arc(
-          sx, sy, useGradients ? steamRadius : steamRadius * 0.72, 0, pi * 2.0);
-      context.fill();
     }
+    context.globalAlpha = 1.0;
 
     // Pass 2: Rich dark-roast espresso droplets & caramel crema sheen,
     // fading smoothly out over each droplet's exact original lifetime.

@@ -2915,6 +2915,51 @@ void main() {
       worldA.frameDraw(0.016);
       expect(sodaSprites(), isEmpty);
     });
+
+    test('Particles_CachesOffscreenRadialStampsAcrossRocketTrailAndCoffeeDraws',
+        () async {
+      WormWorld worldA = await createTestWorld('a');
+      worldA.startAsServer('nameA');
+      worldA.frameDraw(0.05);
+
+      Particles.resetStampCacheForTest();
+      expect(Particles.cachedStampCountForTest, equals(0));
+
+      final HTMLCanvasElement canvas = HTMLCanvasElement()
+        ..width = 200
+        ..height = 200;
+      final CanvasRenderingContext2D ctx = canvas.context2D;
+
+      final Particles rocketTrail = Particles(
+        worldA,
+        null,
+        Vec2(100.0, 100.0),
+        Vec2(20.0, 0.0),
+        radius: 8.0,
+        count: 16,
+        lifeTime: 40,
+        particleType: ParticleEffects_ParticleType.COLORFUL,
+      );
+      final Particles coffeeStream = Particles(
+        worldA,
+        null,
+        Vec2(100.0, 100.0),
+        Vec2(120.0, 0.0),
+        radius: 10.0,
+        count: 8,
+        lifeTime: 40,
+        particleType: ParticleEffects_ParticleType.FIRE,
+      );
+
+      for (int i = 0; i < 6; i++) {
+        rocketTrail.frame(0.05, 1);
+        coffeeStream.frame(0.05, 1);
+        rocketTrail.draw(ctx, false);
+        coffeeStream.draw(ctx, false);
+      }
+
+      expect(Particles.cachedStampCountForTest, equals(9));
+    });
   });
 }
 

@@ -764,4 +764,55 @@ void main() {
     expect(worldD.network().getGameState().isInGame('e'), isTrue);
     expect(worldE.network().getGameState().gameStateProto.actingCommanderId, equals('d'));
   });
+
+  test('E2E_CreateNewGameFromPlayerSelect_StartsOwnWorldEvenWhenActiveGameExists',
+      () async {
+    logConnectionData = false;
+    WormWorld worldA = await createTestWorld('a');
+    worldA.startAsServer('HostA');
+    worldA.frameDraw(0.05);
+
+    WormWorld worldB = await createTestWorld(
+      'b',
+      signalPeerOpen: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      initByteWorld: false,
+    );
+    await signalOpen(worldB, <String>['a']);
+    for (int i = 0; i < 4; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+    }
+
+    final PlayerWorldSelector selectorB = worldB.loader.playerWorldSelector;
+    expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+    expect(worldB.network().hasJoinableGame(), isTrue);
+    expect(selectorB.playButtonRectForTest, isNotNull);
+    expect(selectorB.createNewGameButtonRectForTest, isNotNull);
+
+    // User chooses "CREATE NEW GAME" instead of "PLAY NOW!" -> enters WORLD_SELECT.
+    selectorB.createNewGameFromPlayerSelect();
+    worldB.frameDraw(0.05);
+    expect(worldB.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+
+    // User picks a map in WORLD_SELECT and starts as their own independent commander.
+    final FakeImageFactory imageFactoryB =
+        getIt<ImageFactory>() as FakeImageFactory;
+    selectorB.setSelectedMapIndexForTest(0);
+    selectorB.maybeSelectPlayerOrMap();
+    await imageFactoryB.completeAllImages();
+    for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
+      worldB.frameDraw(0.05);
+    }
+    expect(worldB.loader.currentState(), equals(LoaderState.LOADED_AS_SERVER));
+    expect(worldB.loaderCompleted(), isTrue);
+    expect(worldB.network().isCommander(), isTrue);
+    expect(worldB.network().getGameState().gameStateProto.actingCommanderId,
+        equals('b'));
+    expect(worldA.network().getGameState().gameStateProto.actingCommanderId,
+        equals('a'));
+    expect(worldA.network().getGameState().isInGame('b'), isFalse);
+  });
 }

@@ -355,5 +355,28 @@ void main() {
       anim.draw(canvas.context2D, canvas.width, canvas.height,
           message: 'ERROR: Connection failed', sharkImage: shark, isError: true);
     });
+
+    test('Player select pings for games once images finish and honors forceCreateNewGame', () {
+      localStorage.remove('playerSprite');
+      localStorage['playerName'] = 'playerA';
+      when(mockImageIndex.playerResourcesLoaded()).thenReturn(true);
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(false);
+      when(selector.forceCreateNewGame).thenReturn(false);
+
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verifyNever(mockNetwork.findActiveGameConnection());
+
+      // Once all images finish loading while still in PLAYER_SELECT, game probing starts.
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(true);
+      when(mockNetwork.findActiveGameConnection()).thenReturn(false);
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verify(mockNetwork.findActiveGameConnection()).called(1);
+
+      // Choosing "Create new game" skips remote game joining and opens WORLD_SELECT.
+      localStorage['playerSprite'] = 'lion88.png';
+      when(selector.forceCreateNewGame).thenReturn(true);
+      when(selector.selectedWorldName).thenReturn(null);
+      tickAndAssertState(LoaderState.WORLD_SELECT);
+    });
   });
 }

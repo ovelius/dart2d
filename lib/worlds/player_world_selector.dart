@@ -17,12 +17,6 @@ import 'package:dart2d/util/util.dart';
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/res/imageindex.dart';
 
-enum _PlayerConfirmState {
-  unavailable,
-  joinGame,
-  createGame,
-}
-
 @Singleton(scope: 'world')
 class PlayerWorldSelector {
   static final Logger _log = Logger('PlayerWorldSelector');
@@ -134,6 +128,11 @@ class PlayerWorldSelector {
   List<Rectangle<double>>? _mapTileRects = null;
   List<Rectangle<double>>? _playerCardRects = null;
   Rectangle<double>? _confirmButtonRect = null;
+  Rectangle<double>? _createNewGameButtonRect = null;
+  Rectangle<double>? _backButtonRect = null;
+  bool _forceCreateNewGame = false;
+  bool _pushedWorldSelectHistory = false;
+  bool get forceCreateNewGame => _forceCreateNewGame;
   HTMLDivElement? _nameOverlay = null;
   HTMLInputElement? _nameInput = null;
   HTMLButtonElement? _randomNameButton = null;
@@ -196,6 +195,10 @@ class PlayerWorldSelector {
     _keyState.registerListener(KeyCodeDart.SPACE, maybeSelectPlayerOrMap);
     _keyState.registerListener(KeyCodeDart.ENTER, maybeSelectPlayerOrMap);
     _keyState.registerListener(KeyCodeDart.CTRL, maybeSelectPlayerOrMap);
+    try {
+      window.addEventListener(
+          'popstate', ((Event _) => _handleBrowserPopState()).toJS);
+    } catch (_) {}
     _mobileControls.listenForTouch((int x, int y) {
       // Ignore lobby selector touches once loading has completed or we are in-game!
       if (_network.safeLoaderCompleted()) {
@@ -216,6 +219,11 @@ class PlayerWorldSelector {
           maybeSelectPlayerOrMap();
           return;
         }
+        if (_createNewGameButtonRect != null &&
+            _rectContains(_createNewGameButtonRect!, x, y)) {
+          createNewGameFromPlayerSelect();
+          return;
+        }
         if (_playerCardRects != null) {
           for (int i = 0; i < _playerCardRects!.length; i++) {
             if (_rectContains(_playerCardRects![i], x, y)) {
@@ -224,37 +232,39 @@ class PlayerWorldSelector {
               } else {
                 _selectedPlayerSprite = i;
                 _animateX = 0;
-                final _PlayerConfirmState state = _playerConfirmState();
-                if (state == _PlayerConfirmState.unavailable) {
-                  _customMessage = "Searching for games...";
-                } else if (state == _PlayerConfirmState.createGame) {
-                  _customMessage = "Tap again or press CREATE GAME!";
-                } else {
-                  _customMessage = "Tap again or press PLAY!";
-                }
+                _customMessage = _canJoinGameFromPlayerSelect()
+                    ? "Tap again or press PLAY!"
+                    : "Tap CREATE NEW GAME or wait for a game!";
               }
               return;
             }
           }
         }
-      } else if (_selectedWorldName == null &&
-          _network.getServerConnection() == null &&
-          !_network.gameState.hasCommander()) {
-        if (_confirmButtonRect != null &&
-            _rectContains(_confirmButtonRect!, x, y)) {
-          maybeSelectPlayerOrMap();
+      } else if (_selectedWorldName == null) {
+        if (_backButtonRect != null &&
+            _rectContains(_backButtonRect!, x, y)) {
+          goBackToPlayerSelect();
           return;
         }
-        if (_mapTileRects != null) {
-          for (int i = 0; i < _mapTileRects!.length; i++) {
-            if (_rectContains(_mapTileRects![i], x, y)) {
-              if (_selectedMap == i) {
-                maybeSelectPlayerOrMap();
-              } else {
-                _selectedMap = i;
-                _customMessage = "Tap again or press DROP IN!";
+        if (_forceCreateNewGame ||
+            (_network.getServerConnection() == null &&
+                !_network.gameState.hasCommander())) {
+          if (_confirmButtonRect != null &&
+              _rectContains(_confirmButtonRect!, x, y)) {
+            maybeSelectPlayerOrMap();
+            return;
+          }
+          if (_mapTileRects != null) {
+            for (int i = 0; i < _mapTileRects!.length; i++) {
+              if (_rectContains(_mapTileRects![i], x, y)) {
+                if (_selectedMap == i) {
+                  maybeSelectPlayerOrMap();
+                } else {
+                  _selectedMap = i;
+                  _customMessage = "Tap again or press DROP IN!";
+                }
+                return;
               }
-              return;
             }
           }
         }
@@ -526,48 +536,129 @@ class PlayerWorldSelector {
     }
   }
 
-  _PlayerConfirmState _playerConfirmState() {
+  bool _canJoinGameFromPlayerSelect() {
     if (!_imageIndex.finishedLoadingImages()) {
-      return _PlayerConfirmState.unavailable;
+      return false;
     }
-    if (_network.hasJoinableGame()) {
-      return _PlayerConfirmState.joinGame;
-    }
-    if (_network.findActiveGameConnection()) {
-      return _network.hasJoinableGame()
-          ? _PlayerConfirmState.joinGame
-          : _PlayerConfirmState.createGame;
-    }
-    return _PlayerConfirmState.unavailable;
+    return _network.hasJoinableGame();
   }
 
-  String _playerConfirmLabel(_PlayerConfirmState state) {
-    return state == _PlayerConfirmState.createGame ? "CREATE GAME" : "PLAY ▶";
+  String _playWithPlayersLabel() {
+    return "PLAY NOW!";
   }
 
-  String get playerConfirmLabelForTest =>
-      _playerConfirmLabel(_playerConfirmState());
+  String? _playWithPlayersSubtitle() {
+    if (!_network.hasJoinableGame()) {
+      return null;
+    }
+    final GameState gs = _network.getGameState();
+    final List<String> names = gs
+        .playerInfoList()
+        .map((PlayerInfoProto p) => p.name.trim())
+        .where((String n) => n.isNotEmpty)
+        .toList();
+    if (names.isEmpty) {
+      return null;
+    }
+    final String commanderId = gs.gameStateProto.actingCommanderId;
+    final String? commanderName = commanderId.isNotEmpty
+        ? gs.playerInfoByConnectionId(commanderId)?.name.trim()
+        : null;
+    final String hostName =
+        (commanderName != null && commanderName.isNotEmpty)
+            ? commanderName
+            : names.first;
+    final int othersCount = names.length - 1;
+    if (othersCount > 0) {
+      return "with $hostName + $othersCount";
+    }
+    return "with $hostName";
+  }
 
-  bool get isPlayerConfirmEnabledForTest =>
-      _playerConfirmState() != _PlayerConfirmState.unavailable;
+  String get playerConfirmLabelForTest => _playWithPlayersLabel();
+  String? get playerConfirmSubtitleForTest => _playWithPlayersSubtitle();
+  String? get createNewGameSubtitleForTest =>
+      _canJoinGameFromPlayerSelect() ? "Coward!" : null;
+
+  bool get isPlayerConfirmEnabledForTest => _canJoinGameFromPlayerSelect();
+
+  Rectangle<double>? get playButtonRectForTest => _confirmButtonRect;
+  Rectangle<double>? get createNewGameButtonRectForTest =>
+      _createNewGameButtonRect;
+  Rectangle<double>? get backButtonRectForTest => _backButtonRect;
+
+  void _handleBrowserPopState() {
+    _pushedWorldSelectHistory = false;
+    if (playerSelected() &&
+        _selectedWorldName == null &&
+        !_network.safeLoaderCompleted() &&
+        _botName.isEmpty) {
+      goBackToPlayerSelect(fromPopState: true);
+    }
+  }
+
+  void handleBrowserBackForTest() => _handleBrowserPopState();
+
+  void goBackToPlayerSelect({bool fromPopState = false}) {
+    if (!playerSelected() || _selectedWorldName != null) {
+      return;
+    }
+    final bool hadHistoryEntry = _pushedWorldSelectHistory;
+    _pushedWorldSelectHistory = false;
+    reset();
+    if (!fromPopState && hadHistoryEntry) {
+      try {
+        window.history.back();
+      } catch (_) {}
+    }
+  }
+
+  void _commitPlayerSelection() {
+    final String typedName = _nameInput?.value.trim() ?? '';
+    if (typedName.isNotEmpty) {
+      _localStorage['playerName'] = typedName;
+    } else if (!_localStorage.containsKey('playerName') ||
+        (_localStorage['playerName'] ?? '').trim().isEmpty) {
+      _localStorage['playerName'] = generateRandomPlayerName();
+    }
+    _syncNameBoxOverlay(false);
+    String spriteName = PLAYER_SPRITES[_selectedPlayerSprite];
+    _localStorage['playerSprite'] = spriteName;
+    _gaReporter.reportEvent(spriteName, "PlayerSelect");
+    if (!_pushedWorldSelectHistory && _botName.isEmpty) {
+      try {
+        window.history.pushState({'view': 'world_select'}.jsify(), '');
+        _pushedWorldSelectHistory = true;
+      } catch (_) {}
+    }
+  }
+
+  void createNewGameFromPlayerSelect() {
+    if (playerSelected()) {
+      return;
+    }
+    _commitPlayerSelection();
+    _forceCreateNewGame = true;
+  }
 
   void maybeSelectPlayerOrMap() {
     if (!playerSelected()) {
-      if (_playerConfirmState() == _PlayerConfirmState.unavailable) {
-        return;
+      if (_canJoinGameFromPlayerSelect()) {
+        _commitPlayerSelection();
+        _forceCreateNewGame = false;
+      } else if (_imageIndex.finishedLoadingImages()) {
+        createNewGameFromPlayerSelect();
       }
-      final String typedName = _nameInput?.value.trim() ?? '';
-      if (typedName.isNotEmpty) {
-        _localStorage['playerName'] = typedName;
-      } else if (!_localStorage.containsKey('playerName') ||
-          (_localStorage['playerName'] ?? '').trim().isEmpty) {
-        _localStorage['playerName'] = generateRandomPlayerName();
-      }
-      _syncNameBoxOverlay(false);
-      String spriteName = PLAYER_SPRITES[_selectedPlayerSprite];
-      _localStorage['playerSprite'] = spriteName;
-      _gaReporter.reportEvent(spriteName, "PlayerSelect");
     } else if (_selectedWorldName == null) {
+      if (_forceCreateNewGame) {
+        final ConnectionWrapper? existingServer = _network.getServerConnection();
+        if (existingServer != null) {
+          existingServer.close("Creating new game");
+        }
+        _network.gameState.gameStateProto.actingCommanderId = "";
+        _network.gameState.gameStateProto.playerInfo.clear();
+        _forceCreateNewGame = false;
+      }
       final WorldThemeSpec theme =
           WORLD_THEMES[_selectedMap % WORLD_THEMES.length];
       final int seed = Random().nextInt(0x7FFFFFFF);
@@ -623,6 +714,9 @@ class PlayerWorldSelector {
     _mapTileRects = null;
     _playerCardRects = null;
     _confirmButtonRect = null;
+    _createNewGameButtonRect = null;
+    _backButtonRect = null;
+    _forceCreateNewGame = false;
     _selectedWorldOwnerId = null;
     _selectedLocally = false;
     _localSelectionWallTime = null;
@@ -694,6 +788,7 @@ class PlayerWorldSelector {
   }
 
   void _drawPlayerSprites(double duration) {
+    _backButtonRect = null;
     if (_spritePositions == null || _playerCardRects == null) {
       _customMessage = null;
       _partitionSprites();
@@ -783,71 +878,114 @@ class PlayerWorldSelector {
       _context.restore();
     }
 
-    _drawActiveGameInfoBanner(fade);
-    final _PlayerConfirmState confirmState = _playerConfirmState();
-    _drawConfirmActionPill(
-      _playerConfirmLabel(confirmState),
-      fade,
-      enabled: confirmState != _PlayerConfirmState.unavailable,
-    );
+    _drawPlayerSelectButtons(fade);
     _context.restore();
   }
 
-  void _drawActiveGameInfoBanner(double fade) {
-    final List<PlayerInfoProto> players =
-        _network.getGameState().playerInfoList();
-    final String? rawMap = _selectedWorldName ??
-        (_network.getGameState().gameStateProto.mapName.isNotEmpty
-            ? _network.getGameState().gameStateProto.mapName
-            : null);
-    if ((rawMap == null || rawMap.isEmpty) && players.isEmpty) {
+  void _drawPlayerSelectButtons(double fade) {
+    final bool canJoin = _canJoinGameFromPlayerSelect();
+    const String createLabel = "CREATE NEW GAME";
+    final double bottomPad = max(10.0, _height * 0.03);
+
+    if (!canJoin) {
+      _confirmButtonRect = null;
+      final double btnH = (_height * 0.115).clamp(44.0, 56.0);
+      final int fontPx = (btnH * 0.40).round().clamp(14, 20);
+      _context.save();
+      _context.font = '900 ${fontPx}px "Trebuchet MS", Arial, sans-serif';
+      final double btnW = min(
+          _width - 24.0,
+          max((_width * 0.34).clamp(180.0, 260.0),
+              _context.measureText(createLabel).width + 44.0));
+      _context.restore();
+
+      final double btnX = (_width - btnW) * 0.5;
+      final double btnY = _height - btnH - bottomPad;
+      final Rectangle<double> createRect =
+          Rectangle<double>(btnX, btnY, btnW, btnH);
+      _createNewGameButtonRect = createRect;
+
+      _drawActionPillInRect(createLabel, createRect, fade,
+          enabled: true,
+          fontPx: fontPx,
+          topColor: "#5be870",
+          bottomColor: "#24a844",
+          strokeColor: "#0e2216");
       return;
     }
 
-    final List<String> parts = <String>[];
-    if (rawMap != null && rawMap.isNotEmpty) {
-      final ParsedGeneratedMap? parsed = parseGeneratedMapName(rawMap);
-      final String mapLabel = parsed?.theme.name ?? rawMap;
-      parts.add("World: $mapLabel");
-    }
-    if (players.isNotEmpty) {
-      final String names = players
-          .map((PlayerInfoProto p) => p.name)
-          .where((String n) => n.isNotEmpty)
-          .join(", ");
-      if (names.isNotEmpty) {
-        parts.add("Players (${players.length}): $names");
-      }
-    }
-    if (parts.isEmpty) {
-      return;
-    }
+    final String playLabel = _playWithPlayersLabel();
+    final String? rawSubtitle = _playWithPlayersSubtitle();
 
-    final String bannerText = parts.join("  ·  ");
+    final double playH = (_height * 0.135).clamp(52.0, 66.0);
+    final int playFontPx = (playH * 0.36).round().clamp(15, 22);
+    final int playSubFontPx = (playH * 0.24).round().clamp(11, 14);
+
+    final double sideH = (playH * 0.78).clamp(38.0, 50.0);
+    final int sideFontPx = (sideH * 0.28).round().clamp(10, 13);
+    final int sideSubFontPx = (sideH * 0.24).round().clamp(9, 12);
+    const double gap = 12.0;
+    const double sideMargin = 10.0;
+
     _context.save();
-    _context.globalAlpha = fade;
-    final int fontPx = (_height * 0.032).round().clamp(12, 16);
-    _context.font = 'bold ${fontPx}px "Trebuchet MS", Arial, sans-serif';
-    _context.textAlign = "center";
-    _context.textBaseline = "middle";
-    final double textW = _context.measureText(bannerText).width;
-    final double pillW = min(_width - 24.0, textW + 26.0);
-    final double pillH = (fontPx + 12).toDouble();
-    final double pillX = (_width - pillW) * 0.5;
-    final double pillY =
-        _height - max(10.0, _height * 0.03) - (_height * 0.105).clamp(38.0, 52.0) - pillH - 8.0;
+    _context.font = '900 ${sideFontPx}px "Trebuchet MS", Arial, sans-serif';
+    final double sideW = min(
+        max(112.0, _width * 0.24),
+        max(118.0, _context.measureText(createLabel).width + 24.0));
 
-    _context.fillStyle = "rgba(12, 24, 46, 0.84)".toJS;
-    _context.strokeStyle = "rgba(255, 233, 122, 0.65)".toJS;
-    _context.lineWidth = 1.6;
-    _context.beginPath();
-    _context.roundRect(pillX, pillY, pillW, pillH, (pillH * 0.5).toJS);
-    _context.fill();
-    _context.stroke();
+    _context.font = '900 ${playFontPx}px "Trebuchet MS", Arial, sans-serif';
+    final double maxCenteredPlayW = max(140.0, _width - 2 * (sideMargin + gap + sideW));
+    final double playW = min(
+        max(168.0, _width * 0.34),
+        max(168.0, _context.measureText(playLabel).width + 48.0))
+        .clamp(140.0, max(168.0, maxCenteredPlayW));
 
-    _context.fillStyle = "#ffe97a".toJS;
-    _context.fillText(bannerText, _width * 0.5, pillY + pillH * 0.52);
+    String? subtitle;
+    if (rawSubtitle != null) {
+      _context.font = '700 ${playSubFontPx}px "Trebuchet MS", Arial, sans-serif';
+      subtitle = _truncateLabelToWidth(rawSubtitle, playW - 24.0);
+    }
     _context.restore();
+
+    // Keep PLAY NOW! centered on screen; place CREATE NEW GAME as a side option to its right.
+    final double playX = (_width - playW) * 0.5;
+    final double playY = _height - playH - bottomPad;
+    final double sideX = min(_width - sideW - sideMargin, playX + playW + gap);
+    final double sideY = playY + (playH - sideH) * 0.5;
+
+    final Rectangle<double> playRect =
+        Rectangle<double>(playX, playY, playW, playH);
+    final Rectangle<double> createRect =
+        Rectangle<double>(sideX, sideY, sideW, sideH);
+    _confirmButtonRect = playRect;
+    _createNewGameButtonRect = createRect;
+
+    _drawActionPillInRect(playLabel, playRect, fade,
+        enabled: true,
+        fontPx: playFontPx,
+        subtitle: subtitle,
+        subtitleFontPx: playSubFontPx);
+    _drawActionPillInRect(createLabel, createRect, fade,
+        enabled: true,
+        fontPx: sideFontPx,
+        subtitle: "Coward!",
+        subtitleFontPx: sideSubFontPx,
+        topColor: "#46b8ff",
+        bottomColor: "#1574d4",
+        strokeColor: "#0d2440");
+  }
+
+  String _truncateLabelToWidth(String text, double maxTextWidth) {
+    if (_context.measureText(text).width <= maxTextWidth) {
+      return text;
+    }
+    const String ellipsis = "...";
+    String trimmed = text;
+    while (trimmed.length > 4 &&
+        _context.measureText("$trimmed$ellipsis").width > maxTextWidth) {
+      trimmed = trimmed.substring(0, trimmed.length - 1);
+    }
+    return "$trimmed$ellipsis";
   }
 
   void _drawConfirmActionPill(String label, double fade, {bool enabled = true}) {
@@ -859,8 +997,32 @@ class PlayerWorldSelector {
     final double btnW = max((_width * 0.28).clamp(156.0, 236.0), minTextW);
     final double btnX = (_width - btnW) * 0.5;
     final double btnY = (_height - btnH - max(10.0, _height * 0.03));
-    _confirmButtonRect = Rectangle<double>(btnX, btnY, btnW, btnH);
+    _context.restore();
 
+    final Rectangle<double> rect = Rectangle<double>(btnX, btnY, btnW, btnH);
+    _confirmButtonRect = rect;
+    _drawActionPillInRect(label, rect, fade, enabled: enabled, fontPx: fontPx);
+  }
+
+  void _drawActionPillInRect(
+    String label,
+    Rectangle<double> rect,
+    double fade, {
+    bool enabled = true,
+    required int fontPx,
+    String? subtitle,
+    int subtitleFontPx = 10,
+    String topColor = "#5be870",
+    String bottomColor = "#24a844",
+    String strokeColor = "#0e2216",
+  }) {
+    final double btnX = rect.left;
+    final double btnY = rect.top;
+    final double btnW = rect.width;
+    final double btnH = rect.height;
+
+    _context.save();
+    _context.font = '900 ${fontPx}px "Trebuchet MS", Arial, sans-serif';
     _context.globalAlpha = enabled ? fade : fade * 0.65;
     _context.fillStyle = "rgba(8, 20, 38, 0.45)".toJS;
     _context.beginPath();
@@ -870,8 +1032,8 @@ class PlayerWorldSelector {
     final CanvasGradient grad =
         _context.createLinearGradient(0, btnY, 0, btnY + btnH);
     if (enabled) {
-      grad.addColorStop(0.0, "#5be870");
-      grad.addColorStop(1.0, "#24a844");
+      grad.addColorStop(0.0, topColor);
+      grad.addColorStop(1.0, bottomColor);
     } else {
       grad.addColorStop(0.0, "#6b7a8f");
       grad.addColorStop(1.0, "#424d5c");
@@ -881,7 +1043,7 @@ class PlayerWorldSelector {
     _context.roundRect(btnX, btnY, btnW, btnH, (btnH * 0.5).toJS);
     _context.fill();
 
-    _context.strokeStyle = (enabled ? "#0e2216" : "#1c2430").toJS;
+    _context.strokeStyle = (enabled ? strokeColor : "#1c2430").toJS;
     _context.lineWidth = 3.2;
     _context.stroke();
 
@@ -898,10 +1060,21 @@ class PlayerWorldSelector {
     _context.lineJoin = "round";
     _context.strokeStyle = (enabled ? "#0d2214" : "#18202a").toJS;
     _context.lineWidth = 3.6;
-    _context.strokeText(label, btnX + btnW * 0.5, btnY + btnH * 0.52);
+    final double titleY =
+        subtitle != null ? btnY + btnH * 0.36 : btnY + btnH * 0.52;
+    _context.strokeText(label, btnX + btnW * 0.5, titleY);
     _context.fillStyle =
         (enabled ? "#ffffff" : "rgba(255, 255, 255, 0.6)").toJS;
-    _context.fillText(label, btnX + btnW * 0.5, btnY + btnH * 0.52);
+    _context.fillText(label, btnX + btnW * 0.5, titleY);
+
+    if (subtitle != null) {
+      _context.font = '700 ${subtitleFontPx}px "Trebuchet MS", Arial, sans-serif';
+      _context.lineWidth = 1.4;
+      final double subY = btnY + btnH * 0.72;
+      _context.strokeText(subtitle, btnX + btnW * 0.5, subY);
+      _context.fillStyle = "#ffe97a".toJS;
+      _context.fillText(subtitle, btnX + btnW * 0.5, subY);
+    }
     _context.restore();
   }
 
@@ -1003,7 +1176,50 @@ class PlayerWorldSelector {
     }
 
     _drawConfirmActionPill("DROP IN ▶", fade);
+    if (_selectedWorldName == null && _botName.isEmpty) {
+      _drawBackArrowButton(fade);
+    } else {
+      _backButtonRect = null;
+    }
 
+    _context.restore();
+  }
+
+  void _drawBackArrowButton(double fade) {
+    final double size = (_height * 0.082).clamp(32.0, 44.0);
+    const double x = 12.0;
+    const double y = 10.0;
+    _backButtonRect = Rectangle<double>(x, y, size, size);
+
+    final double cx = x + size * 0.5;
+    final double cy = y + size * 0.5;
+    final double r = size * 0.5;
+
+    _context.save();
+    _context.globalAlpha = fade;
+    _context.fillStyle = "rgba(12, 24, 46, 0.85)".toJS;
+    _context.beginPath();
+    _context.arc(cx, cy, r, 0, pi * 2.0);
+    _context.fill();
+
+    _context.strokeStyle = "rgba(255, 233, 122, 0.85)".toJS;
+    _context.lineWidth = 2.0;
+    _context.stroke();
+
+    // Left-pointing arrow chevron + stem.
+    final double aw = size * 0.24;
+    final double ah = size * 0.22;
+    _context.strokeStyle = "#ffffff".toJS;
+    _context.lineWidth = 2.8;
+    _context.lineCap = "round";
+    _context.lineJoin = "round";
+    _context.beginPath();
+    _context.moveTo(cx + aw, cy);
+    _context.lineTo(cx - aw, cy);
+    _context.moveTo(cx - aw + ah * 0.85, cy - ah);
+    _context.lineTo(cx - aw, cy);
+    _context.lineTo(cx - aw + ah * 0.85, cy + ah);
+    _context.stroke();
     _context.restore();
   }
 

@@ -4995,6 +4995,15 @@ class MockPlayerWorldSelector extends _i1.Mock
           as int);
 
   @override
+  bool get forceCreateNewGame =>
+      (super.noSuchMethod(
+            Invocation.getter(#forceCreateNewGame),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   String get playerConfirmLabelForTest =>
       (super.noSuchMethod(
             Invocation.getter(#playerConfirmLabelForTest),
@@ -5026,6 +5035,24 @@ class MockPlayerWorldSelector extends _i1.Mock
             returnValueForMissingStub: 0,
           )
           as int);
+
+  @override
+  void handleBrowserBackForTest() => super.noSuchMethod(
+    Invocation.method(#handleBrowserBackForTest, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void goBackToPlayerSelect({bool? fromPopState = false}) => super.noSuchMethod(
+    Invocation.method(#goBackToPlayerSelect, [], {#fromPopState: fromPopState}),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void createNewGameFromPlayerSelect() => super.noSuchMethod(
+    Invocation.method(#createNewGameFromPlayerSelect, []),
+    returnValueForMissingStub: null,
+  );
 
   @override
   void maybeSelectPlayerOrMap() => super.noSuchMethod(

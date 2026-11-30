@@ -371,6 +371,12 @@ class Loader {
   bool loadedAsServer() => _currentState == LoaderState.LOADED_AS_SERVER;
 
   void _loaderGameStateTick([double duration = 0.01]) {
+    if (_playerWorldSelector.forceCreateNewGame) {
+      _activeJoinCommanderId = null;
+      _lastClientEnterCommanderId = null;
+      _tickWorldSelect(duration);
+      return;
+    }
     if (!_network.findActiveGameConnection()) {
       int connectionCount = 0;
       int connectionPongCount = 0;
