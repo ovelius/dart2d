@@ -28,7 +28,9 @@ RTCConfiguration _getRtcConfigurationWithTurn() {
 }
 
 class ConnectionWrapper {
-  static const PROBLEMATIC_FRAMES_BEHIND = 12;
+  // If no frame acks/updates are received within this duration, consider the
+  // connection stalled (freezes client simulation until caught up).
+  static const double PROBLEMATIC_LAG_SECONDS = 1.5;
   static bool THROW_SEND_ERRORS_FOR_TEST = false;
   final Logger log = new Logger('Connection');
   // Close connection due to inactivity.
@@ -103,7 +105,10 @@ class ConnectionWrapper {
   int currentKeyFrame() => _connectionFrameHandler.currentKeyFrame();
 
   int recipientFramesBehind() => (_connectionFrameHandler.currentFrame() - lastDeliveredFrame);
-  bool isProblematicFramesBehind() => recipientFramesBehind() > PROBLEMATIC_FRAMES_BEHIND;
+  int problematicFramesBehindThreshold() =>
+      max(1, (_connectionFrameHandler.currentFrameRate() * PROBLEMATIC_LAG_SECONDS).round());
+  bool isProblematicFramesBehind() =>
+      recipientFramesBehind() >= problematicFramesBehindThreshold();
 
   bool hasReceivedFirstKeyFrame() {
     // The server does not need to wait for keyframes.

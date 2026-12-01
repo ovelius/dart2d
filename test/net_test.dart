@@ -690,7 +690,7 @@ void main() {
       // Pause B's responses (including background P2P resource replies) while A
       // keeps advancing frames so A observes commander lag.
       testConnections['a']?.forEach((e) => e.buffer = true);
-      for (int i = 0; i < 22; i++) {
+      for (int i = 0; i < 32; i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT / 5 + 0.01);
       }
 
@@ -2433,6 +2433,64 @@ void main() {
       expect(aOnB.inGame(), isTrue);
       expect(worldA.playerSprite!.inGame(), isTrue);
       expect(worldA.playerSprite!.health, equals(LocalPlayerSprite.MAX_HEALTH));
+    });
+
+    test('Client local Rope attaches to other in-game players despite remote collision == false', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // On client B, remote player A has collision == false.
+      final LocalPlayerSprite aOnB =
+          worldB.spriteIndex[playerId(0)] as LocalPlayerSprite;
+      expect(aOnB.inGame(), isTrue);
+      expect(aOnB.collision, isFalse);
+
+      // Fire a local Rope from B right onto A's position on client B.
+      final Rope rope = Rope.createWithOwner(
+        worldB,
+        worldB.playerSprite!,
+        0.0,
+        10.0,
+      );
+      rope.setCenter(aOnB.centerPoint());
+      worldB.addSprite(rope);
+      worldB.frameDraw(0.02);
+
+      expect(rope.locked, isTrue);
+      expect(identical(rope.lockedOnOther, aOnB), isTrue);
+    });
+
+    test('hasNetworkProblem scales 1.5s freeze threshold with connection framerate', () async {
+      WormWorld world = await createTestWorld("a");
+      final ConnectionWrapper conn20Hz = ConnectionWrapper(
+        world.network(),
+        world.hudMessages,
+        'b',
+        PacketListenerBindings(),
+        ConfigParams({'max_net_frame': ['20']}),
+        ConnectionFrameHandler(ConfigParams({'max_net_frame': ['20']})),
+        const Clock(),
+      );
+      expect(conn20Hz.problematicFramesBehindThreshold(), equals(30));
+
+      final ConnectionWrapper conn10Hz = ConnectionWrapper(
+        world.network(),
+        world.hudMessages,
+        'c',
+        PacketListenerBindings(),
+        ConfigParams({'max_net_frame': ['10']}),
+        ConnectionFrameHandler(ConfigParams({'max_net_frame': ['10']})),
+        const Clock(),
+      );
+      expect(conn10Hz.problematicFramesBehindThreshold(), equals(15));
     });
   });
 }

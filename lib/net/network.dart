@@ -713,7 +713,15 @@ class Network {
    * Returns true if the network is in such a problematic state we should notify the user.
    */
   bool hasNetworkProblem() {
-    return commanderFramesBehind >= ConnectionWrapper.PROBLEMATIC_FRAMES_BEHIND && !isCommander();
+    if (isCommander()) {
+      return false;
+    }
+    final ConnectionWrapper? serverConnection = getServerConnection();
+    if (serverConnection == null) {
+      return false;
+    }
+    return commanderFramesBehind >=
+        serverConnection.problematicFramesBehindThreshold();
   }
 
   /// True once this peer is part of an active game (as commander, joinable

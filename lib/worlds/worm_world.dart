@@ -138,7 +138,15 @@ class WormWorld extends World {
         if (_network.isCommander() || sprite.networkType == NetworkType.LOCAL) {
           for (var otherSprite in _spatialGrid.query(sprite)) {
             if (otherSprite is MovingSprite) {
-              if (!otherSprite.collision) continue;
+              // Allow a local Rope to attach to any active MovingSprite (players, powerups, projectiles, etc.),
+              // even when otherSprite.collision is false (e.g. non-commander clients disable collision on
+              // remote players because they lack collision authority for them).
+              if (!otherSprite.collision &&
+                  !(sprite is Rope &&
+                      (otherSprite is! LocalPlayerSprite ||
+                          otherSprite.inGame()))) {
+                continue;
+              }
               // Avoid duplicate checks, but only if server.
               if (_network.isCommander() && (sprite.networkId ?? 0) >= (otherSprite.networkId ?? 0)) {
                 continue;

@@ -2886,6 +2886,15 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
           as int);
 
   @override
+  int problematicFramesBehindThreshold() =>
+      (super.noSuchMethod(
+            Invocation.method(#problematicFramesBehindThreshold, []),
+            returnValue: 0,
+            returnValueForMissingStub: 0,
+          )
+          as int);
+
+  @override
   bool isProblematicFramesBehind() =>
       (super.noSuchMethod(
             Invocation.method(#isProblematicFramesBehind, []),
