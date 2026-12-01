@@ -228,9 +228,6 @@ void step() {
       startStep.millisecondsSinceEpoch;
 
   int newStepMillis = max(1, TIMEOUT_MILLIS - frameTimeMillis);
-  if (frameTimeMillis > 70) {
-    print("Slow frametime of $frameTimeMillis ms!");
-  }
   _scheduleNextStep(newStepMillis);
 }
 

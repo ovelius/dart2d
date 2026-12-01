@@ -383,6 +383,13 @@ class Network {
         if (sprite?.networkType == NetworkType.REMOTE) {
           sprite?.networkType = NetworkType.REMOTE_FORWARD;
         }
+        // Rescue any dead remote player whose spawnIn countdown hadn't reached us before command transfer.
+        if (sprite is LocalPlayerSprite &&
+            !info.inGame &&
+            sprite.spawnIn > LocalPlayerSprite.RESPAWN_TIME &&
+            (info.deaths > 0 || info.connectionId == oldCommanderId)) {
+          sprite.spawnIn = LocalPlayerSprite.RESPAWN_TIME;
+        }
         // Also promote any client-owned auxiliary sprites (e.g. Rope) from
         // active peers so the new commander forwards them across missing P2P links.
         for (int spriteId in _spriteIndex.spriteIds()) {
@@ -399,6 +406,14 @@ class Network {
         // ClientPlayerSpec!
         connection.resetHandshakeReceived();
       }
+    }
+    // Ensure our own player doesn't stay stuck at the 1e10 spawnIn sentinel if we died right before taking command.
+    final LocalPlayerSprite? selfPlayer = world.playerSprite;
+    if (selfPlayer != null &&
+        !selfPlayer.inGame() &&
+        selfPlayer.spawnIn > LocalPlayerSprite.RESPAWN_TIME &&
+        selfPlayer.info.deaths > 0) {
+      selfPlayer.spawnIn = LocalPlayerSprite.RESPAWN_TIME;
     }
     world.powerupManager()?.syncWithSpriteIndex();
     gameState.markAsUrgent();

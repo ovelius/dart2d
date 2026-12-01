@@ -266,7 +266,7 @@ class WeaponState {
     }, isMysteryWeapon: true),
     new Weapon("Spiky Hedgehog", 10, 2, 5.5, 0.9, (WeaponState weaponState) {
       HedgehogMine sprite = new HedgehogMine.createWithOwner(
-          weaponState.world, weaponState.owner, 60, weaponState.owner.gun);
+          weaponState.world, weaponState.owner, 90, weaponState.owner.gun);
       sprite.spawn_sound = Sound.SWOSH;
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true),

@@ -1330,12 +1330,19 @@ class LocalPlayerSprite extends MovingSprite {
         ..add(_shieldSec)
         ..add(_jetPackSec);
       if (weaponState != null) {
+        final Weapon selected = weaponState!.getSelectedWeapon();
         data.extraInt
           ..add(weaponState!.unlockedWeaponsBitmask)
           ..add(weaponState!.rouletteNonce)
           ..add(weaponState!.rouletteTargetWeaponIndex)
-          ..add(weaponState!.rouletteBingoTier.index);
-        data.extraFloat.add(weaponState!.rouletteSpinRemaining);
+          ..add(weaponState!.rouletteBingoTier.index)
+          ..add(selected.shotsLeft);
+        data.extraFloat
+          ..add(weaponState!.rouletteSpinRemaining)
+          ..add(spawnIn)
+          ..add(selected.untilReload);
+      } else {
+        data.extraFloat.add(spawnIn);
       }
     } else if (weaponState != null) {
       data.extraInt.add(weaponState!.completedRouletteNonce);
@@ -1387,6 +1394,19 @@ class LocalPlayerSprite extends MovingSprite {
       _shieldSec = data.extraFloat[1];
       if (data.extraFloat.length > 2 && !_ownedByThisWorld()) {
         _jetPackSec = data.extraFloat[2];
+      }
+      // Keep spawnIn synced across all peers so a dead player still respawns after command transfer.
+      final int spawnInIdx = weaponState != null ? 4 : 3;
+      if (data.extraFloat.length > spawnInIdx) {
+        spawnIn = data.extraFloat[spawnInIdx];
+      }
+      // Sync selected weapon ammo and reload timer across all peers so command transfer preserves them.
+      if (weaponState != null &&
+          data.extraInt.length >= 8 &&
+          data.extraFloat.length >= 6) {
+        final Weapon selected = weaponState!.getSelectedWeapon();
+        selected.shotsLeft = data.extraInt[7];
+        selected.untilReload = data.extraFloat[5];
       }
     }
   }

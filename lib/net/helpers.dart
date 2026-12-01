@@ -160,12 +160,12 @@ class ConnectionFrameHandler {
   static bool DISABLE_AUTO_ADJUST_FOR_TEST = false;
   final Logger log = new Logger('ConnectionFrameHandler');
 
-  static const int MIN_FRAMERATE = 6;
-  static const int MAX_FRAMERATE = 15;
+  static const int MIN_FRAMERATE = 10;
+  static const int MAX_FRAMERATE = 20;
   // Our base framerate for how often we send to network.
   static const double BASE_FRAMERATE_INTERVAL = 1.0 / MAX_FRAMERATE * 1.0;
-  // How often to trigger keyframes. Base value is (1.0 / 15.0) * 7.5 = 0.5
-  static const double BASE_KEY_FRAME_RATE_INTERVAL = BASE_FRAMERATE_INTERVAL * 7.5;
+  // How often to trigger keyframes. Base value is (1.0 / 20.0) * 10.0 = 0.5
+  static const double BASE_KEY_FRAME_RATE_INTERVAL = BASE_FRAMERATE_INTERVAL * 10.0;
 
   static const int STABLE_FRAME_RATE_TUNING_INTERVAL = 5;
 
@@ -175,15 +175,19 @@ class ConnectionFrameHandler {
   double _currentFrameDelay = BASE_FRAMERATE_INTERVAL;
   double _currentKeyFrameDelay = BASE_KEY_FRAME_RATE_INTERVAL;
 
+  int _maxFrameRate = MAX_FRAMERATE;
   int _currentFrameRate = MAX_FRAMERATE.toInt();
   int _currentFrame = 0;
   int _currentKeyFrame = 0;
 
 
   ConnectionFrameHandler(ConfigParams params) {
-    int frameRate = params.getInt(ConfigParam.MAX_NETWORK_FRAMERATE);
-    if (frameRate > 0) {
-      _setFrameRate(frameRate);
+    final int configured = params.getInt(ConfigParam.MAX_NETWORK_FRAMERATE);
+    if (configured > 0) {
+      _maxFrameRate = configured;
+      _currentFrameRate = _maxFrameRate;
+      _currentFrameDelay = 1.0 / _currentFrameRate;
+      _currentKeyFrameDelay = _currentFrameDelay * 10.0;
     }
   }
 
@@ -198,21 +202,22 @@ class ConnectionFrameHandler {
 
   int _translateFrameRate(double drawFps) {
     if (drawFps > KEEP_MAX_NETWORK_FPS) {
-      return MAX_FRAMERATE;
+      return _maxFrameRate;
     }
     if (drawFps < KEEP_MIN_NETWORKS_FPS) {
-      return MIN_FRAMERATE;
+      return min(MIN_FRAMERATE, _maxFrameRate);
     }
     double percentOfTarget = drawFps / GAME_TARGET_FPS;
-    return (percentOfTarget * MAX_FRAMERATE).toInt();
+    return (percentOfTarget * _maxFrameRate).toInt();
   }
 
   _setFrameRate(int rate) {
-    if (rate > MAX_FRAMERATE) {
-      rate = MAX_FRAMERATE;
+    final int minRate = min(MIN_FRAMERATE, _maxFrameRate);
+    if (rate > _maxFrameRate) {
+      rate = _maxFrameRate;
     }
-    if (rate < MIN_FRAMERATE) {
-      rate = MIN_FRAMERATE;
+    if (rate < minRate) {
+      rate = minRate;
     }
     if (DISABLE_AUTO_ADJUST_FOR_TEST) {
       log.info("TEST ONLY: Want to set new connection framerate to ${rate}");
@@ -220,7 +225,7 @@ class ConnectionFrameHandler {
     }
     _currentFrameRate = rate;
     _currentFrameDelay = 1.0 / _currentFrameRate;
-    _currentKeyFrameDelay = _currentFrameDelay * 7.5;
+    _currentKeyFrameDelay = _currentFrameDelay * 10.0;
   }
 
   /**

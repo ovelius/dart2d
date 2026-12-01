@@ -2366,5 +2366,73 @@ void main() {
       expect(worldA.network().peer.hasConnectionTo('b'), isTrue);
       expect(worldB.network().peer.hasConnectionTo('a'), isTrue);
     });
+
+    test('MAX_NETWORK_FRAMERATE caps ConnectionFrameHandler above and below default bounds', () {
+      final bool prevDisable = ConnectionFrameHandler.DISABLE_AUTO_ADJUST_FOR_TEST;
+      ConnectionFrameHandler.DISABLE_AUTO_ADJUST_FOR_TEST = false;
+      try {
+        // Configured cap > default MAX_FRAMERATE (20):
+        final ConnectionFrameHandler highCap = ConnectionFrameHandler(
+          ConfigParams({'max_net_frame': ['30']}),
+        );
+        expect(highCap.currentFrameRate(), equals(30));
+        highCap.reportFrameRates(60.0, 60.0);
+        expect(highCap.currentFrameRate(), equals(30));
+        highCap.reportFrameRates(10.0, 60.0);
+        expect(highCap.currentFrameRate(), equals(ConnectionFrameHandler.MIN_FRAMERATE));
+
+        // Configured cap < default MIN_FRAMERATE (10):
+        final ConnectionFrameHandler lowCap = ConnectionFrameHandler(
+          ConfigParams({'max_net_frame': ['5']}),
+        );
+        expect(lowCap.currentFrameRate(), equals(5));
+        lowCap.reportFrameRates(60.0, 60.0);
+        expect(lowCap.currentFrameRate(), equals(5));
+        lowCap.reportFrameRates(10.0, 10.0);
+        expect(lowCap.currentFrameRate(), equals(5));
+      } finally {
+        ConnectionFrameHandler.DISABLE_AUTO_ADJUST_FOR_TEST = prevDisable;
+      }
+    });
+
+    test('Dead commander player respawns cleanly after command transfer', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+      expect(worldA.playerSprite!.inGame(), isTrue);
+      expect(worldB.network().isCommander(), isFalse);
+
+      // Kill commander A's own player before transferring command to B.
+      worldA.playerSprite!.takeDamage(
+          LocalPlayerSprite.MAX_HEALTH + 100, worldA.playerSprite!, Mod.DROWNING);
+      expect(worldA.playerSprite!.inGame(), isFalse);
+      expect(worldA.playerSprite!.info.deaths, equals(1));
+
+      // Transfer command from A to B while A's player is dead.
+      expect(worldA.network().transferCommander("test"), isTrue);
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+      expect(worldB.network().isCommander(), isTrue);
+
+      // Tick past RESPAWN_TIME: A's player must respawn on both B and A!
+      for (int i = 0; i < 60; i++) {
+        worldB.frameDraw(0.1);
+        worldA.frameDraw(0.1);
+      }
+      final LocalPlayerSprite aOnB =
+          worldB.spriteIndex[playerId(0)] as LocalPlayerSprite;
+      expect(aOnB.inGame(), isTrue);
+      expect(worldA.playerSprite!.inGame(), isTrue);
+      expect(worldA.playerSprite!.health, equals(LocalPlayerSprite.MAX_HEALTH));
+    });
   });
 }
