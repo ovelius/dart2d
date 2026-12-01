@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:clock/clock.dart';
+import 'package:dart2d/phys/phys.dart';
 
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -2491,6 +2492,95 @@ void main() {
         const Clock(),
       );
       expect(conn10Hz.problematicFramesBehindThreshold(), equals(15));
+    });
+
+    test('SnapshotInterpolator interpolates between snapshots, extrapolates up to 500ms with gravity/rotation, and snaps on teleport', () {
+      final SnapshotInterpolator interp = SnapshotInterpolator();
+      expect(SnapshotInterpolator.MAX_EXTRAPOLATION_SECONDS, equals(0.50));
+
+      // Snapshot 1 at t = 0.00
+      expect(interp.push(Vec2(100.0, 200.0), Vec2(200.0, 0.0), 0.2), isTrue);
+      expect(interp.renderPosition, isNull);
+
+      // Advance 50ms -> t = 0.05, then push Snapshot 2.
+      interp.advance(0.05);
+      expect(interp.push(Vec2(110.0, 200.0), Vec2(200.0, 0.0), 0.6), isFalse);
+
+      // At t = 0.05, _interpDelay is ~0.065 -> renderTime = -0.015 (holds at snap 1).
+      // Advance 40ms -> t = 0.09 -> renderTime ~ 0.025 (midway between snap 1 & 2).
+      interp.advance(0.04);
+      expect(interp.renderPosition!.x, greaterThan(100.0));
+      expect(interp.renderPosition!.x, lessThan(110.0));
+      expect(interp.renderAngle!, greaterThan(0.2));
+      expect(interp.renderAngle!, lessThan(0.6));
+
+      // Advance well past latest snapshot (t = 0.35 -> extra ~ 0.235s < 0.50s):
+      // switches to kinematic extrapolation with velocity, gravity, and rotationVelocity.
+      interp.advance(0.26, gravity: Vec2(0.0, 100.0), rotationVelocity: 2.0);
+      expect(interp.renderPosition!.x, greaterThan(110.0));
+      expect(interp.renderPosition!.y, greaterThan(200.0));
+      // Verify gravity and rotationVelocity contribution when advancing further.
+      final double prevX = interp.renderPosition!.x;
+      final double prevY = interp.renderPosition!.y;
+      final double prevAngle = interp.renderAngle!;
+      interp.advance(0.10, gravity: Vec2(0.0, 100.0), rotationVelocity: 2.0);
+      expect(interp.renderPosition!.x, greaterThan(prevX));
+      expect(interp.renderPosition!.y, greaterThan(prevY));
+      expect(interp.renderAngle!, closeTo(prevAngle + 0.20, 0.05));
+
+      // Advancing well beyond 500ms clamps extrapolation at MAX_EXTRAPOLATION_SECONDS.
+      interp.advance(1.0, gravity: Vec2(0.0, 100.0), rotationVelocity: 2.0);
+      final double clampedX = interp.renderPosition!.x;
+      final double clampedY = interp.renderPosition!.y;
+      final double clampedAngle = interp.renderAngle!;
+      interp.advance(0.5, gravity: Vec2(0.0, 100.0), rotationVelocity: 2.0);
+      expect(interp.renderPosition!.x, equals(clampedX));
+      expect(interp.renderPosition!.y, equals(clampedY));
+      expect(interp.renderAngle!, equals(clampedAngle));
+
+      // Teleport > 180px resets buffer and clears interpolated position.
+      expect(interp.push(Vec2(500.0, 500.0), Vec2.ZERO, 0.0), isTrue);
+      expect(interp.renderPosition, isNull);
+    });
+
+    test('Remote player position and gun angle interpolate smoothly while gun stays centered on player', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      final LocalPlayerSprite aOnB =
+          worldB.spriteIndex[playerId(0)] as LocalPlayerSprite;
+
+      // Feed two consecutive snapshots + gun angles (far from warmup pos to reset buffer cleanly).
+      aOnB.pushNetworkSnapshot(Vec2(400.0, 100.0), Vec2(200.0, 0.0), 0.0);
+      aOnB.gun.pushAngleSnapshot(-0.4);
+      worldB.frameDraw(0.05);
+
+      aOnB.pushNetworkSnapshot(Vec2(410.0, 100.0), Vec2(200.0, 0.0), 0.0);
+      aOnB.gun.pushAngleSnapshot(0.4);
+      worldB.frameDraw(0.09);
+
+      // Authoritative position dead-reckons ahead, while renderPosition & gun angle interpolate.
+      expect(aOnB.position.x, greaterThan(410.0));
+      expect(aOnB.renderPosition.x, greaterThan(400.0));
+      expect(aOnB.renderPosition.x, lessThan(410.0));
+      expect(aOnB.gun.interpolatedAngle, isNotNull);
+      expect(aOnB.gun.interpolatedAngle!, greaterThan(-0.4));
+      expect(aOnB.gun.interpolatedAngle!, lessThan(0.4));
+
+      // Drawing with interpolation keeps PlayerGunSprite centered on the interpolated player.
+      final HTMLCanvasElement scratch = HTMLCanvasElement()
+        ..width = 200
+        ..height = 200;
+      aOnB.drawWithInterpolation(scratch.context2D, false);
+      expect(aOnB.gun.centerPoint().x, closeTo(aOnB.renderPosition.x + aOnB.size.x / 2, 0.01));
     });
   });
 }

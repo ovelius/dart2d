@@ -1351,7 +1351,14 @@ class LocalPlayerSprite extends MovingSprite {
   }
 
   void parseExtraNetworkData(ExtraSpriteData data) {
-    gun.angle = data.extraFloat[0];
+    final double incomingGunAngle = data.extraFloat[0];
+    // Even though the gun is always rendered attached to the player, its aim angle
+    // arrives via extraFloat[0] and still needs snapshot interpolation/extrapolation.
+    if (!_ownedByThisWorld()) {
+      gun.pushAngleSnapshot(incomingGunAngle);
+    } else {
+      gun.angle = incomingGunAngle;
+    }
     if (data.extraBool.isNotEmpty) {
       _remoteCarryingReadyShark = data.extraBool[0];
     }
@@ -1497,6 +1504,9 @@ class PlayerGunSprite extends StickySprite {
   @override
   frame(double duration, int frames, [Vec2? gravity]) {
     super.frame(duration, frames, gravity);
+    if (player.remoteControlled() && hasNetworkSnapshots) {
+      advanceNetworkSnapshots(duration);
+    }
     final WeaponState? ws = player.weaponState;
     if (ws != null) {
       final int idx = ws.selectedWeaponIndex;
@@ -1514,12 +1524,17 @@ class PlayerGunSprite extends StickySprite {
 
   @override
   draw(CanvasRenderingContext2D context, bool debug) {
+    // Re-center onto the player's current (interpolated) render position, while
+    // rotating with the gun's own interpolated/extrapolated aim angle.
+    setCenter(stickTo.centerPoint());
     final Vec2 c = centerPoint();
+    final double drawAngle =
+        (player.remoteControlled() ? interpolatedAngle : null) ?? angle;
     context.save();
     context.translate(c.x, c.y);
-    context.rotate(angle);
+    context.rotate(drawAngle);
     // Flip vertically when aiming left so the orange top sight & grip stay upright!
-    if (cos(angle) < 0.0) {
+    if (cos(drawAngle) < 0.0) {
       context.scale(1.0, -1.0);
     }
 

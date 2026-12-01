@@ -1,11 +1,13 @@
 
 import 'dart:math' show sin;
+import 'package:dart2d/phys/phys.dart';
 import 'package:dart2d/sprites/sprite.dart';
 import 'package:dart2d/sprites/sprite_index.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/sprites/worm_player.dart';
 import 'package:dart2d/worlds/byteworld.dart';
+import 'package:web/web.dart';
 
 class MovingSprite extends Sprite {
   static const int DIR_ABOVE = 1;
@@ -94,6 +96,57 @@ class MovingSprite extends Sprite {
     } catch (_) {}
   }
 
+  final SnapshotInterpolator _interpolator = SnapshotInterpolator();
+
+  /// Exposes the current interpolated render position (if active) for tests/inspection.
+  Vec2 get renderPosition => _interpolator.renderPosition ?? position;
+  double? get interpolatedAngle => _interpolator.renderAngle;
+  bool get hasNetworkSnapshots => _interpolator.hasSnapshots;
+
+  void advanceNetworkSnapshots(double duration,
+      {Vec2? gravity, double rotationVelocity = 0.0}) {
+    _interpolator.advance(duration,
+        gravity: gravity, rotationVelocity: rotationVelocity);
+  }
+
+  /// Records a network state snapshot for Quake 2-style render interpolation
+  /// on remote sprites while keeping [position], [velocity], and [angle] at the
+  /// latest authoritative snapshot for hit detection and physics.
+  void pushNetworkSnapshot(Vec2 pos, Vec2 vel, double newAngle) {
+    position = pos;
+    velocity = vel;
+    angle = newAngle;
+    _interpolator.push(pos, vel, newAngle);
+  }
+
+  /// Records only an angle snapshot (e.g. for attached child sprites like [PlayerGunSprite])
+  /// without touching [position] or [velocity] or triggering position teleport resets.
+  void pushAngleSnapshot(double newAngle) {
+    angle = newAngle;
+    _interpolator.push(Vec2.ZERO, Vec2.ZERO, newAngle);
+  }
+
+  /// Draws the sprite at its Quake 2-interpolated render position/angle when
+  /// available, leaving authoritative [position] and [angle] untouched.
+  void drawWithInterpolation(CanvasRenderingContext2D context, bool debug) {
+    final Vec2? interpPos = _interpolator.renderPosition;
+    final double? interpAngle = _interpolator.renderAngle;
+    if (interpPos != null && interpAngle != null && remoteControlled()) {
+      final Vec2 savedPos = position;
+      final double savedAngle = angle;
+      position = interpPos;
+      angle = interpAngle;
+      try {
+        draw(context, debug);
+      } finally {
+        position = savedPos;
+        angle = savedAngle;
+      }
+    } else {
+      draw(context, debug);
+    }
+  }
+
   MovingSprite.empty(ImageIndex imageIndex): super.empty(imageIndex);
 
   MovingSprite(Vec2 position, Vec2 size, SpriteType spriteType)
@@ -108,6 +161,18 @@ class MovingSprite extends Sprite {
     // Protect against low framerates.
     if (duration > 0.2) {
       duration = 0.2;
+    }
+
+    if (remoteControlled() && _interpolator.hasSnapshots) {
+      final Vec2? effectiveGravity =
+          (gravity != null && (flags & Sprite.FLAG_NO_GRAVITY) == 0)
+              ? gravity.multiply(gravityAffect)
+              : null;
+      _interpolator.advance(
+        duration,
+        gravity: effectiveGravity,
+        rotationVelocity: rotationVelocity,
+      );
     }
         
     if (flags & Sprite.FLAG_NO_MOVEMENTS == 0) {

@@ -369,7 +369,7 @@ class WormWorld extends World {
         sprite.frame(duration, frames, gravity);
       }
       if(shouldDraw(sprite))
-        sprite.draw(_canvas, localKeyState.debug);
+        sprite.drawWithInterpolation(_canvas, localKeyState.debug);
       collisionCheck(networkId, duration);
       if (sprite.remove) {
         removeSprite(sprite.networkId!);

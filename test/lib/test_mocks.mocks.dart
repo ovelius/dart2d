@@ -4308,6 +4308,27 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
           as bool);
 
   @override
+  _i8.Vec2 get renderPosition =>
+      (super.noSuchMethod(
+            Invocation.getter(#renderPosition),
+            returnValue: _FakeVec2_7(this, Invocation.getter(#renderPosition)),
+            returnValueForMissingStub: _FakeVec2_7(
+              this,
+              Invocation.getter(#renderPosition),
+            ),
+          )
+          as _i8.Vec2);
+
+  @override
+  bool get hasNetworkSnapshots =>
+      (super.noSuchMethod(
+            Invocation.getter(#hasNetworkSnapshots),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   _i8.Vec2 get position =>
       (super.noSuchMethod(
             Invocation.getter(#position),
@@ -4875,6 +4896,42 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
     double? launchAngle,
   ) => super.noSuchMethod(
     Invocation.method(#clearShallowGroundStep, [world, owner, launchAngle]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void advanceNetworkSnapshots(
+    double? duration, {
+    _i8.Vec2? gravity,
+    double? rotationVelocity = 0.0,
+  }) => super.noSuchMethod(
+    Invocation.method(
+      #advanceNetworkSnapshots,
+      [duration],
+      {#gravity: gravity, #rotationVelocity: rotationVelocity},
+    ),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void pushNetworkSnapshot(_i8.Vec2? pos, _i8.Vec2? vel, double? newAngle) =>
+      super.noSuchMethod(
+        Invocation.method(#pushNetworkSnapshot, [pos, vel, newAngle]),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void pushAngleSnapshot(double? newAngle) => super.noSuchMethod(
+    Invocation.method(#pushAngleSnapshot, [newAngle]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void drawWithInterpolation(
+    _i16.CanvasRenderingContext2D? context,
+    bool? debug,
+  ) => super.noSuchMethod(
+    Invocation.method(#drawWithInterpolation, [context, debug]),
     returnValueForMissingStub: null,
   );
 

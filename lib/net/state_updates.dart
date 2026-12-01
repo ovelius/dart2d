@@ -93,9 +93,11 @@ SpriteUpdate toSpriteUpdate(MovingSprite sprite, bool keyFrame,
 // Set all the properties to the sprite availble in the list.
 void intListToSpriteProperties(SpriteUpdate update, MovingSprite sprite) {
   sprite.flags = update.flags;
-  sprite.position = Vec2.fromProto(update.position);
-  sprite.angle = update.angle;
-  sprite.velocity = Vec2.fromProto(update.velocity);
+  sprite.pushNetworkSnapshot(
+    Vec2.fromProto(update.position),
+    Vec2.fromProto(update.velocity),
+    update.angle,
+  );
 
   if (sprite.flags & Sprite.FLAG_FULL_FRAME == Sprite.FLAG_FULL_FRAME) {
     _addFullFrameData(sprite, update);
