@@ -1111,7 +1111,9 @@ class WormWorld extends World {
       final List<String> lines = [
         "DrawFps: $_drawFps",
         "Quality: ${qualityTier.name.toUpperCase()} (${(effectiveDetailScale * 100).round()}%) NetFPS: ${performanceGovernor.targetNetworkFrameRate()} SlowFrames: ${performanceGovernor.slowFrames}",
-        "Sprites: ${spriteIndex.count()}",
+        "Sprites: ${spriteIndex.count()}  WorldMods: ${byteWorld.worldModificationCount}${byteWorld.hasExceededSeedLogCap ? ' (PNG)' : '/${ByteWorld.SEED_LOG_MAX_OPS}'}",
+        "Command: ${_network.gameState.gameStateProto.actingCommanderId}",
+        "Self: ${_network.peer.id}",
         ..._network.keyFrameDebugData(),
       ];
       _canvas.font = 'bold 14pt Calibri';

@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/bindings/annotations.dart';
+import 'package:dart2d/worlds/world_themes.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart';
 import 'package:web/web.dart';
@@ -13,7 +15,61 @@ import 'package:dart2d/net/state_updates.pb.dart';
  */
 @Singleton(scope: 'world')
 class ByteWorld {
+  static const int SEED_LOG_MAX_OPS = 300;
+  static const String SEED_LOG_PREFIX = 'seedlog:';
+
   final Logger log = new Logger('ByteWorld');
+  int _worldModificationCount = 0;
+  bool _loadedFromPngSnapshot = false;
+  final List<Map<String, Object>> _seedModificationLog = <Map<String, Object>>[];
+
+  int get worldModificationCount => _worldModificationCount;
+  bool get hasExceededSeedLogCap =>
+      _loadedFromPngSnapshot || _worldModificationCount > SEED_LOG_MAX_OPS;
+
+  void _recordModification(Map<String, Object> op) {
+    _worldModificationCount++;
+    if (!_loadedFromPngSnapshot && _worldModificationCount <= SEED_LOG_MAX_OPS) {
+      _seedModificationLog.add(op);
+    } else if (_seedModificationLog.isNotEmpty) {
+      _seedModificationLog.clear();
+    }
+  }
+
+  /// Returns a compact `seedlog:...` payload for [mapName] when [mapName] is
+  /// procedurally generated and total modifications are within [SEED_LOG_MAX_OPS],
+  /// or `null` when full PNG transfer should be used.
+  String? exportSeedLogPayload(String mapName) {
+    if (hasExceededSeedLogCap || parseGeneratedMapName(mapName) == null) {
+      return null;
+    }
+    return '$SEED_LOG_PREFIX${jsonEncode(<String, Object>{
+      'mapName': mapName,
+      'ops': _seedModificationLog,
+    })}';
+  }
+
+  /// Replays a list of compact modification ops onto this [ByteWorld].
+  void replaySeedLogOps(List<dynamic> ops) {
+    for (final dynamic raw in ops) {
+      if (raw is! Map) continue;
+      final String? type = raw['t'] as String?;
+      if (type == 'f') {
+        final double x = (raw['x'] as num).toDouble();
+        final double y = (raw['y'] as num).toDouble();
+        final double w = (raw['w'] as num).toDouble();
+        final double h = (raw['h'] as num).toDouble();
+        final String color = raw['c'] as String;
+        fillRectAt(Vec2(x, y), Vec2(w, h), color);
+      } else if (type == 'c') {
+        final double x = (raw['x'] as num).toDouble();
+        final double y = (raw['y'] as num).toDouble();
+        final double r = (raw['r'] as num).toDouble();
+        final bool scorch = (raw['s'] as bool?) ?? true;
+        clearAt(Vec2(x, y), r, drawScorch: scorch);
+      }
+    }
+  }
   // Needs to create canvas.
   late CanvasFactory _canvasFactory;
   // Needs to create imageData.
@@ -60,7 +116,11 @@ class ByteWorld {
    * procedural world generator), uses it directly as the indestructible bedrock
    * layer instead of scanning for legacy RGB sentinel pixels.
    */
-  void setWorldImage(HTMLImageElement image, {HTMLCanvasElement? bedrockCanvas}) {
+  void setWorldImage(HTMLImageElement image,
+      {HTMLCanvasElement? bedrockCanvas, bool fromPngSnapshot = false}) {
+    _worldModificationCount = 0;
+    _loadedFromPngSnapshot = fromPngSnapshot;
+    _seedModificationLog.clear();
     canvas = _canvasFactory.createCanvas(image.width, image.height);
     _width = canvas!.width;
     _height = canvas!.height;
@@ -107,6 +167,9 @@ class ByteWorld {
   }
   void reset() {
     _bedrockLine = -1;
+    _worldModificationCount = 0;
+    _loadedFromPngSnapshot = false;
+    _seedModificationLog.clear();
   }
   bool bedrockComputed() {
     return (_bedrockLine > _width);
@@ -273,6 +336,14 @@ class ByteWorld {
   }
 
   fillRectAt(Vec2 pos, Vec2 size, String colorString) {
+    _recordModification(<String, Object>{
+      't': 'f',
+      'x': pos.x,
+      'y': pos.y,
+      'w': size.x,
+      'h': size.y,
+      'c': colorString,
+    });
     final CanvasRenderingContext2D ctx = canvas!.context2D;
     ctx.save();
     ctx.fillStyle = colorString.toJS;
@@ -470,6 +541,13 @@ class ByteWorld {
     if (x2 <= x1 || y2 <= y1) {
       return <String>[];
     }
+    _recordModification(<String, Object>{
+      't': 'c',
+      'x': pos.x,
+      'y': pos.y,
+      'r': radius,
+      's': drawScorch,
+    });
 
     int boxW = x2 - x1;
     int boxH = y2 - y1;

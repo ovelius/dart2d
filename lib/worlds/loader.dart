@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:math';
 
@@ -71,6 +72,8 @@ class Loader {
 
   // Buffered byteworld mutations (ByteWorldDraw / ByteWorldDestruction) in arrival order.
   final List<Object> bufferedByteWorldOps = [];
+  List<dynamic>? _pendingSeedLogOps;
+  bool _loadedViaSeedLog = false;
 
   // How many samples we have that indicates a slow data transfer.
   int _slowDownloadRateSamples = 0;
@@ -104,6 +107,32 @@ class Loader {
     _context = canvasElement.context2D;
     _width = canvasElement.width;
     _height = canvasElement.height;
+    _chunkHelper.worldMapNameProvider =
+        () => _network.getGameState().gameStateProto.mapName;
+    _chunkHelper.onSeedLogWorldReceived = _handleSeedLogWorldReceived;
+  }
+
+  void _handleSeedLogWorldReceived(String payload) {
+    final Map<String, dynamic> decoded =
+        jsonDecode(payload.substring(ByteWorld.SEED_LOG_PREFIX.length))
+            as Map<String, dynamic>;
+    final String mapName = decoded['mapName'] as String;
+    final List<dynamic> ops = (decoded['ops'] as List<dynamic>?) ?? <dynamic>[];
+    final GeneratedWorldResult? generated =
+        WorldGenerator.generateFromMapKey(mapName);
+    if (generated == null) {
+      log.warning(
+          "Received seedlog for non-generated map '$mapName'; falling back to PNG.");
+      _chunkHelper.resetTransferForIndex(ImageIndex.WORLD_IMAGE_INDEX);
+      return;
+    }
+    log.info(
+        "Reconstructing world '$mapName' from seed + ${ops.length} modifications.");
+    _network.getGameState().gameStateProto.mapName = mapName;
+    _pendingSeedLogOps = ops;
+    _loadedViaSeedLog = true;
+    _imageIndex.addFromImageData(
+        ImageIndex.WORLD_IMAGE_INDEX, generated.toDataUrl(), false);
   }
 
   Map<LoaderState, dynamic> _STATE_PRECONDITIONS = {
@@ -190,6 +219,8 @@ class Loader {
     _playerWorldSelector.clearSelectedWorldForRejection();
     if (!completed()) {
       bufferedByteWorldOps.clear();
+      _pendingSeedLogOps = null;
+      _loadedViaSeedLog = false;
       _nextClientConnectSendTime = 0.0;
       _activeJoinCommanderId = null;
       _lastClientEnterCommanderId = null;
@@ -213,6 +244,8 @@ class Loader {
   void rollbackForMapTieBreak() {
     _completed = false;
     bufferedByteWorldOps.clear();
+    _pendingSeedLogOps = null;
+    _loadedViaSeedLog = false;
     _nextClientConnectSendTime = 0.0;
     _activeJoinCommanderId = null;
     _lastClientEnterCommanderId = null;
@@ -225,6 +258,8 @@ class Loader {
 
   void resetPartialJoinForNewCommander() {
     bufferedByteWorldOps.clear();
+    _pendingSeedLogOps = null;
+    _loadedViaSeedLog = false;
     _nextClientConnectSendTime = 0.0;
     _activeJoinCommanderId = null;
     _lastClientEnterCommanderId = null;
@@ -276,7 +311,8 @@ class Loader {
     final GeneratedWorldResult? generated =
         WorldGenerator.generateFromMapKey(effectiveMapName);
     _byteWorld.setWorldImage(worldImage,
-        bedrockCanvas: generated?.bedrockCanvas);
+        bedrockCanvas: generated?.bedrockCanvas,
+        fromPngSnapshot: map.isEmpty && !_loadedViaSeedLog);
   }
 
   void _advanceConnectionStage(double duration) {
@@ -587,6 +623,10 @@ class Loader {
   _applyBufferedByteWorldOperations() {
     // It became ready.
     if (_byteWorld.byteWorldReady()) {
+      if (_pendingSeedLogOps != null) {
+        _byteWorld.replaySeedLogOps(_pendingSeedLogOps!);
+        _pendingSeedLogOps = null;
+      }
       for (final Object op in bufferedByteWorldOps) {
         if (op is ByteWorldDraw) {
           _byteWorld.drawFromNetworkUpdate(op);

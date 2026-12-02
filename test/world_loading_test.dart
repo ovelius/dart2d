@@ -8,6 +8,7 @@ import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/keystate.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:dart2d/worlds/loader.dart';
+import 'package:dart2d/worlds/worlds.dart';
 import 'package:dart2d/worlds/player_world_selector.dart';
 import 'package:dart2d/worlds/world_themes.dart';
 import 'package:mockito/mockito.dart';
@@ -934,5 +935,68 @@ void main() {
     worldB.connectToAllPeersInGameState();
     expect(worldB.network().peer.hasHadConnectionTo('a'), isFalse);
     expect(worldB.network().peer.hasConnectionTo('a'), isTrue);
+  });
+
+  test('Seed + 300-op modification log transfers on generated world and falls back to PNG past 300 ops', () async {
+    final WormWorld worldA = await createTestWorld('sa');
+    final String mapKey = encodeGeneratedMapName(WorldThemeId.ocean, 42);
+    worldA.startAsServer('nameA');
+    worldA.network().gameState.gameStateProto.mapName = mapKey;
+    final GeneratedWorldResult generated = WorldGenerator.generateFromMapKey(mapKey)!;
+    worldA.byteWorld.setWorldImage(
+      worldA.imageIndex().imageFactory.createWithSize(generated.terrainCanvas.width, generated.terrainCanvas.height),
+      bedrockCanvas: generated.bedrockCanvas,
+    );
+    while (!worldA.byteWorld.bedrockComputed()) {
+      worldA.byteWorld.bedrockStep();
+    }
+
+    // 2 modifications -> within 200-op cap, exports compact seedlog payload.
+    worldA.byteWorld.clearAt(Vec2(120, 120), 18);
+    worldA.byteWorld.fillRectAt(Vec2(200, 100), Vec2(40, 18), '#aa3311');
+    expect(worldA.byteWorld.worldModificationCount, equals(2));
+    expect(worldA.byteWorld.hasExceededSeedLogCap, isFalse);
+
+    final String? payload = worldA.byteWorld.exportSeedLogPayload(mapKey);
+    expect(payload, isNotNull);
+    expect(payload!, startsWith(ByteWorld.SEED_LOG_PREFIX));
+
+    // Replaying on a fresh ByteWorld reproduces the 2 modifications.
+    final WormWorld worldB = await createTestWorld('sb');
+    worldB.byteWorld.setWorldImage(
+      worldB.imageIndex().imageFactory.createWithSize(generated.terrainCanvas.width, generated.terrainCanvas.height),
+      bedrockCanvas: generated.bedrockCanvas,
+    );
+    while (!worldB.byteWorld.bedrockComputed()) {
+      worldB.byteWorld.bedrockStep();
+    }
+    worldB.byteWorld.replaySeedLogOps(<Map<String, Object>>[
+      <String, Object>{'t': 'c', 'x': 120.0, 'y': 120.0, 'r': 18.0, 's': true},
+      <String, Object>{'t': 'f', 'x': 200.0, 'y': 100.0, 'w': 40.0, 'h': 18.0, 'c': '#aa3311'},
+    ]);
+    expect(worldB.byteWorld.worldModificationCount, equals(2));
+
+    // F2 debug overlay renders cleanly with Command, Self, and WorldMods.
+    worldA.localKeyState.debug = true;
+    worldA.drawFpsCounters();
+
+    // Exceeding 300 modifications disables seedlog and falls back to PNG (null).
+    for (int i = 0; i < 299; i++) {
+      worldA.byteWorld.clearAt(Vec2(100.0 + (i % 10), 100.0), 8);
+    }
+    expect(worldA.byteWorld.worldModificationCount, equals(301));
+    expect(worldA.byteWorld.hasExceededSeedLogCap, isTrue);
+    expect(worldA.byteWorld.exportSeedLogPayload(mapKey), isNull);
+
+    // A peer that loaded the world from a PNG snapshot must also serve PNG
+    // (never seedlog) even with 0 local modifications.
+    worldB.byteWorld.setWorldImage(
+      worldB.imageIndex().imageFactory.createWithSize(generated.terrainCanvas.width, generated.terrainCanvas.height),
+      bedrockCanvas: generated.bedrockCanvas,
+      fromPngSnapshot: true,
+    );
+    expect(worldB.byteWorld.worldModificationCount, equals(0));
+    expect(worldB.byteWorld.hasExceededSeedLogCap, isTrue);
+    expect(worldB.byteWorld.exportSeedLogPayload(mapKey), isNull);
   });
 }

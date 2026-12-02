@@ -55,6 +55,9 @@ class ChunkHelper {
   // Caching from Connection -> ByteWorld data.
   Map<String, String> _byteWorldDataUrlCache = new Map();
 
+  String? Function()? worldMapNameProvider;
+  void Function(String seedLogPayload)? onSeedLogWorldReceived;
+
   late final NetworkResourceStore _imageStore;
 
   ChunkHelper(this._imageIndex, this._byteWorld, this._packetListenerBindings,
@@ -145,8 +148,12 @@ class ChunkHelper {
     }
     String? data = null;
     if (index == ImageIndex.WORLD_IMAGE_INDEX) {
-      // Special case the mutable byteworld.
-      data = _byteWorld.asDataUrl();
+      // Special case the mutable byteworld: send seed + modification log while
+      // within the 300-op cap on generated worlds, falling back to PNG once exceeded.
+      final String? mapName = worldMapNameProvider?.call();
+      final String? seedPayload =
+          mapName != null ? _byteWorld.exportSeedLogPayload(mapName) : null;
+      data = seedPayload ?? _byteWorld.asDataUrl();
       _byteWorldDataUrlCache[connection.id] = data;
       return data;
     } else {
@@ -231,6 +238,13 @@ class ChunkHelper {
             "Dropping corrupted image ${index} from peer ${peerId}: CRC32 mismatch.");
         _denylistPeerForImage(index, peerId);
         _failures[peerId] = (_failures[peerId] ?? 0) + 1;
+        return;
+      }
+      if (index == ImageIndex.WORLD_IMAGE_INDEX &&
+          completedData.startsWith(ByteWorld.SEED_LOG_PREFIX) &&
+          onSeedLogWorldReceived != null) {
+        onSeedLogWorldReceived!(completedData);
+        log.info("Resource complete ${index} (seed+log) :)");
         return;
       }
       store.addFromResourceData(index, completedData, true);

@@ -1416,6 +1416,24 @@ class MockByteWorld extends _i1.Mock implements _i4.ByteWorld {
   );
 
   @override
+  int get worldModificationCount =>
+      (super.noSuchMethod(
+            Invocation.getter(#worldModificationCount),
+            returnValue: 0,
+            returnValueForMissingStub: 0,
+          )
+          as int);
+
+  @override
+  bool get hasExceededSeedLogCap =>
+      (super.noSuchMethod(
+            Invocation.getter(#hasExceededSeedLogCap),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   int get width =>
       (super.noSuchMethod(
             Invocation.getter(#width),
@@ -1434,11 +1452,30 @@ class MockByteWorld extends _i1.Mock implements _i4.ByteWorld {
           as int);
 
   @override
+  String? exportSeedLogPayload(String? mapName) =>
+      (super.noSuchMethod(
+            Invocation.method(#exportSeedLogPayload, [mapName]),
+            returnValueForMissingStub: null,
+          )
+          as String?);
+
+  @override
+  void replaySeedLogOps(List<dynamic>? ops) => super.noSuchMethod(
+    Invocation.method(#replaySeedLogOps, [ops]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void setWorldImage(
     _i16.HTMLImageElement? image, {
     _i16.HTMLCanvasElement? bedrockCanvas,
+    bool? fromPngSnapshot = false,
   }) => super.noSuchMethod(
-    Invocation.method(#setWorldImage, [image], {#bedrockCanvas: bedrockCanvas}),
+    Invocation.method(
+      #setWorldImage,
+      [image],
+      {#bedrockCanvas: bedrockCanvas, #fromPngSnapshot: fromPngSnapshot},
+    ),
     returnValueForMissingStub: null,
   );
 
@@ -3966,6 +4003,20 @@ class MockChunkHelper extends _i1.Mock implements _i13.ChunkHelper {
     Invocation.setter(#counter, _counter),
     returnValueForMissingStub: null,
   );
+
+  @override
+  set worldMapNameProvider(String? Function()? _worldMapNameProvider) =>
+      super.noSuchMethod(
+        Invocation.setter(#worldMapNameProvider, _worldMapNameProvider),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  set onSeedLogWorldReceived(void Function(String)? _onSeedLogWorldReceived) =>
+      super.noSuchMethod(
+        Invocation.setter(#onSeedLogWorldReceived, _onSeedLogWorldReceived),
+        returnValueForMissingStub: null,
+      );
 
   @override
   void replyWithImageData(
