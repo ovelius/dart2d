@@ -7205,14 +7205,6 @@ class WorldGenerator {
     if (detailScale < 0.4) return;
     final double s = compact ? 0.46 : 1.0;
 
-    // 0. Large Majestic Blue Whale gliding through the upper underwater depths!
-    final double whaleX = ((w * 0.15 + time * 11.0) % (w + 340.0)) - 170.0;
-    final double whaleY = h * 0.21 + sin(time * 1.1) * 10.0 * s;
-    ctx.save();
-    ctx.globalAlpha = 0.90;
-    _drawCartoonWhale(ctx, whaleX, whaleY, s * 1.05, time, facingLeft: false);
-    ctx.restore();
-
     // 1. Swimming Cartoon Purple Octopus with 6 waving tentacles!
     final double octX = ((w * 0.22 + time * 18.0) % (w + 140.0)) - 70.0;
     final double octY = h * 0.34 + sin(time * 2.1) * 18.0 * s;
@@ -7282,13 +7274,14 @@ class WorldGenerator {
 
   /// Draws a large friendly cartoon blue/humpback whale with pleated belly,
   /// sweeping pectoral flipper, undulating tail flukes, and blowhole bubbles.
-  static void _drawCartoonWhale(
+  static void drawCartoonWhale(
     CanvasRenderingContext2D ctx,
     double x,
     double y,
     double scale,
     double time, {
     bool facingLeft = false,
+    bool includeBubbles = true,
   }) {
     ctx.save();
     ctx.translate(x, y);
@@ -7397,15 +7390,17 @@ class WorldGenerator {
     ctx.stroke();
 
     // Subtle cream barnacle spots on brow & tiny blowhole bubbles.
-    ctx.fillStyle = 'rgba(219, 234, 254, 0.72)'.toJS;
-    for (final List<double> b in const [
-      [58.0, -48.0, 3.6],
-      [64.0, -58.0, 2.8],
-      [54.0, -67.0, 2.2],
-    ]) {
-      ctx.beginPath();
-      ctx.arc(b[0], b[1] - (sin(time * 2.4 + b[0]) * 2.0), b[2], 0, pi * 2.0);
-      ctx.fill();
+    if (includeBubbles) {
+      ctx.fillStyle = 'rgba(219, 234, 254, 0.72)'.toJS;
+      for (final List<double> b in const [
+        [58.0, -48.0, 3.6],
+        [64.0, -58.0, 2.8],
+        [54.0, -67.0, 2.2],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(b[0], b[1] - (sin(time * 2.4 + b[0]) * 2.0), b[2], 0, pi * 2.0);
+        ctx.fill();
+      }
     }
 
     ctx.restore();
@@ -8475,7 +8470,7 @@ class WorldGenerator {
     _drawCoralCluster(ctx, w * 0.72, previewSurfaceY(w * 0.72), '#ff914d', '#5e2306', 0.40);
     _drawCoralCluster(ctx, w * 0.82, previewSurfaceY(w * 0.82), '#3ee8b5', '#0a4d3a', 0.42, brainCoral: true);
     _drawOceanShipwreck(ctx, w * 0.50, previewSurfaceY(w * 0.50) + 2.0, 0.25);
-    _drawCartoonWhale(ctx, w * 0.54, h * 0.16, 0.44, 1.2, facingLeft: true);
+    drawCartoonWhale(ctx, w * 0.54, h * 0.16, 0.44, 1.2, facingLeft: true);
     _drawCartoonOctopus(ctx, w * 0.28, h * 0.35, 0.56, 0.5, '#ff5ca8', '#590d38');
     _drawCartoonPufferfish(ctx, w * 0.78, h * 0.36, 0.56, 0.4, facingLeft: true);
     _drawSunkenStatue(ctx, w * 0.12, h + 2.0, 0.48, tilt: -0.06, facingLeft: false);

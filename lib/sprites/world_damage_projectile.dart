@@ -1866,6 +1866,13 @@ class Hyper extends WorldDamageProjectile {
     if (networkType == NetworkType.REMOTE) {
       return;
     }
+    if (other is PixelCollidable) {
+      final int dir = (other as PixelCollidable).collisionDirectionFor(this);
+      if (dir != 0) {
+        handleWorldCollide(this.world.byteWorld, dir);
+      }
+      return;
+    }
     if (owner != null && other != null && shouldDamageTarget(other) && other.takesDamage(Mod.HYPER)) {
       other.takeDamage(damage, owner!, Mod.HYPER);
       explode();
@@ -3804,6 +3811,13 @@ class WorldDamageProjectile extends MovingSprite {
 
   collide(MovingSprite? other, ByteWorld? world, int? direction) {
     if (networkType == NetworkType.REMOTE) {
+      return;
+    }
+    if (other is PixelCollidable) {
+      final int dir = (other as PixelCollidable).collisionDirectionFor(this);
+      if (dir != 0) {
+        handleWorldCollide(this.world.byteWorld, dir);
+      }
       return;
     }
     if (other != null &&

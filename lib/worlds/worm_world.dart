@@ -465,6 +465,7 @@ class WormWorld extends World {
     _checkDormantPlayer();
     if (_network.isCommander() && _network.pendingCommandTransfer() == null) {
       _powerupManager.frame(duration);
+      _ensureThemeEntities(activeMap);
     } else {
       _powerupManager.pruneRemoved();
     }
@@ -479,6 +480,42 @@ class WormWorld extends World {
 
     _canvas.restore();
 
+  }
+
+  static final Map<WorldThemeId, PixelMaskedMovingSprite Function(WormWorld)>
+      _themeEntityFactories = {
+    WorldThemeId.ocean: (WormWorld w) {
+      final double maxStartX =
+          max(24.0, w.byteWorld.width - WhaleSprite.MASK_WIDTH - 24.0);
+      final double startX = (w.byteWorld.width * 0.15).clamp(24.0, maxStartX);
+      final double maxStartY = max(24.0, w.byteWorld.height * 0.4);
+      final double startY = (w.byteWorld.height * 0.18).clamp(24.0, maxStartY);
+      return WhaleSprite(w, startX, startY);
+    },
+  };
+
+  void _ensureThemeEntities(ParsedGeneratedMap? activeMap) {
+    if (activeMap == null || !byteWorld.byteWorldReady()) {
+      return;
+    }
+    final PixelMaskedMovingSprite Function(WormWorld)? factory =
+        _themeEntityFactories[activeMap.theme.id];
+    if (factory == null) {
+      return;
+    }
+    PixelMaskedMovingSprite? existing;
+    for (final int id in spriteIndex.spriteIds()) {
+      final Sprite? s = spriteIndex[id];
+      if (s is PixelMaskedMovingSprite && !s.remove) {
+        existing = s;
+        break;
+      }
+    }
+    if (existing == null) {
+      addSprite(factory(this));
+    } else if (existing.remoteControlled()) {
+      existing.networkType = NetworkType.LOCAL;
+    }
   }
 
   void checkWinner(PlayerInfoProto info) {

@@ -65,8 +65,11 @@ class Rope extends MovingSprite {
     this.velocity = new Vec2();
     if (other != null) {
       lockedOnOther = other;
+      _lockedOffset = position - other.position;
     }
   }
+
+  Vec2? _lockedOffset;
 
   dragOwner(double duration) {
     Vec2 delta = position - owner!.position;
@@ -88,10 +91,15 @@ class Rope extends MovingSprite {
     if (locked && owner != null) {
       // When locked we have no gravity.
       if (lockedOnOther != null) {
-        this.setCenter(lockedOnOther!.centerPoint());
+        if (_lockedOffset != null) {
+          position = lockedOnOther!.position + _lockedOffset!;
+        } else {
+          this.setCenter(lockedOnOther!.centerPoint());
+        }
         if (lockedOnOther!.remove) {
           locked = false;
           lockedOnOther = null;
+          _lockedOffset = null;
         }
       }
       dragOwner(duration);
@@ -99,6 +107,7 @@ class Rope extends MovingSprite {
       if (this.velocity.sum() > 0.01) {
         locked = false;
         lockedOnOther = null;
+        _lockedOffset = null;
       }
     } else {
       super.frame(duration, frames, gravity);

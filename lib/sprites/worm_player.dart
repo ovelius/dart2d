@@ -34,6 +34,7 @@ class LocalPlayerSprite extends MovingSprite {
   static const double SPAWN_EFFECT_DURATION = 0.65;
   static const double AIM_SPEED = 2.8;
   static const MAX_SPEED = 500.0;
+  double _platformCarryX = 0.0;
 
   static Map<String, int> _default_controls = {
     "Left": KeyCodeDart.A,
@@ -269,9 +270,74 @@ class LocalPlayerSprite extends MovingSprite {
     return true;
   }
 
+  void _collideWithPixelSurface(
+      PixelCollidable surface, MovingSprite platform) {
+    int dir = surface.collisionDirectionFor(this);
+    if (dir == 0) {
+      return;
+    }
+    if (dir & MovingSprite.DIR_BELOW == MovingSprite.DIR_BELOW) {
+      onGround = true;
+      _platformCarryX = platform.velocity.x;
+      if (velocity.y.abs() > 1.0) {
+        velocity.y = -velocity.y * BOUCHYNESS;
+      } else {
+        velocity.y = 0.0;
+      }
+      int steps = 0;
+      while (steps < _MAX_PUSH_OUT_PIXELS &&
+          _hitsHorizontalRow(
+              surface, (position.y + size.y - 1.0).toInt(), 1, -1)) {
+        position.y--;
+        steps++;
+      }
+    }
+    if (dir & MovingSprite.DIR_ABOVE == MovingSprite.DIR_ABOVE) {
+      if (velocity.y < 0) {
+        velocity.y = -velocity.y * BOUCHYNESS;
+      }
+      int steps = 0;
+      while (steps < _MAX_PUSH_OUT_PIXELS &&
+          _hitsHorizontalRow(surface, (position.y - 1.0).toInt(), 2, -4)) {
+        position.y++;
+        steps++;
+      }
+    }
+    if (dir & MovingSprite.DIR_LEFT == MovingSprite.DIR_LEFT &&
+        (dir & MovingSprite.DIR_BELOW) == 0) {
+      if (velocity.x < 0) {
+        velocity.x = -velocity.x * BOUCHYNESS;
+        position.x++;
+      }
+    }
+    if (dir & MovingSprite.DIR_RIGHT == MovingSprite.DIR_RIGHT &&
+        (dir & MovingSprite.DIR_BELOW) == 0) {
+      if (velocity.x > 0) {
+        velocity.x = -velocity.x * BOUCHYNESS;
+        position.x--;
+      }
+    }
+  }
+
+  bool _hitsHorizontalRow(
+      PixelCollidable surface, int wy, int xInset, int widthAdj) {
+    final int xStart = (position.x + xInset).toInt();
+    final int xEnd = xStart + max(1, (size.x + widthAdj).toInt());
+    for (int wx = xStart; wx < xEnd; wx++) {
+      if (surface.isSolidAtWorld(wx, wy)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static const int _MAX_PUSH_OUT_PIXELS = 8;
 
   collide(MovingSprite? other, ByteWorld? world, int? direction) {
+    if (other is PixelCollidable && other != null) {
+      _collideWithPixelSurface(other as PixelCollidable, other);
+      return;
+    }
     if (world != null && direction != null) {
       final double origX = position.x;
       final double origY = position.y;
@@ -951,6 +1017,10 @@ class LocalPlayerSprite extends MovingSprite {
     }
     checkControlKeys(duration);
     checkShouldFire();
+    if (!immobilized && _platformCarryX != 0.0) {
+      position.x += _platformCarryX * duration;
+      _platformCarryX = 0.0;
+    }
     super.frame(duration, frames, immobilized ? null : gravity);
     gun.frame(duration, frames, gravity);
     _shield.frame(duration, frames, gravity);

@@ -7,6 +7,12 @@ import 'package:dart2d/phys/vec2.dart';
 const double MIN =  0.000001;
 
 bool collision(MovingSprite sprite1, MovingSprite sprite2, double duration) {
+  if (sprite1 is PixelCollidable) {
+    return (sprite1 as PixelCollidable).overlapsSpritePerPixel(sprite2);
+  }
+  if (sprite2 is PixelCollidable) {
+    return (sprite2 as PixelCollidable).overlapsSpritePerPixel(sprite1);
+  }
   Vec2 center1 = sprite1.centerPoint();
   Vec2 center2 = sprite2.centerPoint();
 
