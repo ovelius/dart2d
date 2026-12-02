@@ -164,9 +164,10 @@ void main() {
     w.explosionAt(location: Vec2(1, 1), damage: 0, radius: 2);
     w.fillRectAt(Vec2(2,2), Vec2(1,2), "#00FF00");
 
-    // It got buffered in the loader.
-    expect(w2.loader.bufferDestruction, hasLength(1));
-    expect(w2.loader.bufferDraws, hasLength(1));
+    // It got buffered in arrival order in the loader.
+    expect(w2.loader.bufferedByteWorldOps, hasLength(2));
+    expect(w2.loader.bufferedByteWorldOps[0], isA<ByteWorldDestruction>());
+    expect(w2.loader.bufferedByteWorldOps[1], isA<ByteWorldDraw>());
   });
 
   test('FiveLobbyPlayers_MaxThree_FirstThreeStartGame_RemainingTwoStayInLobbyAndStartOwnGame', () async {

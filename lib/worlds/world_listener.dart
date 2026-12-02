@@ -35,7 +35,7 @@ class WorldListener {
           _world.clearFromNetworkUpdate(update.byteWorldDestruction);
         } else {
           log.info("Buffering byteworld destruction");
-          _world.loader.bufferDestruction.add(update.byteWorldDestruction);
+          _world.loader.bufferedByteWorldOps.add(update.byteWorldDestruction);
         }
       }
     });
@@ -44,7 +44,7 @@ class WorldListener {
         if (_world.byteWorld.byteWorldReady()) {
           _byteWorld.drawFromNetworkUpdate(data.byteWorldDraw);
         } else {
-          _world.loader.bufferDraws.add(data.byteWorldDraw);
+          _world.loader.bufferedByteWorldOps.add(data.byteWorldDraw);
           log.info("Buffering byteworld draw");
         }
       }
