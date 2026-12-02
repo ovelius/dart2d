@@ -19,6 +19,7 @@ import 'package:dart2d/sprites/sprite.dart';
 import 'package:logging/logging.dart' show Logger, Level, LogRecord;
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:dart2d/worlds/world_util.dart';
+import 'package:dart2d/worlds/worlds.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:web/web.dart';
@@ -2581,6 +2582,221 @@ void main() {
         ..height = 200;
       aOnB.drawWithInterpolation(scratch.context2D, false);
       expect(aOnB.gun.centerPoint().x, closeTo(aOnB.renderPosition.x + aOnB.size.x / 2, 0.01));
+    });
+
+    test('Joining a game that has already been won shows win screen and returns to player select', () async {
+      logConnectionData = false;
+      WormWorld commander = await createTestWorld("a");
+      commander.startAsServer("nameA");
+      commander.network().getGameState().gameStateProto.winnerPlayerId = "a";
+      commander.frameDraw(0.05);
+
+      WormWorld joiner = await createTestWorld(
+        "b",
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final ConnectionWrapper serverConn = joiner.network().peer.connectTo("a");
+      joiner.loader.setState(LoaderState.CONNECTING_TO_GAME);
+      serverConn.connectToGame("nameB", 0);
+
+      for (int i = 0; i < 4; i++) {
+        commander.frameDraw(0.05);
+        joiner.frameDraw(0.05);
+      }
+
+      // Joiner receives REJECT_ENDED with GameState containing the winner.
+      expect(joiner.network().getGameState().hasWinner(), isTrue);
+
+      // Advance past the 10s win screen: joiner must cleanly return to PLAYER_SELECT.
+      for (int i = 0; i < 110; i++) {
+        joiner.frameDraw(0.1);
+      }
+      expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(joiner.playerSprite, isNull);
+      expect(joiner.network().getGameState().hasWinner(), isFalse);
+    });
+
+    test('Win screen renders cleanly without warning spam when winner leaves mid-scorescreen', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // A wins on commander A, syncs to B, then A leaves mid-scorescreen.
+      worldA.network().getGameState().gameStateProto.winnerPlayerId = "a";
+      worldA.network().getGameState().markAsUrgent();
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+      expect(worldB.network().getGameState().hasWinner(), isTrue);
+
+      // Simulate winner A leaving during the win screen (removed from GameState).
+      worldA.network().peer.connections.clear();
+      worldB.network().peer.connections.clear();
+      worldB
+          .network()
+          .getGameState()
+          .gameStateProto
+          .playerInfo
+          .removeWhere((p) => p.connectionId == 'a');
+
+      // Tick through several frames (must not log "Winner no longer in game" warning!).
+      final List<String> warnings = <String>[];
+      final sub = Logger.root.onRecord.listen((LogRecord rec) {
+        if (rec.level >= Level.WARNING) {
+          warnings.add(rec.message);
+        }
+      });
+      try {
+        for (int i = 0; i < 10; i++) {
+          worldB.frameDraw(0.1);
+        }
+      } finally {
+        await sub.cancel();
+      }
+      expect(
+        warnings.where((String m) => m.contains('Winner no longer in game')),
+        isEmpty,
+      );
+
+      // Advance past the rest of the 10s win screen: B resets to PLAYER_SELECT.
+      for (int i = 0; i < 105; i++) {
+        worldB.frameDraw(0.1);
+      }
+      expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(worldB.playerSprite, isNull);
+      expect(worldB.network().getGameState().hasWinner(), isFalse);
+    });
+
+    test('Joining a full game (REJECT_FULL) returns to WORLD_SELECT without win screen', () async {
+      logConnectionData = false;
+      WormWorld commander = await createTestWorld("a");
+      commander.startAsServer("nameA");
+      for (int i = 1; i < GameState.maxPlayers; i++) {
+        commander.network().getGameState().addPlayerInfo(
+              PlayerInfoProto()
+                ..name = "p$i"
+                ..connectionId = "p$i"
+                ..inGame = true,
+            );
+      }
+      commander.frameDraw(0.05);
+
+      WormWorld joiner = await createTestWorld(
+        "b",
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final ConnectionWrapper serverConn = joiner.network().peer.connectTo("a");
+      joiner.loader.setState(LoaderState.CONNECTING_TO_GAME);
+      serverConn.connectToGame("nameB", 0);
+
+      for (int i = 0; i < 4; i++) {
+        commander.frameDraw(0.05);
+        joiner.frameDraw(0.05);
+      }
+
+      expect(joiner.network().getGameState().hasWinner(), isFalse);
+      joiner.frameDraw(0.1);
+      expect(joiner.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+    });
+
+    test('Commander disconnect during win screen still finishes win screen and resets to PLAYER_SELECT', () async {
+      logConnectionData = false;
+      WormWorld commander = await createTestWorld("a");
+      commander.startAsServer("nameA");
+      commander.network().getGameState().gameStateProto.winnerPlayerId = "a";
+      commander.frameDraw(0.05);
+
+      WormWorld joiner = await createTestWorld(
+        "b",
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final ConnectionWrapper serverConn = joiner.network().peer.connectTo("a");
+      joiner.loader.setState(LoaderState.CONNECTING_TO_GAME);
+      serverConn.connectToGame("nameB", 0);
+
+      for (int i = 0; i < 4; i++) {
+        commander.frameDraw(0.05);
+        joiner.frameDraw(0.05);
+      }
+      expect(joiner.network().getGameState().hasWinner(), isTrue);
+
+      // Force-close commander connection mid-win-screen and verify joiner keeps winner state
+      // until the 10s win screen completes, then cleanly returns to PLAYER_SELECT.
+      serverConn.close("commander disconnected");
+      joiner.network().peer.removeClosedConnection("a");
+      expect(joiner.network().getGameState().hasWinner(), isTrue);
+
+      for (int i = 0; i < 110; i++) {
+        joiner.frameDraw(0.1);
+      }
+      expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(joiner.playerSprite, isNull);
+      expect(joiner.network().getGameState().hasWinner(), isFalse);
+    });
+
+    test('Killed local player during win screen still resets cleanly to PLAYER_SELECT', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Kill local player on B right before/as A wins.
+      worldB.playerSprite?.remove = true;
+      worldB.playerSprite = null;
+      worldA.network().getGameState().gameStateProto.winnerPlayerId = "a";
+      worldA.network().getGameState().markAsUrgent();
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+      expect(worldB.network().getGameState().hasWinner(), isTrue);
+
+      for (int i = 0; i < 110; i++) {
+        worldB.frameDraw(0.1);
+      }
+      expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(worldB.playerSprite, isNull);
+      expect(worldB.network().getGameState().hasWinner(), isFalse);
+    });
+
+    test('SnapshotInterpolator handles zero-dt duplicate push without NaN and preserves angle > 2*pi', () {
+      final SnapshotInterpolator interp = SnapshotInterpolator();
+      interp.push(Vec2(10.0, 20.0), Vec2(100.0, 0.0), 2.5 * pi);
+      interp.advance(0.0);
+      interp.push(Vec2(20.0, 20.0), Vec2(100.0, 0.0), 2.6 * pi);
+      expect(interp.renderPosition?.x.isNaN ?? false, isFalse);
+      expect(interp.renderAngle?.isNaN ?? false, isFalse);
+
+      // Advance with normal interval and verify angle > 2*pi is NOT wrapped across 0..2*pi.
+      interp.advance(0.06);
+      interp.push(Vec2(30.0, 20.0), Vec2(100.0, 0.0), 2.7 * pi);
+      interp.advance(0.05);
+      expect(interp.renderPosition?.x.isNaN ?? false, isFalse);
+      expect(interp.renderAngle, isNotNull);
+      expect(interp.renderAngle!, greaterThan(2.4 * pi));
     });
   });
 }

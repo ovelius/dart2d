@@ -627,6 +627,10 @@ class Network {
     if (serverConn == null || !serverConn.isActiveConnection()) {
       return false;
     }
+    // Once a winner is declared the match is over and cannot be joined.
+    if (gameState.hasWinner()) {
+      return false;
+    }
     if (gameState.isAtMaxPlayers() &&
         (peer.id == null || !gameState.isInGame(peer.id!))) {
       return false;

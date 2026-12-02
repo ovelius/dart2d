@@ -252,6 +252,48 @@ class WormWorld extends World {
 
   double _winTime = 10.0;
 
+  /// Renders the win/scorescreen when a winner exists for an active or joining
+  /// flow, counts down [_winTime], and resets back to player select once done.
+  bool _drawWinScreenIfNeeded(double duration) {
+    final bool inActiveOrJoiningFlow = playerSprite != null ||
+        loader.completed() ||
+        (!loader.playerWorldSelector.forceCreateNewGame &&
+            (loader.playerWorldSelector.playerSelected() ||
+                loader.currentState() == LoaderState.CONNECTING_TO_GAME ||
+                loader.currentState() == LoaderState.LOADING_GAMESTATE ||
+                loader.currentState() == LoaderState.COMPUTING_BYTE_WORLD ||
+                loader.currentState() == LoaderState.LOADING_ENTERING_GAME));
+
+    // Only hijack the screen if a winner exists and we are actively playing or joining
+    // (avoid pulling idle lobby peers in WAITING_FOR_NAME/PLAYER_SELECT into a win screen).
+    if (!network().getGameState().hasWinner() || !inActiveOrJoiningFlow) {
+      return false;
+    }
+
+    drawWinView(
+        _canvas,
+        this,
+        _width,
+        _height,
+        playerSprite,
+        spriteIndex,
+        _imageIndex);
+    _winTime -= duration;
+    // After the scorescreen timer expires, tear down match state and return to player select.
+    if (_winTime < 0) {
+      spriteIndex.clear();
+      playerSprite = null;
+      _winTime = 10.0;
+      byteWorld.reset();
+      _powerupManager.reset();
+      network().getGameState().reset();
+      network().resetGameConnections();
+      _imageIndex.clearImageLoader(ImageIndex.WORLD_IMAGE_INDEX);
+      loader.resetToPlayerSelect();
+    }
+    return true;
+  }
+
   void frameDraw([double duration = 0.01, bool slowDown = false]) {
     // Keep track on how often we do this :)
     _drawFps.timeWithFrames(duration, 1);
@@ -267,6 +309,9 @@ class WormWorld extends World {
       } else if (loader.hasGameState()) {
         loader.markCompleted();
         _gaReporter.reportEvent("join game", "StartType");
+      } else if (_drawWinScreenIfNeeded(duration)) {
+        // A joiner that received REJECT_ENDED stays in the win screen until reset to player select.
+        return;
       } else {
         // Tick the loader.
         loader.loaderTick(duration);
@@ -393,43 +438,24 @@ class WormWorld extends World {
       _canvas.fillRect(0, 0, _width, _height);
       explosionFlash -= duration * 5;
     }
-    if (playerSprite != null) {
-      if (controlHelperTime > 0) {
-        drawControlHelper(
-            _canvas, controlHelperTime, playerSprite!, _width, _height);
-        controlHelperTime -= duration;
-      }
+    // Show control hints only while a local player sprite exists.
+    if (playerSprite != null && controlHelperTime > 0) {
+      drawControlHelper(
+          _canvas, controlHelperTime, playerSprite!, _width, _height);
+      controlHelperTime -= duration;
+    }
 
-      if (network().getGameState().hasWinner()) {
-        drawWinView(
-            _canvas,
-            this,
-            _width,
-            _height,
-            playerSprite!,
-            spriteIndex,
-            _imageIndex);
-        _winTime -= duration;
-        if (_winTime < 0) {
-          spriteIndex.clear();
-          _winTime = 10.0;
-          byteWorld.reset();
-          _powerupManager.reset();
-          network().getGameState().reset();
-          network().resetGameConnections();
-          _imageIndex.clearImageLoader(ImageIndex.WORLD_IMAGE_INDEX);
-          loader.resetToPlayerSelect();
-        }
-      } else {
-        drawKilledView(
-            _canvas,
-            this,
-            _width,
-            _height,
-            playerSprite!,
-            spriteIndex,
-            _imageIndex);
-      }
+    // Prioritize the win/scorescreen even if the local player died; otherwise show killed view.
+    if (_drawWinScreenIfNeeded(duration)) {
+    } else if (playerSprite != null) {
+      drawKilledView(
+          _canvas,
+          this,
+          _width,
+          _height,
+          playerSprite!,
+          spriteIndex,
+          _imageIndex);
     }
 
     spriteIndex.removePending();

@@ -363,7 +363,11 @@ class PeerWrapper {
             ..commanderSwitchFromClosedConnection = commanderId
             ..attachSingleTonUniqueDataReceipt());
         }
-      } else if (!loaderDone && id == oldCommanderId) {
+        // Only search for a replacement commander if the game hasn't already ended;
+        // REJECT_ENDED closes the commander link after attaching the winner state.
+      } else if (!loaderDone &&
+          id == oldCommanderId &&
+          !_network.gameState.hasWinner()) {
         log.info(
             "Commander $id dropped before ${this.id} finished joining; searching remaining peers for new commander.");
         _network.handleCommanderLostWhileJoining(id, connectionsCopy);

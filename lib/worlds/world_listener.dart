@@ -92,6 +92,13 @@ class WorldListener {
       CommanderGameReply reply = data.commanderGameReply;
       switch (reply.challengeReply) {
         case CommanderGameReply_ChallengeReply.REJECT_ENDED:
+          // Apply the commander's final GameState so the joiner can display the win screen.
+          if (reply.hasGameState()) {
+            _gameState.updateFromMap(reply.gameState);
+          }
+          hudMessages.display("Game has ended");
+          connection.close("Rejected by commander ${reply.challengeReply}");
+          return;
         case CommanderGameReply_ChallengeReply.REJECT_FULL:
           connection.close("Rejected by commander ${reply.challengeReply}");
           return;
@@ -172,6 +179,7 @@ class WorldListener {
     }
     if (_gameState.hasWinner()) {
       reply.challengeReply = CommanderGameReply_ChallengeReply.REJECT_ENDED;
+      reply.gameState = _gameState.gameStateProto;
       connection.sendSingleUpdate(updateReply);
       // Mark as closed.
       // TODO: We should not close connection here but rather allow the player to join next game.

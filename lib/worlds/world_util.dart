@@ -190,9 +190,11 @@ int _textSize = 40;
 void drawWinView(CanvasRenderingContext2D context,
     WormWorld world,
     int width, int height,
-    LocalPlayerSprite player, SpriteIndex spriteIndex, ImageIndex imageIndex) {
+    LocalPlayerSprite? player, SpriteIndex spriteIndex, ImageIndex imageIndex) {
 
-  if (player.inGame()) {
+  // Skip the win overlay while the local player is still alive/in-game;
+  // null player covers joiners rejected with REJECT_ENDED and killed local players.
+  if (player != null && player.inGame()) {
     return;
   }
   context.save();
@@ -202,7 +204,12 @@ void drawWinView(CanvasRenderingContext2D context,
   GameState gameState = world.network().getGameState();
   PlayerInfoProto? winner = gameState.playerInfoByConnectionId(gameState.gameStateProto.winnerPlayerId);
   if (winner == null) {
-    log.warning("Winner no longer in game, can't render scorescreen");
+    // Winner already left the game; render a clean fallback banner without spamming warnings.
+    context.font = 'bold ${_textSize}px "Trebuchet MS", Arial, sans-serif';
+    const String fallback = "Game Over!";
+    final double w = context.measureText(fallback).width;
+    _drawCartoonText(context, fallback, width / 2 - w / 2, height / 4,
+        fill: "#ffe04d", stroke: "#2b1600", strokeWidth: 6.5);
     context.restore();
     return;
   }
