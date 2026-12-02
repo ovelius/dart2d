@@ -214,31 +214,54 @@ void main() {
       final bool prevDisable = ConnectionFrameHandler.DISABLE_AUTO_ADJUST_FOR_TEST;
       ConnectionFrameHandler.DISABLE_AUTO_ADJUST_FOR_TEST = false;
       try {
-        // 1. Brief dip while still in HIGH tier -> network FPS stays at full 15!
+        // 1. Brief dip while still in HIGH tier -> network FPS stays at full MAX_FRAMERATE!
         gov.update(0.20, 42.0);
         expect(gov.tier, equals(QualityTier.high));
-        expect(gov.targetNetworkFrameRate(), equals(15));
+        expect(
+            gov.targetNetworkFrameRate(
+                minRate: ConnectionFrameHandler.MIN_FRAMERATE,
+                maxRate: ConnectionFrameHandler.MAX_FRAMERATE),
+            equals(ConnectionFrameHandler.MAX_FRAMERATE));
 
         // 2. Steps rendering down to MEDIUM, and lowering draw work keeps FPS ~46 ->
-        // network FPS STILL stays at full 15!
+        // network FPS STILL stays at full MAX_FRAMERATE!
         for (int i = 0; i < 8; i++) {
           gov.update(0.12, 46.0);
         }
         expect(gov.tier, equals(QualityTier.medium));
-        expect(gov.targetNetworkFrameRate(), equals(15),
-            reason: 'Draw detail should absorb moderate dips while keeping 15 Hz network FPS');
-        handler.reportFrameRates(60.0, gov.equivalentDrawFpsForNetwork());
-        expect(handler.currentFrameRate(), equals(15));
+        expect(
+            gov.targetNetworkFrameRate(
+                minRate: ConnectionFrameHandler.MIN_FRAMERATE,
+                maxRate: ConnectionFrameHandler.MAX_FRAMERATE),
+            equals(ConnectionFrameHandler.MAX_FRAMERATE),
+            reason:
+                'Draw detail should absorb moderate dips while keeping max network FPS');
+        handler.reportFrameRates(
+            60.0,
+            gov.equivalentDrawFpsForNetwork(
+                minRate: ConnectionFrameHandler.MIN_FRAMERATE,
+                maxRate: ConnectionFrameHandler.MAX_FRAMERATE));
+        expect(handler.currentFrameRate(),
+            equals(ConnectionFrameHandler.MAX_FRAMERATE));
 
         // 3. Even after dropping rendering to LOW, if FPS remains severely low (~22 FPS),
-        // PerformanceGovernor now lowers network FPS down to MIN_FRAMERATE (6 Hz)!
+        // PerformanceGovernor now lowers network FPS down to MIN_FRAMERATE!
         for (int i = 0; i < 15; i++) {
           gov.update(0.12, 22.0);
         }
         expect(gov.tier, equals(QualityTier.low));
-        expect(gov.targetNetworkFrameRate(), equals(6));
-        handler.reportFrameRates(60.0, gov.equivalentDrawFpsForNetwork());
-        expect(handler.currentFrameRate(), equals(6));
+        expect(
+            gov.targetNetworkFrameRate(
+                minRate: ConnectionFrameHandler.MIN_FRAMERATE,
+                maxRate: ConnectionFrameHandler.MAX_FRAMERATE),
+            equals(ConnectionFrameHandler.MIN_FRAMERATE));
+        handler.reportFrameRates(
+            60.0,
+            gov.equivalentDrawFpsForNetwork(
+                minRate: ConnectionFrameHandler.MIN_FRAMERATE,
+                maxRate: ConnectionFrameHandler.MAX_FRAMERATE));
+        expect(handler.currentFrameRate(),
+            equals(ConnectionFrameHandler.MIN_FRAMERATE));
 
         // 4. End-to-end live two-peer connection test: moderate Commander FPS dip (47 FPS)
         // lowers Commander visual tier to MEDIUM while keeping connection at 15 Hz,
@@ -261,7 +284,8 @@ void main() {
         }
 
         final ConnectionWrapper connToB = worldA.network().peer.connections['b']!;
-        expect(connToB.currentFrameRate(), equals(15));
+        expect(connToB.currentFrameRate(),
+            equals(ConnectionFrameHandler.MAX_FRAMERATE));
 
         worldA.drawFps().setFpsForTest(47.0);
         for (int i = 0; i < 8; i++) {
@@ -269,8 +293,10 @@ void main() {
           worldB.frameDraw(0.12);
         }
         expect(worldA.qualityTier, equals(QualityTier.medium));
-        expect(connToB.currentFrameRate(), equals(15),
-            reason: 'Connection stays at 15 Hz while Commander drops visual detail first');
+        expect(connToB.currentFrameRate(),
+            equals(ConnectionFrameHandler.MAX_FRAMERATE),
+            reason:
+                'Connection stays at max Hz while Commander drops visual detail first');
 
         worldA.drawFps().setFpsForTest(22.0);
         for (int i = 0; i < 20; i++) {
@@ -278,8 +304,10 @@ void main() {
           worldB.frameDraw(0.12);
         }
         expect(worldA.qualityTier, equals(QualityTier.low));
-        expect(connToB.currentFrameRate(), equals(6),
-            reason: 'Connection drops to 6 Hz once visuals are already LOW and FPS stays low');
+        expect(connToB.currentFrameRate(),
+            equals(ConnectionFrameHandler.MIN_FRAMERATE),
+            reason:
+                'Connection drops to MIN_FRAMERATE once visuals are already LOW and FPS stays low');
       } finally {
         ConnectionFrameHandler.DISABLE_AUTO_ADJUST_FOR_TEST = prevDisable;
       }

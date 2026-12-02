@@ -162,12 +162,34 @@ class Network {
     });
   }
 
+  Set<String> _lastReportedConnectionIds = <String>{};
+
+  bool _sameConnectionIdSet(Set<String> a, Set<String> b) =>
+      a.length == b.length && a.containsAll(b);
+
+  Set<String> _currentValidConnectionIds() => <String>{
+        for (final ConnectionWrapper c in safeActiveConnections().values)
+          if (c.isValidGameConnection()) c.id,
+      };
+
   _handleClientStatusData(String connectionId, ClientStatusData data) {
     /// Update the list of connections for this player.
     PlayerInfoProto? info = gameState.playerInfoByConnectionId(connectionId);
-    info?.fps = data.fps;
-    info?.connectionInfo.clear();
-    info?.connectionInfo.addAll(data.connectionInfo);
+    if (info == null) {
+      return;
+    }
+    final Set<String> previousIds = <String>{
+      for (final ConnectionInfoProto c in info.connectionInfo) c.id,
+    };
+    final Set<String> newIds = <String>{
+      for (final ConnectionInfoProto c in data.connectionInfo) c.id,
+    };
+    info.fps = data.fps;
+    info.connectionInfo.clear();
+    info.connectionInfo.addAll(data.connectionInfo);
+    if (isCommander() && !_sameConnectionIdSet(previousIds, newIds)) {
+      gameState.markAsUrgent();
+    }
   }
 
   /**
@@ -199,11 +221,21 @@ class Network {
         validKeys.add(key);
       }
     }
-    // Don't count our own id.
     if (!ignoreSelf) {
-      return _naturalOrderPeerId(validKeys);
+      return _selectBestCommanderCandidate(
+        [peer.id!, ...validKeys],
+        excludePeerId: gameState.gameStateProto.actingCommanderId,
+        requirePlayerInfo: false,
+        preferHigherFps: false,
+      );
     } else {
-      return _bestCommanderPeerId(validKeys);
+      return _selectBestCommanderCandidate(
+        validKeys,
+        excludePeerId: peer.id,
+        requirePlayerInfo: true,
+        preferHigherFps: true,
+        logSelection: true,
+      );
     }
   }
 
@@ -242,81 +274,100 @@ class Network {
     return info?.inGame ?? false;
   }
 
-  /**
-   * When the commander dies unexpectedly we need to make a collective decision on
-   * who will be the next commander. Prefer in-game peers over still-loading
-   * peers, then the reachable peer with the most confirmed peer-to-peer
-   * connections in GameState, breaking ties deterministically by natural order
-   * peerId.
-   */
-  String _naturalOrderPeerId(List<String> validKeys) {
-    String oldCommanderId = gameState.gameStateProto.actingCommanderId;
-    List<String> candidates = [peer.id!, ...validKeys];
-    String bestPeerKey = peer.id!;
-    bool bestReady = _isCandidateReadyToCommand(bestPeerKey);
-    int bestConnections = -1;
-    for (String candidateId in candidates) {
-      bool ready = _isCandidateReadyToCommand(candidateId);
-      int connCount = _countConfirmedPeerConnections(
-          candidateId, excludePeerId: oldCommanderId);
-      bool betterReady = ready && !bestReady;
-      bool sameReady = ready == bestReady;
-      if (betterReady ||
-          (sameReady && connCount > bestConnections) ||
-          (sameReady &&
-              connCount == bestConnections &&
-              candidateId.compareTo(bestPeerKey) < 0)) {
-        bestReady = ready;
-        bestConnections = connCount;
-        bestPeerKey = candidateId;
-      }
-    }
-    return bestPeerKey;
-  }
-
-  /**
-   * Select the best next commander when handing off command: prioritize
-   * in-game peers first, then the candidate with the most confirmed peer
-   * connections, breaking ties by highest FPS and then natural peerId order.
-   */
-  String? _bestCommanderPeerId(List<String> validKeys) {
+  /// Selects the best commander candidate from [candidateIds] using a
+  /// deterministic, step-by-step ranking order:
+  ///
+  /// 1. **In-game readiness**: candidates currently in-game
+  ///    ([_isCandidateReadyToCommand]) outrank still-loading candidates.
+  /// 2. **Mesh connectivity**: among equally ready candidates, prefer the one
+  ///    with the most confirmed mutual direct connections to other in-game peers
+  ///    (excluding [excludePeerId], e.g. a departing or dropped commander).
+  /// 3. **Frame rate (graceful handoff only)**: when [preferHigherFps] is true,
+  ///    break connectivity ties by highest reported `PlayerInfoProto.fps`.
+  /// 4. **Deterministic peer-ID tie-break**: break any remaining tie using
+  ///    [commanderIdOutranks] (lowest lexicographical peer ID wins).
+  ///
+  /// When [requirePlayerInfo] is true, candidates missing from `GameState` are
+  /// skipped (used during graceful handoff so command is never transferred to
+  /// a peer not yet in `GameState`). Returns `null` if no valid candidate
+  /// exists.
+  String? _selectBestCommanderCandidate(
+    List<String> candidateIds, {
+    required String? excludePeerId,
+    required bool requirePlayerInfo,
+    required bool preferHigherFps,
+    bool logSelection = false,
+  }) {
+    String? bestKey;
     bool bestReady = false;
-    bool hasAnyCandidate = false;
     int bestConnections = -1;
     double bestFps = -1;
-    String? bestKey = null;
-    for (String peerId in validKeys) {
-      PlayerInfoProto? info = gameState.playerInfoByConnectionId(peerId);
-      if (info == null) {
+
+    for (final String candidateId in candidateIds) {
+      final PlayerInfoProto? info = gameState.playerInfoByConnectionId(candidateId);
+      if (requirePlayerInfo && info == null) {
         continue;
       }
-      bool ready = info.inGame;
-      int connCount =
-          _countConfirmedPeerConnections(peerId, excludePeerId: peer.id);
-      bool betterReady = !hasAnyCandidate || (ready && !bestReady);
-      bool sameReady = hasAnyCandidate && (ready == bestReady);
-      bool betterConnections = sameReady && connCount > bestConnections;
-      bool tiedConnectionsBetterFps =
-          sameReady && connCount == bestConnections && info.fps > bestFps;
-      bool tiedBothBetterOrder = sameReady &&
-          connCount == bestConnections &&
-          info.fps == bestFps &&
-          bestKey != null &&
-          peerId.compareTo(bestKey) < 0;
-      if (betterReady ||
-          betterConnections ||
-          tiedConnectionsBetterFps ||
-          tiedBothBetterOrder) {
-        hasAnyCandidate = true;
+      final bool ready = _isCandidateReadyToCommand(candidateId);
+      final int connCount = _countConfirmedPeerConnections(
+        candidateId,
+        excludePeerId: excludePeerId,
+      );
+      final double fps = info?.fps ?? 0.0;
+
+      if (_outranksCommanderCandidate(
+        candidateId: candidateId,
+        ready: ready,
+        connCount: connCount,
+        fps: fps,
+        bestKey: bestKey,
+        bestReady: bestReady,
+        bestConnections: bestConnections,
+        bestFps: bestFps,
+        preferHigherFps: preferHigherFps,
+      )) {
+        bestKey = candidateId;
         bestReady = ready;
         bestConnections = connCount;
-        bestFps = info.fps;
-        bestKey = peerId;
+        bestFps = fps;
       }
     }
-    log.info(
-        "Identified ${bestKey} as best suitable commander with ${bestConnections} peer connections and fps ${bestFps}");
+
+    if (logSelection) {
+      log.info(
+          "Identified $bestKey as best suitable commander with $bestConnections peer connections and fps $bestFps");
+    }
     return bestKey;
+  }
+
+  bool _outranksCommanderCandidate({
+    required String candidateId,
+    required bool ready,
+    required int connCount,
+    required double fps,
+    required String? bestKey,
+    required bool bestReady,
+    required int bestConnections,
+    required double bestFps,
+    required bool preferHigherFps,
+  }) {
+    if (bestKey == null) {
+      return true;
+    }
+    // Step 1: In-game readiness.
+    if (ready != bestReady) {
+      return ready;
+    }
+    // Step 2: Most confirmed mutual peer connections.
+    if (connCount != bestConnections) {
+      return connCount > bestConnections;
+    }
+    // Step 3: Higher FPS (graceful handoff only).
+    if (preferHigherFps && fps != bestFps) {
+      return fps > bestFps;
+    }
+    // Step 4: Deterministic lexicographical peer-ID tie-breaker.
+    return commanderIdOutranks(candidateId, bestKey);
   }
 
   void resetGameConnections() {
@@ -420,7 +471,7 @@ class Network {
     }
     world.powerupManager()?.syncWithSpriteIndex();
     gameState.markAsUrgent();
-    for (ConnectionWrapper connection in connections.values) {
+    for (ConnectionWrapper connection in List.of(connections.values)) {
       if (connection.isActiveConnection()) {
         connection.sendSingleUpdate(
             StateUpdate()..gameState = gameState.gameStateProto);
@@ -504,7 +555,7 @@ class Network {
 
   bool consumeAcceptedCommandTransferFromIfStale(
       String peerId, String actingCommanderId) {
-    if (_acceptedCommandTransferFrom == peerId) {
+    if (_acceptedCommandTransferFrom != null) {
       if (actingCommanderId == _acceptedCommandTransferFrom) {
         return true;
       }
@@ -584,7 +635,7 @@ class Network {
     }
     // Probe non-commander peers with pings so silent non-servers can be rotated out.
     int activityMillis = new DateTime.now().millisecondsSinceEpoch - 3000;
-    for (ConnectionWrapper connection in connections.values) {
+    for (ConnectionWrapper connection in List.of(connections.values)) {
       if (connection.initialPongReceived()) {
         closeAbleNotServer.add(connection.id);
       }
@@ -851,6 +902,17 @@ class Network {
     } finally {
       _sendingCommandTransferTo = null;
     }
+    // Proactively inform other active peers of the chosen successor so they
+    // don't treat the new commander's first GameState as a split-commander
+    // conflict against us.
+    final GameStateProto handoffState = GameStateProto()
+      ..mergeFromMessage(gameState.gameStateProto)
+      ..actingCommanderId = connection.id;
+    for (ConnectionWrapper other in List.of(safeActiveConnections().values)) {
+      if (other.id != connection.id && other.isValidGameConnection()) {
+        other.sendSingleUpdate(StateUpdate()..gameState = handoffState);
+      }
+    }
     _slowCommandingFrames = 0;
     _slowTimerDurationSeconds = 0.0;
     log.info("Attempting to transfer command rule due to $reason");
@@ -1075,27 +1137,29 @@ class Network {
         }
       }
     }
+    final Set<String> currentConnectionIds = _currentValidConnectionIds();
+    final bool clientStatusChanged =
+        !_sameConnectionIdSet(_lastReportedConnectionIds, currentConnectionIds);
+    if (isCommander() && (keyFrame || clientStatusChanged) && peer.id != null) {
+      _handleClientStatusData(peer.id!, _createClientStatusData());
+      _lastReportedConnectionIds = currentConnectionIds;
+    }
     if (!isCommander()) {
       updates.stateUpdate.add(StateUpdate()
         ..keyState = _localKeyState.toKeyStateProto());
+      final String commanderId = gameState.gameStateProto.actingCommanderId;
+      if ((keyFrame || clientStatusChanged) &&
+          (recipientId == null || recipientId == commanderId)) {
+        updates.stateUpdate.add(StateUpdate()
+          ..clientStatusData = _createClientStatusData());
+        _lastReportedConnectionIds = currentConnectionIds;
+      }
     } else if (keyFrame || gameState.retrieveAndResetUrgentData()) {
       gameState
           .playerInfoByConnectionId(peer.id!)
           ?.fps = _drawFps.fps();
       updates.stateUpdate.add(StateUpdate()
         ..gameState = gameState.gameStateProto);
-    }
-    if (keyFrame) {
-      ClientStatusData clientData = _createClientStatusData();
-      if (isCommander()) {
-        _handleClientStatusData(peer.id!, clientData);
-      } else {
-        final String commanderId = gameState.gameStateProto.actingCommanderId;
-        if (recipientId == null || recipientId == commanderId) {
-          updates.stateUpdate.add(StateUpdate()
-            ..clientStatusData = clientData);
-        }
-      }
     }
   }
 

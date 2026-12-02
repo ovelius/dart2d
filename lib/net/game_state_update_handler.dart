@@ -1,4 +1,5 @@
 import 'package:dart2d/net/connection.dart';
+import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/network.dart';
 import 'package:dart2d/net/state_updates.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -107,12 +108,12 @@ class GameStateUpdateHandler {
         newGameState.actingCommanderId.isNotEmpty &&
         newGameState.actingCommanderId != _network.peer.id) {
       final String remoteCommanderId = newGameState.actingCommanderId;
-      if (remoteCommanderId.compareTo(_network.peer.id!) > 0) {
+      if (commanderIdOutranks(remoteCommanderId, _network.peer.id!)) {
         _network.demoteSplitCommanderTo(remoteCommanderId, newGameState);
         return;
       }
-      // Highest natural order wins: keep command and send our GameState back
-      // so the losing commander demotes itself.
+      // We outrank the remote commander: keep command and send our GameState
+      // back so the losing commander demotes itself.
       log.info(
           "Split-commander conflict (uuid=$localUuid): ${_network.peer.id} outranks $remoteCommanderId; keeping command.");
       connection.sendSingleUpdate(StateUpdate()
@@ -151,16 +152,17 @@ class GameStateUpdateHandler {
 
     // Relay-aware split-commander detection: if a non-commander client sees two
     // active commanders for the same match (matching gameUuid), deterministically
-    // pick the highest natural ID and relay its GameState to the loser so they
-    // converge even without a direct connection between the two commanders.
+    // pick the outranking commander via [commanderIdOutranks] and relay its
+    // GameState to the loser so they converge even without a direct link.
     final String localUuid = _network.gameState.gameStateProto.gameUuid;
     final bool sameMatchUuid =
         localUuid.isNotEmpty && localUuid == newGameState.gameUuid;
     if (isCompetingCommander &&
         sameMatchUuid &&
         oldCommanderConn != null &&
-        oldCommanderConn.isActiveConnection()) {
-      if (connection.id.compareTo(oldCommanderId) > 0) {
+        oldCommanderConn.isActiveConnection() &&
+        !oldCommanderConn.hasSendFailures()) {
+      if (commanderIdOutranks(connection.id, oldCommanderId)) {
         log.info(
             "Relay split-commander resolution (uuid=$localUuid): ${connection.id} outranks $oldCommanderId; notifying $oldCommanderId.");
         oldCommanderConn.sendSingleUpdate(StateUpdate()

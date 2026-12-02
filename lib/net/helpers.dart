@@ -6,6 +6,12 @@ import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart' show Logger, Level, LogRecord;
 import 'dart:core';
 
+/// Deterministic tie-breaker for commander election and split-commander
+/// resolution: returns `true` when [candidateId] outranks [currentId]
+/// (lowest lexicographical peer ID wins).
+bool commanderIdOutranks(String candidateId, String currentId) =>
+    candidateId.compareTo(currentId) < 0;
+
 @Singleton(scope: 'world')
 class PacketListenerBindings {
   Map<StateUpdate_Update, List<dynamic>> _handlers = {};

@@ -113,6 +113,7 @@ void main() {
     connection.negotiator.onIceCandidate(null);
 
     connection.restartIceWithTurn();
+    connection.negotiator.sdpReceived("restart_sdp", "offer");
 
     expect(testConnection.setConfigurations, 1);
 
@@ -127,6 +128,8 @@ void main() {
       ..candidates.add("candidate2"));
 
     expect(iceRestartProto, WebRtcDanceProto()
+      ..sdp = "restart_sdp"
+      ..sdpType = "offer"
       ..candidates.add("candidate3")
       ..candidates.add("candidate4"));
   });
@@ -483,10 +486,11 @@ void main() {
     expect(handler.currentFrameRate(), ConnectionFrameHandler.MIN_FRAMERATE);
 
     handler.reportFrameRates(98.0, 30.0);
-    expect(handler.currentFrameRate(), 7);
+    expect(handler.currentFrameRate(),
+        (0.5 * ConnectionFrameHandler.MAX_FRAMERATE).toInt());
 
     handler.reportFrameRates(98.0, 25.0);
-    expect(handler.currentFrameRate(), 6);
+    expect(handler.currentFrameRate(), ConnectionFrameHandler.MIN_FRAMERATE);
   });
 
   test('SendFailures_toleratesAtLeastTwoSecondsBeforeClosing', () {

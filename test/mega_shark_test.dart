@@ -198,7 +198,7 @@ void main() {
       world.addSprite(shark);
 
       expect(shark.size.x, greaterThan(LocalPlayerSprite.DEFAULT_PLAYER_SIZE.x));
-      expect(shark.health, equals(LocalPlayerSprite.MAX_HEALTH));
+      expect(shark.health, equals(HunterSharkProjectile.BASE_HEALTH));
       expect(shark.explodeAfter, closeTo(60.0, 0.01));
 
       // Frame 1 (bare eyes) while sunglasses slide down (50% longer intro).
@@ -345,7 +345,7 @@ void main() {
       );
       expect(singleDart.shouldDamageTarget(shark), isTrue);
       singleDart.collide(shark, null, null);
-      expect(shark.health, equals(92));
+      expect(shark.health, equals(HunterSharkProjectile.BASE_HEALTH - 8));
       expect(shark.remove, isFalse);
       expect(singleDart.remove, isTrue);
 
@@ -357,10 +357,10 @@ void main() {
       );
       expect(ownShot.shouldDamageTarget(shark), isTrue);
       ownShot.collide(shark, null, null);
-      expect(shark.health, equals(37));
+      expect(shark.health, equals(HunterSharkProjectile.BASE_HEALTH - 63));
       expect(shark.remove, isFalse);
 
-      final Hyper ownHyper = Hyper.createWithOwner(world, owner, 55, owner.gun);
+      final Hyper ownHyper = Hyper.createWithOwner(world, owner, 90, owner.gun);
       ownHyper.collide(shark, null, null);
       expect(shark.health, equals(0));
       expect(shark.remove, isTrue);

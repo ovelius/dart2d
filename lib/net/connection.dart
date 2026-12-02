@@ -650,6 +650,8 @@ class ConnectionWrapper {
     return _opened && !closed && _dataChannel != null && _rtcConnection != null;
   }
 
+  bool hasSendFailures() => _sendFailures > 0;
+
   bool wasOpen() => _opened;
 
   bool isClosedConnection() {

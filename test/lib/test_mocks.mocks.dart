@@ -915,6 +915,70 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
           as Map<String, _i9.ConnectionWrapper>);
 
   @override
+  bool isRejectedFullCommander(String? commanderId) =>
+      (super.noSuchMethod(
+            Invocation.method(#isRejectedFullCommander, [commanderId]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  void disconnectFromFullGamePeers(_i12.GameStateProto? fullState) =>
+      super.noSuchMethod(
+        Invocation.method(#disconnectFromFullGamePeers, [fullState]),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  bool isSendingCommandTransferTo(String? peerId) =>
+      (super.noSuchMethod(
+            Invocation.method(#isSendingCommandTransferTo, [peerId]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  bool consumeAcceptedCommandTransferFromIfStale(
+    String? peerId,
+    String? actingCommanderId,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#consumeAcceptedCommandTransferFromIfStale, [
+              peerId,
+              actingCommanderId,
+            ]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  void reportNetworkEvent(String? action) => super.noSuchMethod(
+    Invocation.method(#reportNetworkEvent, [action]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void completePendingCommandTransferIfMatched() => super.noSuchMethod(
+    Invocation.method(#completePendingCommandTransferIfMatched, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void demoteSplitCommanderTo(
+    String? winnerCommanderId,
+    _i12.GameStateProto? winningState,
+  ) => super.noSuchMethod(
+    Invocation.method(#demoteSplitCommanderTo, [
+      winnerCommanderId,
+      winningState,
+    ]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   bool hasJoinableGame() =>
       (super.noSuchMethod(
             Invocation.method(#hasJoinableGame, []),
@@ -3635,6 +3699,12 @@ class MockGameState extends _i1.Mock implements _i5.GameState {
     _i12.PlayerInfoProto? info,
   ) => super.noSuchMethod(
     Invocation.method(#removeOwnedProjectilesForPlayer, [world, info]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void ensureGameUuid() => super.noSuchMethod(
+    Invocation.method(#ensureGameUuid, []),
     returnValueForMissingStub: null,
   );
 
