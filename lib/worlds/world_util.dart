@@ -245,6 +245,7 @@ class _ScoreRowData {
   final double iconW;
   final double rowH;
   final bool isLocalPlayer;
+  final bool isCommander;
 
   _ScoreRowData({
     required this.info,
@@ -256,6 +257,7 @@ class _ScoreRowData {
     required this.iconW,
     required this.rowH,
     required this.isLocalPlayer,
+    required this.isCommander,
   });
 }
 
@@ -300,6 +302,29 @@ void drawKingCrown(
     context.arc(gx, -4.0, 1.5, 0, pi * 2);
     context.fill();
   }
+  context.restore();
+}
+
+void _drawCommanderBadge(CanvasRenderingContext2D context, double cx, double cy) {
+  context.save();
+  // Small circular teal-blue commander emblem with a gold star/chevron inside.
+  context.fillStyle = "#1f6feb".toJS;
+  context.strokeStyle = "#161b24".toJS;
+  context.lineWidth = 1.6;
+  context.beginPath();
+  context.arc(cx, cy, 7.2, 0, pi * 2);
+  context.fill();
+  context.stroke();
+
+  context.strokeStyle = "#ffd94a".toJS;
+  context.lineWidth = 2.0;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  context.moveTo(cx - 3.6, cy + 1.4);
+  context.lineTo(cx, cy - 2.6);
+  context.lineTo(cx + 3.6, cy + 1.4);
+  context.stroke();
   context.restore();
 }
 
@@ -354,7 +379,7 @@ void drawPlayerStats(
         : 0;
     final bool isCommander =
         gameState.gameStateProto.actingCommanderId == info.connectionId;
-    final String nameText = "${info.name}${isCommander ? " *" : ""}";
+    final String nameText = info.name;
     final String scoreText = "${info.score}";
     final String deathsText = "${info.deaths}";
     final String pingText;
@@ -366,7 +391,11 @@ void drawPlayerStats(
     }
     final double iconW = sprite != null ? sprite.size.x * spriteScale : defaultIconW;
     final double rowH = (sprite != null ? sprite.size.y * spriteScale : defaultRowH) + rowPadY * 2;
-    final double nameW = iconW + 10.0 + context.measureText(nameText).width.toDouble();
+    const double commanderBadgeSpace = 20.0;
+    final double nameW = iconW +
+        10.0 +
+        context.measureText(nameText).width.toDouble() +
+        (isCommander ? commanderBadgeSpace : 0.0);
     final double scoreW = context.measureText(scoreText).width.toDouble();
     final double deathsW = context.measureText(deathsText).width.toDouble();
     final double pingW = context.measureText(pingText).width.toDouble();
@@ -387,6 +416,7 @@ void drawPlayerStats(
       iconW: iconW,
       rowH: rowH,
       isLocalPlayer: localPeerId != null && info.connectionId == localPeerId,
+      isCommander: isCommander,
     ));
   }
 
@@ -482,6 +512,11 @@ void drawPlayerStats(
 
     _drawCartoonText(context, row.nameText, colPlayerX + row.iconW + 10.0, textBaselineY,
         fill: rowColor, strokeWidth: 3.5);
+    if (row.isCommander) {
+      final double nameTextW = context.measureText(row.nameText).width.toDouble();
+      _drawCommanderBadge(
+          context, colPlayerX + row.iconW + 10.0 + nameTextW + 11.0, rowCenterY);
+    }
 
     final double scoreW = context.measureText(row.scoreText).width.toDouble();
     _drawCartoonText(context, row.scoreText, colScoreCenterX - scoreW / 2, textBaselineY,
