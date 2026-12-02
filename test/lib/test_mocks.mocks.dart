@@ -2823,6 +2823,15 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
           as bool);
 
   @override
+  bool get forceTurnRelayOnly =>
+      (super.noSuchMethod(
+            Invocation.getter(#forceTurnRelayOnly),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   bool get usesTurn =>
       (super.noSuchMethod(
             Invocation.getter(#usesTurn),

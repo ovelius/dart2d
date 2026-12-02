@@ -56,7 +56,9 @@ class WorldListener {
     });
     _packetListenerBindings.bindHandler(StateUpdate_Update.clientEnter, (ConnectionWrapper c, StateUpdate data) {
       if (!_network.isCommander()) {
-        log.info("Ignoring clientEnter from ${c.id} because we are not commander.");
+        log.info(
+            "Not commander; ignoring clientEnter from ${c.id} and forwarding current GameState (commander=${_gameState.gameStateProto.actingCommanderId}).");
+        _forwardActualCommanderState(c);
         return;
       }
       GameState game = _gameState;
@@ -119,6 +121,16 @@ class WorldListener {
     }
   }
 
+  /// Replies to a stale clientEnter / clientConnect with our current GameState
+  /// so the joining peer learns the actual actingCommanderId instead of looping.
+  void _forwardActualCommanderState(ConnectionWrapper connection) {
+    if (_network.pendingCommandTransfer() == null && _gameState.hasCommander()) {
+      connection.sendSingleUpdate(StateUpdate()
+        ..gameState = _gameState.gameStateProto
+        ..attachUniqueDataReceipt(connection));
+    }
+  }
+
   _handleClientConnect(ConnectionWrapper connection, StateUpdate data) {
     ClientPlayerSpec spec = data.clientPlayerSpec;
     CommanderGameReply reply = CommanderGameReply();
@@ -130,7 +142,9 @@ class WorldListener {
       return;
     }
     if (!_network.isCommander() || _network.pendingCommandTransfer() != null) {
-      log.info("Ignoring client connect from ${connection.id} while not active commander.");
+      log.info(
+          "Not active commander; ignoring client connect from ${connection.id} and forwarding current GameState (commander=${_gameState.gameStateProto.actingCommanderId}).");
+      _forwardActualCommanderState(connection);
       return;
     }
     final PlayerInfoProto? existingInfo =

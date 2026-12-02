@@ -293,7 +293,10 @@ class RtcConnectionFactory extends ConnectionFactory {
    * Try to connect to a remote peer.
    */
   connectTo(ConnectionWrapper wrapper, Negotiator negotiator) {
-    RTCPeerConnection connection = new RTCPeerConnection(getRtcConfiguration());
+    final RTCConfiguration config = wrapper.forceTurnRelayOnly
+        ? getRtcConfigurationWithTurn(relayOnly: true)
+        : getRtcConfiguration();
+    RTCPeerConnection connection = new RTCPeerConnection(config);
     _addConnectionListeners(wrapper, connection);
     RTCDataChannelInit init = RTCDataChannelInit(ordered: false, maxRetransmits: 0);
     RTCDataChannel channel = connection.createDataChannel('dart2d', init);
@@ -329,7 +332,10 @@ class RtcConnectionFactory extends ConnectionFactory {
   createInboundConnection(ConnectionWrapper wrapper,
       Negotiator negotiator, WebRtcDanceProto proto) {
     // Create a local peer object.
-    RTCPeerConnection connection = new RTCPeerConnection(getRtcConfiguration());
+    final RTCConfiguration config = wrapper.forceTurnRelayOnly
+        ? getRtcConfigurationWithTurn(relayOnly: true)
+        : getRtcConfiguration();
+    RTCPeerConnection connection = new RTCPeerConnection(config);
     _addConnectionListeners(wrapper, connection);
     // We expect there to be a datachannel available here eventually.
     connection.ondatachannel = (RTCDataChannelEvent e) {

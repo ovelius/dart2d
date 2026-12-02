@@ -17,14 +17,18 @@ import 'dart:core';
 import 'helpers.dart';
 
 
-List<RTCIceServer> _getIceWithTurn() => [RTCIceServer(urls:'stun:turn.goog'.toJS),
+List<RTCIceServer> getTurnIceServers() => [RTCIceServer(urls:'stun:turn.goog'.toJS),
   // These are free tier credentials from https://www.expressturn.com/#dashboard
   // anyone can sign up an get these, don't bother to steal them.
   RTCIceServer(urls: "turn:free.expressturn.com".toJS,
       username: "efT66RHD29KTGKVBBS", credential:"up2bRVNNAV1euOlX")];
 
-RTCConfiguration _getRtcConfigurationWithTurn() {
-  return RTCConfiguration(iceServers: _getIceWithTurn().toJS);
+RTCConfiguration getRtcConfigurationWithTurn({bool relayOnly = false}) {
+  return relayOnly
+      ? RTCConfiguration(
+          iceServers: getTurnIceServers().toJS,
+          iceTransportPolicy: 'relay')
+      : RTCConfiguration(iceServers: getTurnIceServers().toJS);
 }
 
 class ConnectionWrapper {
@@ -60,7 +64,8 @@ class ConnectionWrapper {
   String _iceConnectionState = 'new';
 
   bool get isOfferer => _isOfferer;
-  bool get usesTurn => _usesTurn;
+  bool get forceTurnRelayOnly => _configParams.getBool(ConfigParam.TURN_RELAY_ONLY);
+  bool get usesTurn => _usesTurn || forceTurnRelayOnly;
   String get iceConnectionState => _iceConnectionState;
 
   void markAsOfferer() {
@@ -401,7 +406,8 @@ class ConnectionWrapper {
 
   void restartIceWithTurn() {
     negotiator.restartingIce();
-    _rtcConnection!.setConfiguration(_getRtcConfigurationWithTurn());
+    _rtcConnection!.setConfiguration(
+        getRtcConfigurationWithTurn(relayOnly: forceTurnRelayOnly));
     // This is a legacy ICE restart flow.
     RTCOfferOptions options = RTCOfferOptions(iceRestart: true);
     _rtcConnection!.createOffer(options).toDart.then((desc) {
@@ -653,13 +659,13 @@ class ConnectionWrapper {
     // Timed out waiting to become open.
     if (!_opened) {
       if (_connectionStats.OpenTimeout(
-          usesTurn: _usesTurn,
+          usesTurn: usesTurn,
           turnCandidateGathered: negotiator.turnCandidateGathered)) {
         return true;
         // Try to save ourselves with TURN.
       } else if (_isOfferer &&
           _connectionStats.isIceRestartTime() &&
-          !_usesTurn &&
+          !usesTurn &&
           _rtcConnection?.remoteDescription != null) {
         // Only the offerer triggers TURN ICE restart to avoid glare and redundant relays.
         // TODO: Consider enabling TURN ICE restart on both ends in the future.

@@ -12,6 +12,7 @@ enum ConfigParam {
   BLOOD,
   SANDBOX,
   MAX_QUALITY,
+  TURN_RELAY_ONLY,
 }
 
 @Singleton(scope: 'world')
@@ -33,6 +34,8 @@ class ConfigParams {
     ConfigParam.SANDBOX: "sandbox",
     // Bypass device-specific quality tier & resolution caps (e.g. iOS).
     ConfigParam.MAX_QUALITY: "max_quality",
+    // Force all WebRTC PeerConnections to be created with TURN and relay-only ICE policy (testing).
+    ConfigParam.TURN_RELAY_ONLY: "turn_relay_only",
   };
   static Map<ConfigParam, dynamic> _defaults = {
     ConfigParam.MAX_FRAGS: 10,
@@ -45,6 +48,7 @@ class ConfigParams {
     ConfigParam.MAX_NETWORK_FRAMERATE: -1,
     ConfigParam.SANDBOX: false,
     ConfigParam.MAX_QUALITY: false,
+    ConfigParam.TURN_RELAY_ONLY: false,
   };
 
   late Map<String, List<String>> _uriParams;

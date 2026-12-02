@@ -8,6 +8,7 @@ import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/peer.dart';
 import 'package:dart2d/net/state_updates.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
+import 'package:dart2d/util/config_params.dart';
 import 'package:dart2d/worlds/loader.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:test/test.dart';
@@ -218,6 +219,29 @@ void main() {
       final String relayMsg =
           world.loader.buildConnectingStatusMessage(1, '1 peer online');
       expect(relayMsg, contains('TURN relay locked in'));
+    });
+
+    test('ConfigParam.TURN_RELAY_ONLY builds relay-only TURN configuration and marks connection usesTurn', () async {
+      final ConfigParams params = ConfigParams({'turn_relay_only': ['true']});
+      expect(params.getBool(ConfigParam.TURN_RELAY_ONLY), isTrue);
+      expect(ConfigParams({}).getBool(ConfigParam.TURN_RELAY_ONLY), isFalse);
+
+      final RTCConfiguration relayConfig = getRtcConfigurationWithTurn(relayOnly: true);
+      expect(relayConfig.iceTransportPolicy, equals('relay'));
+      expect(relayConfig.iceServers.toDart, isNotEmpty);
+
+      final WormWorld world = await createTestWorld('tr1');
+      final ConnectionWrapper conn = ConnectionWrapper(
+        world.network(),
+        world.hudMessages,
+        'tr2',
+        world.packetListenerBindings,
+        params,
+        ConnectionFrameHandler(params),
+        const Clock(),
+      );
+      expect(conn.forceTurnRelayOnly, isTrue);
+      expect(conn.usesTurn, isTrue);
     });
   });
 }

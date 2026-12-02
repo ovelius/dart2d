@@ -815,4 +815,94 @@ void main() {
         equals('a'));
     expect(worldA.network().getGameState().isInGame('b'), isFalse);
   });
+
+  test('Non-commander receiving clientEnter forwards actual GameState so joiner learns new commander', () async {
+    expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Received offer from peer that has connection");
+    WormWorld worldA = await createTestWorld('a');
+    WormWorld worldB = await createTestWorld('b');
+    worldA.startAsServer('nameA');
+    worldB.connectTo('a', 'nameB');
+    worldB.network().getServerConnection()!.sendClientEnter();
+    for (int i = 0; i < 12; i++) {
+      worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+
+    // Create joiner C pointed at A, then transfer command from A to B while C
+    // is not yet connected to B.
+    WormWorld worldC = await createTestWorld(
+      'c',
+      setPlayerImage: true,
+      selectMap: false,
+      completeLoader: false,
+      initByteWorld: false,
+    );
+    worldC.network().peer.connectTo('a');
+    for (int i = 0; i < 4; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+    worldC.network().getGameState().gameStateProto.actingCommanderId = 'a';
+
+    // A steps down to B.
+    expect(worldA.network().transferCommander('tab backgrounded'), isTrue);
+    for (int i = 0; i < 6; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+    }
+    expect(worldA.network().isCommander(), isFalse);
+    expect(worldB.network().isCommander(), isTrue);
+
+    // C sends stale clientEnter to A; A must forward GameState(actingCommanderId='b').
+    final ConnectionWrapper cToA = worldC.network().peer.connections['a']!;
+    cToA.sendClientEnter();
+    worldA.frameDraw(0.05);
+    worldC.frameDraw(0.05);
+
+    expect(worldC.network().getGameState().gameStateProto.actingCommanderId,
+        equals('b'));
+  });
+
+  test('Non-commander receiving clientConnect forwards actual GameState so joiner redirects to new commander', () async {
+    expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("Not parsing gamestate from");
+    WormWorld worldA = await createTestWorld('a');
+    WormWorld worldB = await createTestWorld('b');
+    worldA.startAsServer('nameA');
+    worldB.connectTo('a', 'nameB');
+    worldB.network().getServerConnection()!.sendClientEnter();
+    for (int i = 0; i < 12; i++) {
+      worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+
+    WormWorld worldC = await createTestWorld(
+      'c',
+      setPlayerImage: true,
+      selectMap: false,
+      completeLoader: false,
+      initByteWorld: false,
+    );
+    final ConnectionWrapper cToA = worldC.network().peer.connectTo('a');
+    worldC.network().getGameState().gameStateProto.actingCommanderId = 'a';
+
+    // A transfers command to B.
+    expect(worldA.network().transferCommander('tab backgrounded'), isTrue);
+    for (int i = 0; i < 6; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+    }
+    expect(worldA.network().isCommander(), isFalse);
+
+    // C sends clientConnect to A; A must forward GameState(actingCommanderId='b').
+    cToA.connectToGame('nameC', 0);
+    worldA.frameDraw(0.05);
+    worldC.frameDraw(0.05);
+
+    expect(worldC.network().getGameState().gameStateProto.actingCommanderId,
+        equals('b'));
+  });
 }
