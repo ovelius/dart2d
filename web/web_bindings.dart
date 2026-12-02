@@ -371,6 +371,7 @@ class RtcConnectionFactory extends ConnectionFactory {
     wrapper.setRtcConnection(connection);
 
     connection.oniceconnectionstatechange = (Event _) {
+      wrapper.setIceConnectionState(connection.iceConnectionState);
       if (connection.iceConnectionState == "checking") {
         // Do nothing...
       } else if (connection.iceConnectionState == "connected") {

@@ -31,6 +31,9 @@ class PacketListenerBindings {
 class ConnectionStats {
   // How long until connection attempt times out.
   static const Duration OPEN_TIMEOUT = const Duration(seconds: 6);
+  // Immediate extension once TURN is activated so relay gathering has room on slow networks.
+  static const Duration TURN_ACTIVATION_EXTENSION = const Duration(seconds: 4);
+  // Additional extension once TURN relay candidates are gathered (sign of progress).
   static const Duration TURN_CANDIDATE_EXTENSION = const Duration(seconds: 4);
   // When we should attempt to restart with ICE.
   static const Duration ICE_RESTART_TIME = const Duration(seconds: 5);
@@ -65,10 +68,16 @@ class ConnectionStats {
     _openTime = _clock.now();
   }
 
-  bool OpenTimeout({bool turnCandidateGathered = false}) {
-    final Duration timeout = turnCandidateGathered
-        ? ConnectionStats.OPEN_TIMEOUT + ConnectionStats.TURN_CANDIDATE_EXTENSION
-        : ConnectionStats.OPEN_TIMEOUT;
+  bool OpenTimeout({bool usesTurn = false, bool turnCandidateGathered = false}) {
+    Duration timeout = ConnectionStats.OPEN_TIMEOUT;
+    // Extend immediately when TURN activates so relay gathering doesn't race the 6s timeout.
+    if (usesTurn) {
+      timeout += ConnectionStats.TURN_ACTIVATION_EXTENSION;
+    }
+    // Extend again once a relay candidate is gathered as a sign of forward progress.
+    if (turnCandidateGathered) {
+      timeout += ConnectionStats.TURN_CANDIDATE_EXTENSION;
+    }
     return _attemptOpenTime.add(timeout).isBefore(_clock.now());
   }
 

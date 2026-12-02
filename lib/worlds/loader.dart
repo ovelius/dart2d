@@ -5,6 +5,7 @@ import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/net/net.dart';
+import 'package:dart2d/net/negotiator.dart';
 import 'package:dart2d/util/fps_counter.dart';
 import 'package:dart2d/worlds/byteworld.dart';
 import 'package:dart2d/worlds/worlds.dart';
@@ -301,14 +302,43 @@ class Loader {
         ? "No other peers online yet"
         : "$onlineCount ${onlineCount == 1 ? 'peer' : 'peers'} online";
     if (!_network.hasOpenConnection() && !_peerWrapper.connectionsExhausted()) {
-      final int tryingCount = _peerWrapper.connections.length;
       setState(LoaderState.CONNECTING_TO_PEER,
-          "$peerLabel · Connecting ($tryingCount/$onlineCount)...");
+          buildConnectingStatusMessage(onlineCount, peerLabel));
       return;
     }
     if (!_imageIndex.finishedLoadingImages()) {
       _loadImagesStage(duration);
     }
+  }
+
+  String buildConnectingStatusMessage(int onlineCount, String peerLabel) {
+    final int tryingCount = _peerWrapper.connections.length;
+    if (tryingCount == 0) {
+      return "$peerLabel · Scouting peers & spinning up WebRTC...";
+    }
+    final ConnectionWrapper conn = _peerWrapper.connections.values.firstWhere(
+      (ConnectionWrapper c) => !c.closed,
+      orElse: () => _peerWrapper.connections.values.first,
+    );
+    final String countTag = "$tryingCount/$onlineCount";
+    final String ice = conn.iceConnectionState;
+    final IceState negState = conn.negotiator.iceState;
+    if (conn.usesTurn && conn.negotiator.turnCandidateGathered) {
+      return "$peerLabel ($countTag) · TURN relay locked in for ${conn.id}! [ICE:$ice]";
+    }
+    if (conn.usesTurn) {
+      return "$peerLabel ($countTag) · Direct path blocked — summoning TURN relay for ${conn.id} [ICE:$ice]...";
+    }
+    if (ice == 'checking') {
+      return "$peerLabel ($countTag) · ICE checking P2P tunnels with ${conn.id} [ICE:$ice]...";
+    }
+    if (negState == IceState.GATHER_COMPLETED) {
+      return "$peerLabel ($countTag) · SDP & ICE candidates swapped with ${conn.id} [ICE:$ice]...";
+    }
+    if (conn.isOfferer) {
+      return "$peerLabel ($countTag) · Sending WebRTC OFFER to ${conn.id} (ICE:$ice)...";
+    }
+    return "$peerLabel ($countTag) · Answering WebRTC OFFER from ${conn.id} (ICE:$ice)...";
   }
 
   /**

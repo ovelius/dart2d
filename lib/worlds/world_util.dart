@@ -81,6 +81,104 @@ void drawControlHelper(CanvasRenderingContext2D context, num controlHelperTime,
   }
 }
 
+void _drawHeaderPlayerIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
+  ctx.save();
+  ctx.fillStyle = "#c8d6e5".toJS;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 4.0, 3.8, 0, pi * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy + 6.5, 6.5, pi, pi * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+void _drawHeaderStarIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
+  ctx.save();
+  ctx.fillStyle = "#ffd94a".toJS;
+  ctx.strokeStyle = "#2b1600".toJS;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  const int points = 5;
+  const double outerR = 8.0;
+  const double innerR = 3.6;
+  for (int i = 0; i < points * 2; i++) {
+    final double r = i.isEven ? outerR : innerR;
+    final double angle = -pi / 2 + i * pi / points;
+    final double px = cx + cos(angle) * r;
+    final double py = cy + sin(angle) * r;
+    if (i == 0) {
+      ctx.moveTo(px, py);
+    } else {
+      ctx.lineTo(px, py);
+    }
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+void _drawHeaderDeathIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
+  ctx.save();
+  // Small cartoon skull / crossbones silhouette.
+  ctx.fillStyle = "#ff7b7b".toJS;
+  ctx.strokeStyle = "#2b0d0d".toJS;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 1.5, 6.0, 0, pi * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Eye sockets.
+  ctx.fillStyle = "#2b0d0d".toJS;
+  ctx.beginPath();
+  ctx.arc(cx - 2.2, cy - 2.0, 1.3, 0, pi * 2);
+  ctx.arc(cx + 2.2, cy - 2.0, 1.3, 0, pi * 2);
+  ctx.fill();
+  // Jaw teeth bar.
+  ctx.fillStyle = "#ff7b7b".toJS;
+  ctx.fillRect(cx - 3.0, cy + 3.2, 6.0, 3.0);
+  ctx.restore();
+}
+
+void _drawHeaderPingIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
+  ctx.save();
+  ctx.fillStyle = "#7ee787".toJS;
+  const double barW = 3.0;
+  const double gap = 2.0;
+  final double startX = cx - (barW * 3 + gap * 2) / 2;
+  final double baseY = cy + 6.5;
+  for (int i = 0; i < 3; i++) {
+    final double barH = 4.5 + i * 3.5;
+    ctx.fillRect(startX + i * (barW + gap), baseY - barH, barW, barH);
+  }
+  ctx.restore();
+}
+
+class _ScoreRowData {
+  final PlayerInfoProto info;
+  final Sprite? sprite;
+  final String nameText;
+  final String scoreText;
+  final String deathsText;
+  final String pingText;
+  final double iconW;
+  final double rowH;
+  final bool isLocalPlayer;
+
+  _ScoreRowData({
+    required this.info,
+    required this.sprite,
+    required this.nameText,
+    required this.scoreText,
+    required this.deathsText,
+    required this.pingText,
+    required this.iconW,
+    required this.rowH,
+    required this.isLocalPlayer,
+  });
+}
+
 void drawPlayerStats(
     CanvasRenderingContext2D context,
     WormWorld world,
@@ -92,95 +190,179 @@ void drawPlayerStats(
   GameState gameState = world.network().gameState;
   List<PlayerInfoProto> infoList = world.network().gameState.playerInfoList();
   Map<String, ConnectionWrapper> connections = world.network().safeActiveConnections();
+  final String? localPeerId = world.network().getPeer().getId();
   infoList.sort((PlayerInfoProto info1, PlayerInfoProto info2) {
-    // TODO compare death numbers?
-    return info2.score.compareTo(info1.score);
+    final int scoreCmp = info2.score.compareTo(info1.score);
+    if (scoreCmp != 0) return scoreCmp;
+    return info1.deaths.compareTo(info2.deaths);
   });
 
-  double spriteScale = 1.5;
-  int fontSize = 20;
+  if (infoList.isEmpty) {
+    return;
+  }
+
+  const double spriteScale = 1.4;
+  const int fontSize = 18;
+  const double headerH = 30.0;
+  const double colGap = 18.0;
+  const double padX = 22.0;
+  const double padY = 16.0;
+  const double rowPadY = 4.0;
 
   context.save();
   context.font = 'bold ${fontSize}px "Trebuchet MS", Arial, sans-serif';
 
-  // Build rows first so we can draw a clean cartoon scoreboard panel behind them.
-  List<String> labels = [];
-  List<Sprite?> sprites = [];
-  List<double> rowHeights = [];
-  List<double> iconWidths = [];
-  double maxRowW = 0.0;
-  double totalH = 0.0;
   final double defaultIconW = LocalPlayerSprite.DEFAULT_PLAYER_SIZE.x * spriteScale;
   final double defaultRowH = LocalPlayerSprite.DEFAULT_PLAYER_SIZE.y * spriteScale;
 
+  double maxPlayerColW = 60.0;
+  double maxScoreColW = 36.0;
+  double maxDeathsColW = 36.0;
+  double maxPingColW = 54.0;
+  double totalRowsH = 0.0;
+
+  final List<_ScoreRowData> rows = [];
   for (int i = 0; i < infoList.length; i++) {
     PlayerInfoProto info = infoList[i];
     Sprite? sprite = spriteIndex[info.spriteId];
-    int latency = connections.containsKey(info.connectionId) ? connections[info.connectionId]!.expectedLatency().inMilliseconds : 0;
-    String text;
-    if (netIssue && gameState.gameStateProto.actingCommanderId == info.connectionId) {
-      Random r = new Random();
-      text = "${info.score} ${info.name} ${r.nextBool() ? "?" : "!"}${r.nextBool() ? "?" : "!"}${r.nextBool() ? "?" : "!"} ms *";
+    int latency = connections.containsKey(info.connectionId)
+        ? connections[info.connectionId]!.expectedLatency().inMilliseconds
+        : 0;
+    final bool isCommander =
+        gameState.gameStateProto.actingCommanderId == info.connectionId;
+    final String nameText = "${info.name}${isCommander ? " *" : ""}";
+    final String scoreText = "${info.score}";
+    final String deathsText = "${info.deaths}";
+    final String pingText;
+    if (netIssue && isCommander) {
+      Random r = Random();
+      pingText = "${r.nextBool() ? "?" : "!"}${r.nextBool() ? "?" : "!"}${r.nextBool() ? "?" : "!"} ms";
     } else {
-      text = "${info.score}  ${info.name}  ${latency} ms${gameState.gameStateProto.actingCommanderId == info.connectionId ? " *" : ""}";
+      pingText = "$latency ms";
     }
-    double iconW = sprite != null ? sprite.size.x * spriteScale : defaultIconW;
-    double rowH = sprite != null ? sprite.size.y * spriteScale : defaultRowH;
-    double rowW = iconW + 12.0 + context.measureText(text).width.toDouble();
-    if (rowW > maxRowW) maxRowW = rowW;
-    totalH += rowH;
-    labels.add(text);
-    sprites.add(sprite);
-    rowHeights.add(rowH);
-    iconWidths.add(iconW);
+    final double iconW = sprite != null ? sprite.size.x * spriteScale : defaultIconW;
+    final double rowH = (sprite != null ? sprite.size.y * spriteScale : defaultRowH) + rowPadY * 2;
+    final double nameW = iconW + 10.0 + context.measureText(nameText).width.toDouble();
+    final double scoreW = context.measureText(scoreText).width.toDouble();
+    final double deathsW = context.measureText(deathsText).width.toDouble();
+    final double pingW = context.measureText(pingText).width.toDouble();
+
+    if (nameW > maxPlayerColW) maxPlayerColW = nameW;
+    if (scoreW > maxScoreColW) maxScoreColW = scoreW;
+    if (deathsW > maxDeathsColW) maxDeathsColW = deathsW;
+    if (pingW > maxPingColW) maxPingColW = pingW;
+    totalRowsH += rowH;
+
+    rows.add(_ScoreRowData(
+      info: info,
+      sprite: sprite,
+      nameText: nameText,
+      scoreText: scoreText,
+      deathsText: deathsText,
+      pingText: pingText,
+      iconW: iconW,
+      rowH: rowH,
+      isLocalPlayer: localPeerId != null && info.connectionId == localPeerId,
+    ));
   }
 
-  double startY = height / 2.0 - totalH / 2.0 + (rowHeights.isNotEmpty ? rowHeights[0] * 0.5 : 0.0);
+  final double tableW =
+      maxPlayerColW + colGap + maxScoreColW + colGap + maxDeathsColW + colGap + maxPingColW;
+  final double cardW = tableW + padX * 2;
+  final double cardH = headerH + 8.0 + totalRowsH + padY * 2;
+  final double cardX = width / 2.0 - cardW / 2.0;
+  final double cardY = height / 2.0 - cardH / 2.0;
 
-  if (labels.isNotEmpty) {
-    double padX = 24.0;
-    double padY = 16.0;
-    double cardW = maxRowW + padX * 2;
-    double cardH = totalH + padY * 2;
-    double cardX = width / 2.0 - cardW / 2.0;
-    double cardY = height / 2.0 - cardH / 2.0;
+  // Drop shadow + cartoon scoreboard card.
+  context.fillStyle = "rgba(12, 16, 24, 0.5)".toJS;
+  context.beginPath();
+  context.roundRect(cardX + 4, cardY + 5, cardW, cardH, 18.0.toJS);
+  context.fill();
 
-    context.fillStyle = "rgba(12, 16, 24, 0.5)".toJS;
-    context.beginPath();
-    context.roundRect(cardX + 4, cardY + 5, cardW, cardH, 18.0.toJS);
-    context.fill();
+  context.fillStyle = "rgba(44, 52, 66, 0.90)".toJS;
+  context.beginPath();
+  context.roundRect(cardX, cardY, cardW, cardH, 18.0.toJS);
+  context.fill();
+  context.strokeStyle = "#161b24".toJS;
+  context.lineWidth = 3.0;
+  context.stroke();
 
-    context.fillStyle = "rgba(44, 52, 66, 0.88)".toJS;
-    context.beginPath();
-    context.roundRect(cardX, cardY, cardW, cardH, 18.0.toJS);
-    context.fill();
-    context.strokeStyle = "#161b24".toJS;
-    context.lineWidth = 3.0;
-    context.stroke();
-  }
+  // Column x positions.
+  final double colPlayerX = cardX + padX;
+  final double colScoreCenterX = colPlayerX + maxPlayerColW + colGap + maxScoreColW / 2;
+  final double colDeathsCenterX =
+      colPlayerX + maxPlayerColW + colGap + maxScoreColW + colGap + maxDeathsColW / 2;
+  final double colPingCenterX =
+      colPlayerX + maxPlayerColW + colGap + maxScoreColW + colGap + maxDeathsColW + colGap + maxPingColW / 2;
 
-  double y = startY;
-  for (int i = 0; i < labels.length; i++) {
-    Sprite? sprite = sprites[i];
-    String text = labels[i];
-    double iconW = iconWidths[i];
-    double rowH = rowHeights[i];
-    double metricsW = context.measureText(text).width.toDouble();
-    double totalWidth = iconW + 12.0 + metricsW;
-    double x = width / 2.0 - totalWidth / 2.0;
-    if (sprite != null) {
-      HTMLImageElement img = imageIndex.getImageById(sprite.imageId);
-      double frameWidth = (img.width / sprite.frames);
+  // Header icons.
+  final double headerCenterY = cardY + padY + headerH / 2 - 2.0;
+  _drawHeaderPlayerIcon(context, colPlayerX + 16.0, headerCenterY);
+  _drawHeaderStarIcon(context, colScoreCenterX, headerCenterY);
+  _drawHeaderDeathIcon(context, colDeathsCenterX, headerCenterY);
+  _drawHeaderPingIcon(context, colPingCenterX, headerCenterY);
+
+  // Header divider line.
+  final double dividerY = cardY + padY + headerH;
+  context.strokeStyle = "rgba(255, 255, 255, 0.16)".toJS;
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.moveTo(cardX + padX - 4, dividerY);
+  context.lineTo(cardX + cardW - padX + 4, dividerY);
+  context.stroke();
+
+  double rowTopY = dividerY + 8.0;
+  for (int i = 0; i < rows.length; i++) {
+    final _ScoreRowData row = rows[i];
+    final double rowCenterY = rowTopY + row.rowH / 2;
+
+    // Highlight our own player row; use subtle zebra stripe for others.
+    if (row.isLocalPlayer) {
+      context.fillStyle = "rgba(255, 217, 74, 0.20)".toJS;
+      context.beginPath();
+      context.roundRect(cardX + padX - 8, rowTopY + 1, tableW + 16, row.rowH - 2, 8.0.toJS);
+      context.fill();
+      context.strokeStyle = "rgba(255, 217, 74, 0.75)".toJS;
+      context.lineWidth = 1.5;
+      context.stroke();
+    } else if (i.isOdd) {
+      context.fillStyle = "rgba(255, 255, 255, 0.04)".toJS;
+      context.beginPath();
+      context.roundRect(cardX + padX - 8, rowTopY + 1, tableW + 16, row.rowH - 2, 8.0.toJS);
+      context.fill();
+    }
+
+    if (row.sprite != null) {
+      HTMLImageElement img = imageIndex.getImageById(row.sprite!.imageId);
+      double frameWidth = (img.width / row.sprite!.frames);
+      double spriteH = row.rowH - rowPadY * 2;
       context.drawImage(
           img,
           0, 0,
           frameWidth, img.height,
-          x, y - rowH / 2 - fontSize / 2,
-          iconW, rowH);
+          colPlayerX, rowCenterY - spriteH / 2,
+          row.iconW, spriteH);
     }
-    _drawCartoonText(context, text, x + iconW + 12.0, y,
-        fill: i == 0 ? "#ffe36e" : "#ffffff", strokeWidth: 4.0);
-    y += rowH;
+
+    final String rowColor = row.isLocalPlayer ? "#ffe36e" : "#ffffff";
+    final double textBaselineY = rowCenterY + fontSize * 0.35;
+
+    _drawCartoonText(context, row.nameText, colPlayerX + row.iconW + 10.0, textBaselineY,
+        fill: rowColor, strokeWidth: 3.5);
+
+    final double scoreW = context.measureText(row.scoreText).width.toDouble();
+    _drawCartoonText(context, row.scoreText, colScoreCenterX - scoreW / 2, textBaselineY,
+        fill: rowColor, strokeWidth: 3.5);
+
+    final double deathsW = context.measureText(row.deathsText).width.toDouble();
+    _drawCartoonText(context, row.deathsText, colDeathsCenterX - deathsW / 2, textBaselineY,
+        fill: row.isLocalPlayer ? "#ffb3b3" : "#ff9494", strokeWidth: 3.5);
+
+    final double pingW = context.measureText(row.pingText).width.toDouble();
+    _drawCartoonText(context, row.pingText, colPingCenterX - pingW / 2, textBaselineY,
+        fill: rowColor, strokeWidth: 3.5);
+
+    rowTopY += row.rowH;
   }
   context.restore();
 }

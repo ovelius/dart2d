@@ -91,6 +91,8 @@ message WebRtcNegotiationProto {
     OFFER = 1;
     ANSWER = 2;
     CANDIDATES = 3;
+    ICE_RESTART_OFFER = 4;
+    ICE_RESTART_ANSWER = 5;
   }
   optional WebRtcDanceProto dance_proto = 1;
   optional string src = 2;

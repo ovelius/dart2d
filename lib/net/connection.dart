@@ -56,6 +56,20 @@ class ConnectionWrapper {
   bool _opened = false;
   bool closed = false;
   bool _usesTurn = false;
+  bool _isOfferer = false;
+  String _iceConnectionState = 'new';
+
+  bool get isOfferer => _isOfferer;
+  bool get usesTurn => _usesTurn;
+  String get iceConnectionState => _iceConnectionState;
+
+  void markAsOfferer() {
+    _isOfferer = true;
+  }
+
+  void setIceConnectionState(String state) {
+    _iceConnectionState = state;
+  }
 
   bool _initialPingSent = false;
   bool _initialPongReceived = false;
@@ -401,6 +415,54 @@ class ConnectionWrapper {
     _usesTurn = true;
   }
 
+  /// Applies an incoming ICE restart offer SDP + candidates and produces an answer.
+  Future<void> handleIceRestartOffer(
+      WebRtcDanceProto proto, void Function(WebRtcDanceProto answer) sendAnswer) async {
+    final RTCPeerConnection? rtc = _rtcConnection;
+    if (rtc == null) {
+      return;
+    }
+    if (proto.hasSdp() && proto.hasSdpType()) {
+      final RTCSessionDescriptionInit remoteInit =
+          RTCSessionDescriptionInit(type: proto.sdpType, sdp: proto.sdp);
+      await rtc.setRemoteDescription(remoteInit).toDart;
+    }
+    for (String candidate in proto.candidates) {
+      rtc.addIceCandidate(
+          RTCIceCandidateInit(candidate: candidate, sdpMLineIndex: 0));
+    }
+    if (proto.hasSdp() && proto.hasSdpType()) {
+      final RTCSessionDescriptionInit? desc = await rtc.createAnswer().toDart;
+      if (desc != null) {
+        final RTCLocalSessionDescriptionInit localInit =
+            RTCLocalSessionDescriptionInit()
+              ..sdp = desc.sdp
+              ..type = desc.type;
+        await rtc.setLocalDescription(localInit).toDart;
+        sendAnswer(WebRtcDanceProto()
+          ..sdpType = desc.type
+          ..sdp = desc.sdp);
+      }
+    }
+  }
+
+  /// Applies an incoming ICE restart answer SDP + any candidates on the offerer.
+  Future<void> handleIceRestartAnswer(WebRtcDanceProto proto) async {
+    final RTCPeerConnection? rtc = _rtcConnection;
+    if (rtc == null) {
+      return;
+    }
+    if (proto.hasSdp() && proto.hasSdpType()) {
+      final RTCSessionDescriptionInit remoteInit =
+          RTCSessionDescriptionInit(type: proto.sdpType, sdp: proto.sdp);
+      await rtc.setRemoteDescription(remoteInit).toDart;
+    }
+    for (String candidate in proto.candidates) {
+      rtc.addIceCandidate(
+          RTCIceCandidateInit(candidate: candidate, sdpMLineIndex: 0));
+    }
+  }
+
   void checkIfShouldClose(int keyFrame) {
     if (lastDataReceived() > LAST_RECEIVE_DATA_CLOSE_DURATION) {
       log.warning(
@@ -591,12 +653,16 @@ class ConnectionWrapper {
     // Timed out waiting to become open.
     if (!_opened) {
       if (_connectionStats.OpenTimeout(
+          usesTurn: _usesTurn,
           turnCandidateGathered: negotiator.turnCandidateGathered)) {
         return true;
         // Try to save ourselves with TURN.
-      } else if (_connectionStats.isIceRestartTime() &&
+      } else if (_isOfferer &&
+          _connectionStats.isIceRestartTime() &&
           !_usesTurn &&
           _rtcConnection?.remoteDescription != null) {
+        // Only the offerer triggers TURN ICE restart to avoid glare and redundant relays.
+        // TODO: Consider enabling TURN ICE restart on both ends in the future.
         restartIceWithTurn();
       }
     }

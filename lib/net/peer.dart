@@ -82,11 +82,12 @@ class PeerWrapper {
     ConnectionWrapper connectionWrapper = new ConnectionWrapper(
         _network, _hudMessages,
         id, _packetListenerBindings, _configParams, new ConnectionFrameHandler(_configParams), clock);
+    connectionWrapper.markAsOfferer();
     connectionWrapper.negotiator.onNegotiationComplete((WebRtcDanceProto proto){
       _sendNegotiatorPayload(connectionWrapper.negotiator, proto, WebRtcNegotiationProto_Type.OFFER);
     });
     connectionWrapper.negotiator.onIceRestartCompleted((WebRtcDanceProto proto){
-      _sendNegotiatorPayload(connectionWrapper.negotiator, proto, WebRtcNegotiationProto_Type.CANDIDATES);
+      _sendNegotiatorPayload(connectionWrapper.negotiator, proto, WebRtcNegotiationProto_Type.ICE_RESTART_OFFER);
     });
     connections[id] = connectionWrapper;
     _connectionFactory.connectTo(connectionWrapper, connectionWrapper.negotiator);
@@ -492,6 +493,25 @@ class PeerWrapper {
           _connectionFactory.handleGotAnswer(connection.rtcConnection(), proto);
         }
         break;
+      case WebRtcNegotiationProto_Type.ICE_RESTART_OFFER:
+        ConnectionWrapper? connection = connections[src];
+        if (connection == null) {
+          log.warning("Received ICE restart offer from unknown connection '$src'! Connections: ${connections.keys}");
+          return;
+        }
+        connection.handleIceRestartOffer(proto, (WebRtcDanceProto answer) {
+          _sendNegotiatorPayload(
+              connection.negotiator, answer, WebRtcNegotiationProto_Type.ICE_RESTART_ANSWER);
+        });
+        break;
+      case WebRtcNegotiationProto_Type.ICE_RESTART_ANSWER:
+        ConnectionWrapper? connection = connections[src];
+        if (connection == null) {
+          log.warning("Received ICE restart answer from unknown connection '$src'! Connections: ${connections.keys}");
+          return;
+        }
+        connection.handleIceRestartAnswer(proto);
+        break;
       case WebRtcNegotiationProto_Type.CANDIDATES:
         ConnectionWrapper? connection = connections[src];
         if (connection == null) {
@@ -502,6 +522,7 @@ class PeerWrapper {
           RTCIceCandidateInit init = new RTCIceCandidateInit(candidate:candidate, sdpMLineIndex:0);
           connection.rtcConnection()?.addIceCandidate(init);
         }
+        break;
       default:
         log.severe("Unhandled message ${json}");
         break;

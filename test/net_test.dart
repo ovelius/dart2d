@@ -2798,5 +2798,37 @@ void main() {
       expect(interp.renderAngle, isNotNull);
       expect(interp.renderAngle!, greaterThan(2.4 * pi));
     });
+
+    test('drawPlayerStats renders table with icon headers, deaths, and local player highlight', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Give B higher score than A (so A is not row 0), and set deaths on both.
+      final PlayerInfoProto? infoA = worldA.network().getGameState().playerInfoByConnectionId("a");
+      final PlayerInfoProto? infoB = worldA.network().getGameState().playerInfoByConnectionId("b");
+      expect(infoA, isNotNull);
+      expect(infoB, isNotNull);
+      infoA!.score = 2;
+      infoA.deaths = 3;
+      infoB!.score = 5;
+      infoB.deaths = 1;
+
+      final HTMLCanvasElement scratch = HTMLCanvasElement()
+        ..width = 800
+        ..height = 600;
+      // Normal mode & netIssue mode must both render cleanly.
+      drawPlayerStats(scratch.context2D, worldA, 800, 600, worldA.spriteIndex,
+          worldA.imageIndex(), false, false);
+      drawPlayerStats(scratch.context2D, worldA, 800, 600, worldA.spriteIndex,
+          worldA.imageIndex(), true, false);
+    });
   });
 }

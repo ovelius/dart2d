@@ -18,12 +18,16 @@ class WebRtcNegotiationProto_Type extends $pb.ProtobufEnum {
   static const WebRtcNegotiationProto_Type OFFER = WebRtcNegotiationProto_Type._(1, _omitEnumNames ? '' : 'OFFER');
   static const WebRtcNegotiationProto_Type ANSWER = WebRtcNegotiationProto_Type._(2, _omitEnumNames ? '' : 'ANSWER');
   static const WebRtcNegotiationProto_Type CANDIDATES = WebRtcNegotiationProto_Type._(3, _omitEnumNames ? '' : 'CANDIDATES');
+  static const WebRtcNegotiationProto_Type ICE_RESTART_OFFER = WebRtcNegotiationProto_Type._(4, _omitEnumNames ? '' : 'ICE_RESTART_OFFER');
+  static const WebRtcNegotiationProto_Type ICE_RESTART_ANSWER = WebRtcNegotiationProto_Type._(5, _omitEnumNames ? '' : 'ICE_RESTART_ANSWER');
 
   static const $core.List<WebRtcNegotiationProto_Type> values = <WebRtcNegotiationProto_Type> [
     UNSET,
     OFFER,
     ANSWER,
     CANDIDATES,
+    ICE_RESTART_OFFER,
+    ICE_RESTART_ANSWER,
   ];
 
   static final $core.Map<$core.int, WebRtcNegotiationProto_Type> _byValue = $pb.ProtobufEnum.initByValue(values);

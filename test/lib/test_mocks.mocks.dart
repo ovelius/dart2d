@@ -2814,6 +2814,39 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   );
 
   @override
+  bool get isOfferer =>
+      (super.noSuchMethod(
+            Invocation.getter(#isOfferer),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  bool get usesTurn =>
+      (super.noSuchMethod(
+            Invocation.getter(#usesTurn),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  String get iceConnectionState =>
+      (super.noSuchMethod(
+            Invocation.getter(#iceConnectionState),
+            returnValue: _i17.dummyValue<String>(
+              this,
+              Invocation.getter(#iceConnectionState),
+            ),
+            returnValueForMissingStub: _i17.dummyValue<String>(
+              this,
+              Invocation.getter(#iceConnectionState),
+            ),
+          )
+          as String);
+
+  @override
   _i15.Negotiator get negotiator =>
       (super.noSuchMethod(
             Invocation.getter(#negotiator),
@@ -2866,6 +2899,18 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
             returnValueForMissingStub: false,
           )
           as bool);
+
+  @override
+  void markAsOfferer() => super.noSuchMethod(
+    Invocation.method(#markAsOfferer, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void setIceConnectionState(String? state) => super.noSuchMethod(
+    Invocation.method(#setIceConnectionState, [state]),
+    returnValueForMissingStub: null,
+  );
 
   @override
   int currentKeyFrame() =>
@@ -3034,6 +3079,27 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
     Invocation.method(#restartIceWithTurn, []),
     returnValueForMissingStub: null,
   );
+
+  @override
+  _i18.Future<void> handleIceRestartOffer(
+    _i12.WebRtcDanceProto? proto,
+    void Function(_i12.WebRtcDanceProto)? sendAnswer,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#handleIceRestartOffer, [proto, sendAnswer]),
+            returnValue: _i18.Future<void>.value(),
+            returnValueForMissingStub: _i18.Future<void>.value(),
+          )
+          as _i18.Future<void>);
+
+  @override
+  _i18.Future<void> handleIceRestartAnswer(_i12.WebRtcDanceProto? proto) =>
+      (super.noSuchMethod(
+            Invocation.method(#handleIceRestartAnswer, [proto]),
+            returnValue: _i18.Future<void>.value(),
+            returnValueForMissingStub: _i18.Future<void>.value(),
+          )
+          as _i18.Future<void>);
 
   @override
   void checkIfShouldClose(int? keyFrame) => super.noSuchMethod(

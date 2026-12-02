@@ -26,10 +26,12 @@ class Negotiator {
   dynamic _onNegotiationComplete;
   dynamic _onIceRestartComplete;
   bool _negotiationCompletedFired = false;
+  bool _iceRestartCompletedFired = false;
   bool _turnCandidateGathered = false;
   Timer? _turnRestartTimer;
 
   bool get turnCandidateGathered => _turnCandidateGathered;
+  IceState get iceState => _iceState;
 
   onNegotiationComplete(dynamic f) {
     _onNegotiationComplete = f;
@@ -50,7 +52,7 @@ class Negotiator {
         _turnRestartTimer = Timer(const Duration(milliseconds: 200), () {
           if (_iceState == IceState.RESTARTING) {
             _iceState = IceState.RESTARTING_COMPLETED;
-            _onIceRestartComplete(candidateProto());
+            _maybeCompleteIceRestart();
           }
         });
       }
@@ -62,7 +64,7 @@ class Negotiator {
       if (_iceState == IceState.RESTARTING) {
         _turnRestartTimer?.cancel();
         _iceState = IceState.RESTARTING_COMPLETED;
-        _onIceRestartComplete(candidateProto());
+        _maybeCompleteIceRestart();
       }
     }
   }
@@ -74,7 +76,22 @@ class Negotiator {
     _turnRestartTimer?.cancel();
     _iceState = IceState.RESTARTING;
     _iceCandidates.clear();
+    _sdp = null;
+    _sdpType = null;
+    _iceRestartCompletedFired = false;
     _turnCandidateGathered = false;
+  }
+
+  void _maybeCompleteIceRestart() {
+    if (_iceRestartCompletedFired) {
+      return;
+    }
+    if (_iceState == IceState.RESTARTING_COMPLETED &&
+        _sdp != null &&
+        _onIceRestartComplete != null) {
+      _iceRestartCompletedFired = true;
+      _onIceRestartComplete(buildProto());
+    }
   }
 
   void _checkCompleted() {
@@ -92,6 +109,7 @@ class Negotiator {
     _sdp = sdp;
     _sdpType = sdpType;
     _checkCompleted();
+    _maybeCompleteIceRestart();
   }
 
   fromProto(WebRtcDanceProto proto) {
