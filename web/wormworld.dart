@@ -1,6 +1,7 @@
 library spaceworld;
 
 import 'package:dart2d/worlds/worlds.dart';
+import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/util/util.dart';
 import 'dart:math';
 import 'package:dart2d/bindings/annotations.dart';
@@ -57,6 +58,14 @@ void init() {
 
   setKeyListeners(world, canvasElement);
   setPageLifecycleListeners(world);
+
+  final Sounds sounds = getIt<Sounds>();
+  window.addEventListener(
+      'touchstart', ((Event _) => sounds.unlockAudio()).toJS);
+  window.addEventListener(
+      'pointerdown', ((Event _) => sounds.unlockAudio()).toJS);
+  window.addEventListener(
+      'keydown', ((Event _) => sounds.unlockAudio()).toJS);
 
   Logger.root.onRecord.listen((LogRecord rec) {
     String msg = '${rec.loggerName}: ${rec.level.name}: ${rec
@@ -177,6 +186,7 @@ void init() {
 
 Timer? _fallbackStepTimer;
 int _scheduledStepId = 0;
+bool _reloadScheduledOnCrash = false;
 
 void startTimer() {
   lastStep = new DateTime.now();
@@ -214,21 +224,39 @@ void _scheduleNextStep(int fallbackDelayMillis) {
 }
 
 void step() {
-  DateTime startStep = new DateTime.now();
-  int millis =
-      startStep.millisecondsSinceEpoch - lastStep.millisecondsSinceEpoch;
-  double rawSecs = max(0, millis) / 1000.0;
-  double secs = rawSecs.clamp(0.0, 0.1);
+  if (_reloadScheduledOnCrash) {
+    return;
+  }
+  try {
+    DateTime startStep = new DateTime.now();
+    int millis =
+        startStep.millisecondsSinceEpoch - lastStep.millisecondsSinceEpoch;
+    double rawSecs = max(0, millis) / 1000.0;
+    double secs = rawSecs.clamp(0.0, 0.1);
 
-  world.network().recordTimerStep(rawSecs);
-  world.frameDraw(secs);
+    world.network().recordTimerStep(rawSecs);
+    world.frameDraw(secs);
 
-  lastStep = startStep;
-  int frameTimeMillis = new DateTime.now().millisecondsSinceEpoch -
-      startStep.millisecondsSinceEpoch;
+    lastStep = startStep;
+    int frameTimeMillis = new DateTime.now().millisecondsSinceEpoch -
+        startStep.millisecondsSinceEpoch;
 
-  int newStepMillis = max(1, TIMEOUT_MILLIS - frameTimeMillis);
-  _scheduleNextStep(newStepMillis);
+    int newStepMillis = max(1, TIMEOUT_MILLIS - frameTimeMillis);
+    _scheduleNextStep(newStepMillis);
+  } catch (e, stack) {
+    _reloadScheduledOnCrash = true;
+    ++_scheduledStepId;
+    _fallbackStepTimer?.cancel();
+    _fallbackStepTimer = null;
+    log.severe("Main game loop crashed: $e\n$stack");
+    try {
+      gaReporter.reportEvent(
+          "game_loop_crash", "$e ${sanitizeStack(stack)}");
+    } catch (_) {}
+    Timer(const Duration(seconds: 1), () {
+      window.location.reload();
+    });
+  }
 }
 
 String sanitizeStack(StackTrace s) {

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:dart2d/res/crc32.dart';
 import 'package:dart2d/res/resources.dart';
@@ -71,6 +73,11 @@ class Sounds implements NetworkResourceStore {
   final Map<String, Future> _loadingSounds = {};
   final Map<String, HTMLAudioElement> _uniquePlays = {};
   final Set<HTMLAudioElement> _pendingCanPlay = {};
+  final Map<String, AudioBuffer> _audioBuffers = {};
+  final Map<String, AudioBufferSourceNode> _singleChannelSources = {};
+  final Map<String, AudioBufferSourceNode> _uniqueBufferSources = {};
+  AudioContext? _audioContext;
+  bool _webAudioUnavailable = false;
   final Map<int, Sound> _soundByIndex = {};
   final Map<Sound, int> _indexBySound = {};
   final Map<int, String> _rawSoundDataUrls = {};
@@ -104,9 +111,44 @@ class Sounds implements NetworkResourceStore {
     }
   }
 
+  AudioContext? _ensureAudioContext() {
+    if (!_soundFactory.supportsRawFetch || _webAudioUnavailable) {
+      return null;
+    }
+    if (_audioContext == null) {
+      try {
+        _audioContext = AudioContext();
+      } catch (e) {
+        log.warning("Web Audio API unavailable, falling back to HTMLAudioElement: $e");
+        _webAudioUnavailable = true;
+        return null;
+      }
+    }
+    return _audioContext;
+  }
+
+  /// Resumes the shared [AudioContext] (must be called from a user gesture on
+  /// iOS Safari so subsequent Web Audio playback is unlocked).
+  void unlockAudio() {
+    final AudioContext? ctx = _ensureAudioContext();
+    if (ctx != null && ctx.state != 'running') {
+      try {
+        ctx.resume();
+      } catch (_) {}
+    }
+  }
+
   Future playSound(Sound sound,
       {double volume = 1.0, bool multiPlay = false, String? playId = null}) {
     if (!soundEnabled) return Future.value(null);
+
+    final AudioBuffer? buffer = _audioBuffers[sound.url];
+    final AudioContext? ctx = buffer != null ? _ensureAudioContext() : null;
+    if (buffer != null && ctx != null) {
+      _playWebAudioBuffer(sound, buffer, ctx,
+          volume: volume, multiPlay: multiPlay, playId: playId);
+      return Future.value(null);
+    }
 
     HTMLAudioElement? audioElement = _getSound(sound, multiPlay);
     if (audioElement != null) {
@@ -119,8 +161,52 @@ class Sounds implements NetworkResourceStore {
     return Future.value(null);
   }
 
+  void _playWebAudioBuffer(
+    Sound sound,
+    AudioBuffer buffer,
+    AudioContext ctx, {
+    required double volume,
+    required bool multiPlay,
+    required String? playId,
+  }) {
+    unlockAudio();
+    if (!multiPlay) {
+      final AudioBufferSourceNode? prev = _singleChannelSources.remove(sound.url);
+      if (prev != null) {
+        try {
+          prev.stop();
+        } catch (_) {}
+      }
+    }
+    if (playId != null) {
+      stopPlayId(playId);
+    }
+    final AudioBufferSourceNode source = ctx.createBufferSource();
+    source.buffer = buffer;
+    final GainNode gain = ctx.createGain();
+    gain.gain.value = volume.clamp(0.0, 1.0);
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    if (!multiPlay) {
+      _singleChannelSources[sound.url] = source;
+    }
+    if (playId != null) {
+      _uniqueBufferSources[playId] = source;
+    }
+    source.onEnded.first.then((_) {
+      if (_singleChannelSources[sound.url] == source) {
+        _singleChannelSources.remove(sound.url);
+      }
+      if (playId != null && _uniqueBufferSources[playId] == source) {
+        _uniqueBufferSources.remove(playId);
+      }
+    }).catchError((_) {});
+    source.start();
+  }
+
   bool isLoaded(Sound sound) {
-    return _loadedSounds[sound.url]?.isNotEmpty == true;
+    return _audioBuffers.containsKey(sound.url) ||
+        _loadedSounds[sound.url]?.isNotEmpty == true;
   }
 
   bool finishedLoadingSounds() {
@@ -136,6 +222,13 @@ class Sounds implements NetworkResourceStore {
   stopPlayId(String playId) {
     if (!soundEnabled) return;
 
+    final AudioBufferSourceNode? activeBufferSource =
+        _uniqueBufferSources.remove(playId);
+    if (activeBufferSource != null) {
+      try {
+        activeBufferSource.stop();
+      } catch (_) {}
+    }
     HTMLAudioElement? existing = _uniquePlays[playId];
     if (existing != null) {
       if (!existing.paused) {
@@ -293,6 +386,13 @@ class Sounds implements NetworkResourceStore {
           : Future.value();
     }
     _rawSoundDataUrls[index] = data;
+    final AudioContext? ctx = _ensureAudioContext();
+    if (ctx != null) {
+      final Future future =
+          _decodeDataUrlToBuffer(sound, index, data, allowCaching, ctx);
+      _loadingSounds[sound.url] = future;
+      return future;
+    }
     HTMLAudioElement audioElement = _soundFactory.createWithSrc(data, sound);
     final Future future = audioElement.onCanPlay.first.then((Event _) {
       _loadedSounds.putIfAbsent(sound.url, () => []).add(audioElement);
@@ -303,6 +403,40 @@ class Sounds implements NetworkResourceStore {
     });
     _loadingSounds[sound.url] = future;
     return future;
+  }
+
+  Future<void> _decodeDataUrlToBuffer(
+    Sound sound,
+    int index,
+    String dataUrl,
+    bool allowCaching,
+    AudioContext ctx,
+  ) async {
+    try {
+      final int comma = dataUrl.indexOf(',');
+      if (comma < 0) {
+        throw const FormatException('Missing comma in sound data URL');
+      }
+      final Uint8List bytes = base64Decode(dataUrl.substring(comma + 1));
+      final AudioBuffer buffer =
+          await ctx.decodeAudioData(bytes.buffer.toJS).toDart;
+      _audioBuffers[sound.url] = buffer;
+      _loadingSounds.remove(sound.url);
+      if (allowCaching) {
+        _cacheInLocalStorage(index, sound.url, dataUrl);
+      }
+    } catch (e) {
+      log.warning(
+          "Web Audio decode failed for ${sound.url}, falling back to HTMLAudioElement: $e");
+      final HTMLAudioElement audioElement =
+          _soundFactory.createWithSrc(dataUrl, sound);
+      await audioElement.onCanPlay.first;
+      _loadedSounds.putIfAbsent(sound.url, () => []).add(audioElement);
+      _loadingSounds.remove(sound.url);
+      if (allowCaching) {
+        _cacheInLocalStorage(index, sound.url, dataUrl);
+      }
+    }
   }
 
   void _loadFromCacheInLocalStorage() {
