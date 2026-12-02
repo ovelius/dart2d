@@ -120,36 +120,70 @@ class Network {
 
     _packetListenerBindings.bindHandler(StateUpdate_Update.commanderSwitchFromClosedConnection,
             (ConnectionWrapper connection, StateUpdate update) {
-      String ourCommanderId = getGameState().gameStateProto.actingCommanderId;
-      if (ourCommanderId == update.commanderSwitchFromClosedConnection) {
+      final String ourCommanderId = getGameState().gameStateProto.actingCommanderId;
+      final String proposedCommanderId = update.commanderSwitchFromClosedConnection;
+      if (ourCommanderId == proposedCommanderId) {
         // We have the same view of the world, nothing to do here.
         return;
       }
-      if (update.commanderSwitchFromClosedConnection == peer.id) {
+      if (proposedCommanderId == peer.id) {
         // Someone elected us a commander.
-        log.info("${connection.id} elected us ${peer.id} as commander but we have ${getGameState().gameStateProto.actingCommanderId}");
+        log.info("${connection.id} elected us ${peer.id} as commander but we have $ourCommanderId");
         if (hasNetworkProblem()) {
           // This is transient, we'll probably also switch commander soon.
           // Probably it's going to be us.
           // Ignore this.
           return;
         }
-        // Suggest to commander we should be the commander.
-        peer.sendSingleStateUpdate(StateUpdate()
-          ..suggestSelfCommander = _createClientStatusData()
-          ..attachSingleTonUniqueDataReceipt(), onlySendTo: ourCommanderId);
+        // Suggest to commander we should be the commander, and send our current
+        // GameState back so if the current commander keeps command, the sender
+        // converges back instead of staying stranded on us as a non-commander.
+        if (ourCommanderId.isNotEmpty) {
+          peer.sendSingleStateUpdate(StateUpdate()
+            ..suggestSelfCommander = _createClientStatusData()
+            ..attachSingleTonUniqueDataReceipt(), onlySendTo: ourCommanderId);
+          connection.sendSingleUpdate(StateUpdate()
+            ..gameState = getGameState().gameStateProto
+            ..attachUniqueDataReceipt(connection));
+        }
+        return;
+      }
+      // A peer elected a third peer (proposedCommanderId != peer.id) while we
+      // still have a different actingCommanderId: resolve deterministically.
+      if (!isCommander() &&
+          ourCommanderId.isNotEmpty &&
+          proposedCommanderId.isNotEmpty) {
+        final ConnectionWrapper? proposedConn =
+            safeActiveConnections()[proposedCommanderId];
+        final ConnectionWrapper? ourCommanderConn =
+            safeActiveConnections()[ourCommanderId];
+        if (commanderIdOutranks(proposedCommanderId, ourCommanderId) &&
+            proposedConn != null &&
+            proposedConn.isActiveConnection() &&
+            !proposedConn.hasSendFailures()) {
+          log.info(
+              "${connection.id} elected $proposedCommanderId which outranks $ourCommanderId; adopting $proposedCommanderId.");
+          gameState.gameStateProto.actingCommanderId = proposedCommanderId;
+        } else if (ourCommanderConn != null &&
+            ourCommanderConn.isActiveConnection() &&
+            !ourCommanderConn.hasSendFailures()) {
+          connection.sendSingleUpdate(StateUpdate()
+            ..gameState = getGameState().gameStateProto
+            ..attachUniqueDataReceipt(connection));
+        }
       }
     });
     _packetListenerBindings.bindHandler(StateUpdate_Update.suggestSelfCommander,
             (ConnectionWrapper connection, StateUpdate update) {
       if (!isCommander()) {
         log.warning("Got suggested command transfer from ${connection.id} without being commander");
+        return;
       }
       ClientStatusData clientStatusData = update.suggestSelfCommander;
 
       int stableConnections = 0;
-      for (ConnectionWrapper connection in safeActiveConnections().values) {
-        if (!connection.isProblematicFramesBehind()) {
+      for (ConnectionWrapper c in safeActiveConnections().values) {
+        if (c.isValidGameConnection() && !c.isProblematicFramesBehind()) {
           stableConnections++;
         }
       }

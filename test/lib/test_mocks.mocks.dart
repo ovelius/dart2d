@@ -3260,6 +3260,15 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
           as bool);
 
   @override
+  bool hasSendFailures() =>
+      (super.noSuchMethod(
+            Invocation.method(#hasSendFailures, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   bool wasOpen() =>
       (super.noSuchMethod(
             Invocation.method(#wasOpen, []),
