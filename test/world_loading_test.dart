@@ -905,4 +905,33 @@ void main() {
     expect(worldC.network().getGameState().gameStateProto.actingCommanderId,
         equals('b'));
   });
+
+  test('connectToAllPeersInGameState resets hasHadConnectionTo and reconnects to actingCommanderId', () async {
+    expectWarningContaining("Duplicate handshake received");
+    WormWorld worldA = await createTestWorld('a');
+    WormWorld worldB = await createTestWorld('b');
+    worldA.startAsServer('nameA');
+    worldB.connectTo('a', 'nameB');
+    worldB.network().getServerConnection()!.sendClientEnter();
+    for (int i = 0; i < 12; i++) {
+      worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+
+    // Simulate previous connection from B -> A closing (adds 'a' to _closedConnectionPeers).
+    worldB.network().peer.connections['a']!.close('transient drop');
+    worldB.network().peer.removeClosedConnection('a');
+    worldA.network().peer.connections['b']?.close('transient drop');
+    worldA.network().peer.removeClosedConnection('b');
+    worldA.network().peer.reconnect();
+    worldB.network().peer.reconnect();
+    expect(worldB.network().peer.hasConnectionTo('a'), isFalse);
+    expect(worldB.network().peer.hasHadConnectionTo('a'), isTrue);
+
+    // Calling connectToAllPeersInGameState resets closed state and reconnects to A.
+    worldB.network().gameState.gameStateProto.actingCommanderId = 'a';
+    worldB.connectToAllPeersInGameState();
+    expect(worldB.network().peer.hasHadConnectionTo('a'), isFalse);
+    expect(worldB.network().peer.hasConnectionTo('a'), isTrue);
+  });
 }

@@ -2830,5 +2830,113 @@ void main() {
       drawPlayerStats(scratch.context2D, worldA, 800, 600, worldA.spriteIndex,
           worldA.imageIndex(), true, false);
     });
+
+    test('Split commanders with matching gameUuid demote lower ID by highest natural order and notify peers', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      WormWorld worldC = await createTestWorld("c");
+      worldA.startAsServer("nameA");
+      final String matchUuid = worldA.network().getGameState().gameStateProto.gameUuid;
+      expect(matchUuid, isNotEmpty);
+
+      worldB.connectTo("a", "nameB");
+      worldC.connectTo("a", "nameC");
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Drop B<->C link so B only hears from A initially, then simulate split election
+      // where both A and C act as commander for the same matchUuid.
+      worldB.network().peer.connections['c']?.close('split');
+      worldB.network().peer.removeClosedConnection('c');
+      worldC.network().peer.connections['b']?.close('split');
+      worldC.network().peer.removeClosedConnection('b');
+      worldB.network().peer.reconnect();
+      worldC.network().peer.reconnect();
+
+      worldC.network().convertToCommander(
+          Map<String, ConnectionWrapper>.from(worldC.network().peer.connections), null);
+      expect(worldC.network().isCommander(), isTrue);
+      expect(worldC.network().getGameState().gameStateProto.gameUuid, equals(matchUuid));
+
+      // Exchange GameStates between A and C: 'c' > 'a', so A must demote to 'c' and notify B.
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      expect(worldC.network().isCommander(), isTrue);
+      expect(worldA.network().isCommander(), isFalse);
+      expect(worldA.network().getGameState().gameStateProto.actingCommanderId, equals('c'));
+      expect(worldB.network().getGameState().gameStateProto.actingCommanderId, equals('c'));
+      expect(worldB.network().peer.hasConnectionTo('c'), isTrue);
+    });
+
+    test('Commanders with different gameUuid still close two-commander connection', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldC = await createTestWorld("c");
+      worldA.startAsServer("nameA");
+      worldC.startAsServer("nameC");
+      expect(worldA.network().getGameState().gameStateProto.gameUuid,
+          isNot(equals(worldC.network().getGameState().gameStateProto.gameUuid)));
+
+      worldA.network().peer.connectTo("c");
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+      // Both remain commander of their own separate games; connection is closed.
+      expect(worldA.network().isCommander(), isTrue);
+      expect(worldC.network().isCommander(), isTrue);
+      expect(worldA.network().peer.hasConnectionTo("c"), isFalse);
+    });
+
+    test('Relay-aware split-commander detection on client B converges commanders without A<->C link', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      WormWorld worldC = await createTestWorld("c");
+      worldA.startAsServer("nameA");
+
+      worldB.connectTo("a", "nameB");
+      worldC.connectTo("a", "nameC");
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Remove direct A<->C link and block re-creation so only client B bridges A and C.
+      final TestConnectionFactory connectionFactory =
+          getIt<ConnectionFactory>() as TestConnectionFactory;
+      connectionFactory.failConnection('a', 'c').failConnection('c', 'a');
+      worldA.network().peer.connections['c']?.close('no direct path');
+      worldA.network().peer.removeClosedConnection('c');
+      worldC.network().peer.connections['a']?.close('no direct path');
+      worldC.network().peer.removeClosedConnection('a');
+
+      // Re-add A's PlayerInfo on C so C doesn't drop A as unreachable, and make C commander too.
+      worldC.network().getGameState().gameStateProto.actingCommanderId = 'c';
+      expect(worldA.network().isCommander(), isTrue);
+      expect(worldC.network().isCommander(), isTrue);
+      expect(worldA.network().peer.hasConnectionTo('c'), isFalse);
+
+      // Tick C, B, A: B detects both commanders with same gameUuid and relays C's state to A.
+      for (int i = 0; i < 6; i++) {
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      expect(worldC.network().isCommander(), isTrue);
+      expect(worldA.network().isCommander(), isFalse);
+      expect(worldA.network().getGameState().gameStateProto.actingCommanderId, equals('c'));
+      expect(worldB.network().getGameState().gameStateProto.actingCommanderId, equals('c'));
+    });
   });
 }

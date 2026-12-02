@@ -1712,6 +1712,12 @@ class MockPeerWrapper extends _i1.Mock implements _i6.PeerWrapper {
           as bool);
 
   @override
+  void resetClosedConnection(String? id) => super.noSuchMethod(
+    Invocation.method(#resetClosedConnection, [id]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void tickConnections(double? duration, List<int>? removals) =>
       super.noSuchMethod(
         Invocation.method(#tickConnections, [duration, removals]),

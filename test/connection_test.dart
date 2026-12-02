@@ -74,8 +74,13 @@ void main() {
     fakeClock.testTime = fakeClock.testTime.add(ConnectionStats.ICE_RESTART_TIME);
     fakeClock.testTime = fakeClock.testTime.add(Duration(milliseconds: 1));
 
+    // Non-offerer side does not trigger TURN ICE restart.
     expect(connection.isClosedConnection(), isFalse);
+    expect(testConnection.setConfigurations, 0);
 
+    // Offerer side activates TURN ICE restart after ICE_RESTART_TIME.
+    connection.markAsOfferer();
+    expect(connection.isClosedConnection(), isFalse);
     expect(testConnection.setConfigurations, 1);
     expect(testConnection.configuration, isNotNull);
   });

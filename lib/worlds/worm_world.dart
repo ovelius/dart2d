@@ -968,11 +968,15 @@ class WormWorld extends World {
     final String commanderId =
         _network.gameState.gameStateProto.actingCommanderId;
     if (!_network.isCommander() &&
+        !_network.gameState.hasWinner() &&
         selfId != null &&
         commanderId.isNotEmpty &&
         commanderId != selfId &&
-        !_network.peer.hasConnectionTo(commanderId) &&
-        !_network.peer.hasHadConnectionTo(commanderId)) {
+        !_network.peer.hasConnectionTo(commanderId)) {
+      if (_network.peer.hasHadConnectionTo(commanderId)) {
+        // Allow retrying the acting commander even if an earlier connection closed.
+        _network.peer.resetClosedConnection(commanderId);
+      }
       _network.peer.connectTo(commanderId);
     }
     final bool selfJoinedGame =

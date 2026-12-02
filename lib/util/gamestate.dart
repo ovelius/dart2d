@@ -9,6 +9,7 @@ import 'package:fixnum/src/int64.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart' show Logger, Level, LogRecord;
 import 'package:dart2d/net/helpers.dart';
+import 'package:uuid/uuid.dart';
 
 import '../net/connection.dart';
 import '../net/state_updates.dart';
@@ -192,7 +193,14 @@ class GameState {
   /**
    * Converts the world sprite state for us to become server.
    */
+  void ensureGameUuid() {
+    if (!_gameStateProto.hasGameUuid() || _gameStateProto.gameUuid.isEmpty) {
+      _gameStateProto.gameUuid = const Uuid().v4();
+    }
+  }
+
   convertToServer(WormWorld world, var selfConnectionId) {
+    ensureGameUuid();
     _gameStateProto.actingCommanderId = selfConnectionId;
     for (int i = _gameStateProto.playerInfo.length - 1; i >= 0; i--) {
       PlayerInfoProto info = _gameStateProto.playerInfo[i];

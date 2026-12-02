@@ -1,3 +1,8 @@
 5) Work I Safari/iOS. SOUNDS KILLS it
 7) Full game restart flow.
 8) anonymous login flow signInAnonymously() to restrict firebase accesss.
+
+9) Split election via commanderSwitchFromClosedConnection (peer.dart & network.dart
+10) Buffer more updates to avoid downloading the entire world image?
+
+When the old commander drops, each peer runs findNewCommander(connectionsCopy) (network.dart), which only considers peers in its own open connections.keys plus self.

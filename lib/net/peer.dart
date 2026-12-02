@@ -95,10 +95,15 @@ class PeerWrapper {
   }
 
   void _sendNegotiatorPayload(Negotiator negotiator, WebRtcDanceProto proto, WebRtcNegotiationProto_Type type) {
-    // Check if commander can route us.
+    // Check if we have an active connection to another peer acting as commander that can route us.
     String commanderId = _network.getGameState().gameStateProto.actingCommanderId;
-    if (_network.getGameState().isConnected(commanderId, negotiator.otherId)
-      || !serverChannel.isConnected()) {
+    final bool canRouteViaCommander = commanderId.isNotEmpty &&
+        commanderId != this.id &&
+        connections.containsKey(commanderId) &&
+        !connections[commanderId]!.isClosedConnection();
+    if (canRouteViaCommander &&
+        (_network.getGameState().isConnected(commanderId, negotiator.otherId) ||
+            !serverChannel.isConnected())) {
       WebRtcNegotiationProto negotiationProto = WebRtcNegotiationProto()
         ..type = type
         ..danceProto = proto
@@ -108,10 +113,13 @@ class PeerWrapper {
           ..negotiation = negotiationProto
           ..attachDataReceipt(negotiator.otherId)
           , onlySendTo: commanderId);
-    } else {
+    } else if (serverChannel.isConnected()) {
       String base64Proto = base64Encode(
           negotiator.buildProto().writeToBuffer());
       serverChannel.sendData(negotiator.otherId, type.value.toString(), base64Proto);
+    } else {
+      log.warning(
+          "Cannot send $type to ${negotiator.otherId}: no commander route and signaling disconnected.");
     }
   }
 
@@ -225,6 +233,10 @@ class PeerWrapper {
 
   bool hasHadConnectionTo(String id) {
     return _closedConnectionPeers.contains(id);
+  }
+
+  void resetClosedConnection(String id) {
+    _closedConnectionPeers.remove(id);
   }
   /**
    * Callback for a peer connecting to us.

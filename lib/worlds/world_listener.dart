@@ -195,8 +195,7 @@ class WorldListener {
       reply.challengeReply = CommanderGameReply_ChallengeReply.REJECT_ENDED;
       reply.gameState = _gameState.gameStateProto;
       connection.sendSingleUpdate(updateReply);
-      // Mark as closed.
-      // TODO: We should not close connection here but rather allow the player to join next game.
+      // Mark as closed; both sides return to PLAYER_SELECT after the win screen.
       connection.close("Game over");
       return;
     }

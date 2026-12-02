@@ -1558,6 +1558,7 @@ class GameStateProto extends $pb.GeneratedMessage {
     $core.String? actingCommanderId,
     $core.String? winnerPlayerId,
     $core.int? protocolVersion,
+    $core.String? gameUuid,
   }) {
     final $result = create();
     if (startedAtEpochMillis != null) {
@@ -1578,6 +1579,9 @@ class GameStateProto extends $pb.GeneratedMessage {
     if (protocolVersion != null) {
       $result.protocolVersion = protocolVersion;
     }
+    if (gameUuid != null) {
+      $result.gameUuid = gameUuid;
+    }
     return $result;
   }
   GameStateProto._() : super();
@@ -1591,6 +1595,7 @@ class GameStateProto extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'actingCommanderId')
     ..aOS(5, _omitFieldNames ? '' : 'winnerPlayerId')
     ..a<$core.int>(6, _omitFieldNames ? '' : 'protocolVersion', $pb.PbFieldType.O3)
+    ..aOS(7, _omitFieldNames ? '' : 'gameUuid')
     ..hasRequiredFields = false
   ;
 
@@ -1667,6 +1672,16 @@ class GameStateProto extends $pb.GeneratedMessage {
   $core.bool hasProtocolVersion() => $_has(5);
   @$pb.TagNumber(6)
   void clearProtocolVersion() => clearField(6);
+
+  /// Unique ID for a match instance, used to detect split-election commanders.
+  @$pb.TagNumber(7)
+  $core.String get gameUuid => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set gameUuid($core.String v) { $_setString(6, v); }
+  @$pb.TagNumber(7)
+  $core.bool hasGameUuid() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearGameUuid() => clearField(7);
 }
 
 class PlayerInfoProto extends $pb.GeneratedMessage {

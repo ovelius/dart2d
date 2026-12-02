@@ -12,6 +12,7 @@ import 'package:logging/logging.dart' show Logger;
 import 'package:web/web.dart' as web;
 
 import 'helpers.dart';
+import 'game_state_update_handler.dart';
 
 // Network has 2 keyframes per second.
 const KEY_FRAME_DEFAULT = 1.0 / 2;
@@ -74,7 +75,8 @@ class Network {
     peer = new PeerWrapper(_connectionFactory, this, hudMessages, configParams,
         serverChannel, _packetListenerBindings, _gaReporter);
 
-    _packetListenerBindings.bindHandler(StateUpdate_Update.gameState, _handleGameState);
+    _packetListenerBindings.bindHandler(
+        StateUpdate_Update.gameState, _gameStateUpdateHandler.handle);
     _packetListenerBindings.bindHandler(StateUpdate_Update.clientStatusData,
         (ConnectionWrapper connection, StateUpdate stateUpdate) {
         _handleClientStatusData(connection.id, stateUpdate.clientStatusData);
@@ -110,6 +112,7 @@ class Network {
       }
       // Commander wants us to take command.
       log.info("Converting self ${peer.id} to commander");
+      _acceptedCommandTransferFrom = connection.id;
       this.convertToCommander(this.safeActiveConnections(), null);
       _gaReporter.reportEvent(
           "convert_self_to_commander_on_request", "Commander");
@@ -467,158 +470,80 @@ class Network {
     }
   }
 
-  _handleGameState(ConnectionWrapper connection, StateUpdate stateUpdate) {
-    GameStateProto newGameState = stateUpdate.gameState;
-    if (newGameState.hasProtocolVersion() &&
-        newGameState.protocolVersion > GameState.PROTOCOL_VERSION) {
-      log.warning(
-          "Remote protocol version ${newGameState.protocolVersion} > local ${GameState.PROTOCOL_VERSION}; reloading.");
-      onProtocolVersionMismatch(newGameState.protocolVersion);
-      return;
-    }
-    if (!isCommander() &&
-        newGameState.playerInfo.length >= GameState.maxPlayers &&
-        !GameState.updateContainsPlayerWithId(newGameState, peer.id!) &&
-        (_rejectedFullCommanders.contains(newGameState.actingCommanderId) ||
-            connection.id != newGameState.actingCommanderId ||
-            !safeLoaderCompleted())) {
-      log.info(
-          "Ignoring full GameState from ${connection.id} (${newGameState.playerInfo.length}/${GameState.maxPlayers}); staying in lobby.");
-      _disconnectFromFullGamePeers(newGameState);
-      connection.close("Game full");
-      return;
-    }
-    CommanderTieBreakOutcome tieBreakOutcome = CommanderTieBreakOutcome.none;
-    try {
-      tieBreakOutcome = world.loader.playerWorldSelector
-          .resolveIncomingCommanderGameState(connection, newGameState);
-    } catch (_) {}
-    if (tieBreakOutcome == CommanderTieBreakOutcome.localWinsIgnoreRemote) {
-      log.info(
-          "Ignoring simultaneous commander GameState from ${connection.id} after winning map tie-break.");
-      return;
-    }
-    if (isCommander() && pendingCommandTransfer() == null) {
-      log.warning(
-          "Not parsing gamestate from ${connection.id} because we are commander!");
-      if (!GameState.updateContainsPlayerWithId(newGameState, peer.id!)) {
-        // We are not even in the received GameState..grr..
-        if (newGameState.actingCommanderId == connection.id) {
-          connection.close("two commanders talking to eachother");
-          _gaReporter.reportEvent("network", "two_commander_connection");
-        }
+  /// Demotes local commander-owned sprites back to REMOTE owned by [newCommanderId].
+  void _demoteCommanderSpritesTo(String newCommanderId) {
+    List<Sprite> allSprites = [
+      for (int spriteId in _spriteIndex.spriteIds()) _spriteIndex[spriteId]!,
+      ...(_spriteIndex.pendingSprites() ?? const <Sprite>[]),
+    ];
+    for (Sprite sprite in allSprites) {
+      if (sprite.networkType == NetworkType.REMOTE_FORWARD) {
+        sprite.networkType = NetworkType.REMOTE;
+      } else if (sprite.networkType == NetworkType.LOCAL &&
+          sprite is! LocalPlayerSprite &&
+          !(sprite is Rope &&
+              sprite.owner?.networkId == world.playerSprite?.networkId)) {
+        sprite.networkType = NetworkType.REMOTE;
+        sprite.ownerId = newCommanderId;
       }
-      return;
     }
-    final String oldCommanderId = gameState.gameStateProto.actingCommanderId;
-    final ConnectionWrapper? oldCommanderConn =
-        oldCommanderId.isNotEmpty ? safeActiveConnections()[oldCommanderId] : null;
-    final bool isCompetingCommander = oldCommanderId.isNotEmpty &&
-        oldCommanderId != connection.id &&
-        newGameState.actingCommanderId == connection.id;
-    final bool isSameGameHandoff =
-        gameState.playerInfoByConnectionId(connection.id) != null ||
-            gameState.getRemovedPlayerInfo(connection.id) != null ||
-            GameState.updateContainsPlayerWithId(newGameState, peer.id!);
+    world.powerupManager()?.syncWithSpriteIndex();
+  }
 
-    // When presented with multiple distinct games while still joining, prefer
-    // the commander with the lowest measured connection latency.
-    if (isCompetingCommander &&
-        !isSameGameHandoff &&
-        !safeLoaderCompleted() &&
-        oldCommanderConn != null &&
-        oldCommanderConn.isActiveConnection()) {
-      if (connection.expectedLatency() < oldCommanderConn.expectedLatency()) {
-        log.info(
-            "Preferring lower-latency game commander ${connection.id} (${connection.expectedLatency().inMilliseconds}ms) over $oldCommanderId (${oldCommanderConn.expectedLatency().inMilliseconds}ms).");
-        if (gameState.playerInfoByConnectionId(peer.id!) != null) {
-          world.resetPartialJoinForNewCommander(connection);
-        }
-      } else {
-        log.info(
-            "Keeping lower-latency game commander $oldCommanderId (${oldCommanderConn.expectedLatency().inMilliseconds}ms) over ${connection.id} (${connection.expectedLatency().inMilliseconds}ms).");
-        connection.close("multiple commander connections");
-        _gaReporter.reportEvent(
-            "network", "multiple_commanders_connection_closed");
-        return;
-      }
-    } else if (gameState.playerInfoByConnectionId(peer.id!) != null &&
-        !GameState.updateContainsPlayerWithId(newGameState, peer.id!)) {
-      // We are in the old GameState, but the new GameState does not have us :(
-      if (oldCommanderId != newGameState.actingCommanderId &&
-          newGameState.actingCommanderId == connection.id) {
-        final bool oldCommanderStillActive = oldCommanderConn != null;
-        final bool newCommanderWasPeerInOurGame =
-            gameState.playerInfoByConnectionId(connection.id) != null ||
-                gameState.getRemovedPlayerInfo(connection.id) != null;
-        if (!safeLoaderCompleted() &&
-            (!oldCommanderStillActive || newCommanderWasPeerInOurGame)) {
-          log.info(
-              "Commander changed from $oldCommanderId to ${connection.id} mid-join before our join synced; re-handshaking.");
-          world.resetPartialJoinForNewCommander(connection);
-        } else {
-          // Also this GameState doesn't match out expected CommanderId.
-          // So we don't want to listen to this connection.
-          connection.close("multiple commander connections");
-          _gaReporter.reportEvent(
-              "network", "multiple_commanders_connection_closed");
-          return;
-        }
-      }
-    }
-    List<PlayerInfoProto> previousPlayers =
-        List.from(gameState.gameStateProto.playerInfo);
-    gameState.updateFromMap(newGameState);
-    for (PlayerInfoProto previous in previousPlayers) {
-      if (gameState.playerInfoByConnectionId(previous.connectionId) == null) {
-        gameState.removeOwnedProjectilesForPlayer(world, previous);
-      }
-    }
+  late final GameStateUpdateHandler _gameStateUpdateHandler =
+      GameStateUpdateHandler(this);
 
-    if (!safeLoaderCompleted() && !isCommander()) {
-      ConnectionWrapper? serverConn = getServerConnection();
-      if (serverConn != null) {
-        bool hasLocalSprite = false;
-        try {
-          hasLocalSprite = world.playerSprite != null;
-        } catch (_) {}
-        if (hasLocalSprite && gameState.isInGame(peer.id!)) {
-          serverConn.setHandshakeReceived();
-        } else if (!hasLocalSprite) {
-          serverConn.resetHandshakeReceived();
-        }
-      }
-    }
+  bool isRejectedFullCommander(String commanderId) =>
+      _rejectedFullCommanders.contains(commanderId);
 
-    // Command transfer successful.
+  void disconnectFromFullGamePeers(GameStateProto fullState) =>
+      _disconnectFromFullGamePeers(fullState);
+
+  bool isSendingCommandTransferTo(String peerId) =>
+      _sendingCommandTransferTo == peerId;
+
+  bool consumeAcceptedCommandTransferFromIfStale(
+      String peerId, String actingCommanderId) {
+    if (_acceptedCommandTransferFrom == peerId) {
+      if (actingCommanderId == _acceptedCommandTransferFrom) {
+        return true;
+      }
+      _acceptedCommandTransferFrom = null;
+    }
+    return false;
+  }
+
+  void reportNetworkEvent(String action) {
+    _gaReporter.reportEvent("network", action);
+  }
+
+  void completePendingCommandTransferIfMatched() {
     if (_pendingCommandTransfer != null &&
-       gameState.gameStateProto.actingCommanderId == _pendingCommandTransfer) {
+        gameState.gameStateProto.actingCommanderId == _pendingCommandTransfer) {
       final String newCommanderId = gameState.gameStateProto.actingCommanderId;
-      List<Sprite> allSprites = [
-        for (int spriteId in _spriteIndex.spriteIds()) _spriteIndex[spriteId]!,
-        ...(_spriteIndex.pendingSprites() ?? const <Sprite>[]),
-      ];
-      // Change sprite types. We are no longer commander.
-      for (Sprite sprite in allSprites) {
-        if (sprite.networkType == NetworkType.REMOTE_FORWARD) {
-          sprite.networkType = NetworkType.REMOTE;
-        } else if (sprite.networkType == NetworkType.LOCAL &&
-            sprite is! LocalPlayerSprite &&
-            !(sprite is Rope &&
-                sprite.owner?.networkId == world.playerSprite?.networkId)) {
-          sprite.networkType = NetworkType.REMOTE;
-          sprite.ownerId = newCommanderId;
-        }
-      }
-      world.powerupManager()?.syncWithSpriteIndex();
+      _demoteCommanderSpritesTo(newCommanderId);
       log.info("Successfully command transfer to ${newCommanderId}");
       _pendingCommandTransfer = null;
     }
+  }
 
-    world.connectToAllPeersInGameState();
-    if (peer.connectedToServer() && gameState.isAtMaxPlayers()) {
-      peer.disconnect();
+  /// Demotes ourselves in favor of [winnerCommanderId] when two commanders
+  /// collide for the same [gameUuid], and notifies our peers so they can
+  /// verify or open a connection to [winnerCommanderId].
+  void demoteSplitCommanderTo(
+      String winnerCommanderId, GameStateProto winningState) {
+    log.info(
+        "Split-commander conflict (uuid=${gameState.gameStateProto.gameUuid}): demoting ${peer.id} in favor of $winnerCommanderId.");
+    _demoteCommanderSpritesTo(winnerCommanderId);
+    if (GameState.updateContainsPlayerWithId(winningState, peer.id!)) {
+      gameState.updateFromMap(winningState);
+    } else {
+      gameState.gameStateProto.actingCommanderId = winnerCommanderId;
     }
+    peer.sendSingleStateUpdate(StateUpdate()
+      ..gameState = gameState.gameStateProto
+      ..attachSingleTonUniqueDataReceipt());
+    world.connectToAllPeersInGameState();
   }
 
   /// True when connected to an active, non-full game commander.
@@ -916,8 +841,16 @@ class Network {
     }
   }
 
+  String? _sendingCommandTransferTo;
+  String? _acceptedCommandTransferFrom;
+
   _sendPendingCommandTransfer(ConnectionWrapper connection, String reason) {
-    connection.sendCommandTransfer();
+    _sendingCommandTransferTo = connection.id;
+    try {
+      connection.sendCommandTransfer();
+    } finally {
+      _sendingCommandTransferTo = null;
+    }
     _slowCommandingFrames = 0;
     _slowTimerDurationSeconds = 0.0;
     log.info("Attempting to transfer command rule due to $reason");
@@ -965,6 +898,7 @@ class Network {
 
   void setAsActingCommander() {
     log.info("Setting ${peer.id} as acting commander.");
+    gameState.ensureGameUuid();
     gameState.gameStateProto.actingCommanderId = peer.id!;
     gameState.markAsUrgent();
     // If we have any connections, consider them to be SERVER_TO_CLIENT now.

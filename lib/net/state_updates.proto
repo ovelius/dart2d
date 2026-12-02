@@ -201,6 +201,8 @@ message GameStateProto {
   optional string winner_player_id = 5;
   // Protocol version of the acting commander.
   optional int32 protocol_version = 6;
+  // Unique ID for a match instance, used to detect split-election commanders.
+  optional string game_uuid = 7;
 }
 
 message PlayerInfoProto {
