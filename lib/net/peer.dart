@@ -358,10 +358,8 @@ class PeerWrapper {
             log.info("Server ${this.id}: Removing GameState for ${id}");
             PlayerInfoProto? info =
                 _network.gameState.removeByConnectionId(_network.world, id);
-            if (info != null) {
-              _network.convertToCommander(connectionsCopy, info);
-              _network.gameState.markAsUrgent();
-            }
+            _network.convertToCommander(connectionsCopy, info);
+            _network.gameState.markAsUrgent();
           }
         } else {
           PlayerInfoProto? info =

@@ -1641,8 +1641,8 @@ class Hyper extends WorldDamageProjectile {
     final Vec2 center = centerPoint();
     final double lod = world.effectiveDetailScale;
 
-    // 1. Subtle swirling mist beneath the crawling snake loop.
-    final double cloudRadius = max(29.0, getRadius() * 2.9);
+    // 1. Subtle swirling mist beneath the crawling snake pit (20% tighter radius).
+    final double cloudRadius = max(29.0, getRadius() * 2.9) * 0.80;
     if (lod > 0.35) {
       context.fillStyle = "rgba(46, 196, 110, 0.16)".toJS;
       context.beginPath();
@@ -1650,7 +1650,7 @@ class Hyper extends WorldDamageProjectile {
       context.fill();
     }
 
-    // 2. For nearby targets, a snake reaches out from the cloud and bites them!
+    // 2. For nearby targets, a snake reaches out from the pit and bites them!
     int targetIdx = 0;
     for (LocalPlayerSprite sprite in _spritesInDamageArea) {
       if (sprite.inGame()) {
@@ -1663,28 +1663,30 @@ class Hyper extends WorldDamageProjectile {
 
     super.draw(context, debug);
 
-    // 3. Ant-mill "loop of death": colorful snakes crawling around each other.
-    final int snakeCount = max(3, (SNAKE_COLORS.length * lod).round());
-    final double orbitR = cloudRadius * 0.78;
+    // 3. Dense writhing snake pit: tightly packed multi-ring snakes crawling around each other.
+    final int snakeCount = max(6, (SNAKE_COLORS.length * 2.5 * lod).round());
+    final double orbitR = cloudRadius * 0.82;
     const int bodySegments = 7;
     context.lineCap = "round";
     context.lineJoin = "round";
     for (int i = 0; i < snakeCount; i++) {
       final String bodyColor = SNAKE_COLORS[i % SNAKE_COLORS.length];
-      final double speed = 4.6 + (i % 3) * 0.85;
+      final double speed = 4.4 + (i % 4) * 0.75;
       final double phase = (2.0 * pi * i) / snakeCount;
       final double headTheta = _animAge * speed + phase;
-      final double ringR = orbitR * (0.68 + 0.34 * sin(_animAge * 2.3 + i * 1.7));
+      final double ringFrac = 0.24 + 0.64 * ((i % 4) / 3.0);
+      final double ringR =
+          orbitR * (ringFrac + 0.14 * sin(_animAge * 2.7 + i * 1.7));
 
-      // Draw dark cartoon outline then colored snake body along the swirling loop.
+      // Draw dark cartoon outline then colored snake body along the swirling pit.
       for (int pass = 0; pass < 2; pass++) {
         context.beginPath();
         for (int seg = bodySegments; seg >= 0; seg--) {
           final double t = seg / bodySegments;
-          final double theta = headTheta - t * 1.35;
+          final double theta = headTheta - t * 1.15;
           final double wobble =
-              sin(_animAge * 10.0 + i * 2.1 - seg * 0.9) * 3.8;
-          final double r = ringR + wobble;
+              sin(_animAge * 11.0 + i * 2.1 - seg * 0.9) * 2.6;
+          final double r = max(2.0, ringR + wobble);
           final double px = center.x + cos(theta) * r;
           final double py = center.y + sin(theta) * r;
           if (seg == bodySegments) {
@@ -1694,17 +1696,18 @@ class Hyper extends WorldDamageProjectile {
           }
         }
         context.strokeStyle = (pass == 0 ? "#101820" : bodyColor).toJS;
-        context.lineWidth = pass == 0 ? 6.2 : 3.6;
+        context.lineWidth = pass == 0 ? 5.6 : 3.2;
         context.stroke();
       }
 
       // Draw cartoon snake head + eyes + flicking forked tongue at headTheta.
-      final double headWobble = sin(_animAge * 10.0 + i * 2.1) * 3.8;
-      final double headR = ringR + headWobble;
+      final double headWobble = sin(_animAge * 11.0 + i * 2.1) * 2.6;
+      final double headR = max(2.0, ringR + headWobble);
       final double hx = center.x + cos(headTheta) * headR;
       final double hy = center.y + sin(headTheta) * headR;
       final double tangentAngle = headTheta + pi * 0.5;
-      _drawSnakeHead(context, hx, hy, tangentAngle, bodyColor, openMouth: false, phase: i.toDouble());
+      drawSnakeHead(context, hx, hy, tangentAngle, bodyColor,
+          openMouth: false, phase: i.toDouble(), animAge: _animAge);
     }
 
     context.restore();
@@ -1749,7 +1752,7 @@ class Hyper extends WorldDamageProjectile {
       context.lineWidth = pass == 0 ? 7.2 : 4.4;
       context.stroke();
     }
-    _drawSnakeHead(
+    drawSnakeHead(
       context,
       target.x,
       target.y,
@@ -1757,11 +1760,12 @@ class Hyper extends WorldDamageProjectile {
       bodyColor,
       openMouth: true,
       phase: seedIndex.toDouble(),
+      animAge: _animAge,
     );
     context.restore();
   }
 
-  void _drawSnakeHead(
+  static void drawSnakeHead(
     CanvasRenderingContext2D context,
     double x,
     double y,
@@ -1769,6 +1773,7 @@ class Hyper extends WorldDamageProjectile {
     String bodyColor, {
     required bool openMouth,
     required double phase,
+    required double animAge,
   }) {
     context.save();
     context.translate(x, y);
@@ -1776,7 +1781,7 @@ class Hyper extends WorldDamageProjectile {
 
     if (openMouth) {
       // Animated biting jaws + tiny white fangs!
-      final double jaw = 0.25 + 0.35 * (0.5 + 0.5 * sin(_animAge * 24.0 + phase));
+      final double jaw = 0.25 + 0.35 * (0.5 + 0.5 * sin(animAge * 24.0 + phase));
       for (final int side in <int>[-1, 1]) {
         context.save();
         context.rotate(side * jaw);
@@ -1799,7 +1804,7 @@ class Hyper extends WorldDamageProjectile {
       }
     } else {
       // Flicking forked red tongue on crawling snakes.
-      if (sin(_animAge * 14.0 + phase * 1.9) > 0.1) {
+      if (sin(animAge * 14.0 + phase * 1.9) > 0.1) {
         context.strokeStyle = "#ff2b4a".toJS;
         context.lineWidth = 1.2;
         context.beginPath();
@@ -2068,9 +2073,13 @@ class HyperExplosion extends MovingSprite {
       context.beginPath();
       context.moveTo(center.x, center.y);
       const int segments = 5;
+      double prevX = center.x;
+      double prevY = center.y;
       double endX = center.x;
       double endY = center.y;
       for (int s = 1; s <= segments; s++) {
+        prevX = endX;
+        prevY = endY;
         final double frac = s / segments;
         final double wave = sin(frac * pi * 2.5 - _age * 18.0 + i) * 6.5;
         endX = center.x + cos(baseAngle) * reach * frac + nx * wave;
@@ -2083,6 +2092,9 @@ class HyperExplosion extends MovingSprite {
       context.strokeStyle = snakeColor.toJS;
       context.lineWidth = 3.2 * alpha + 0.6;
       context.stroke();
+      final double headAngle = atan2(endY - prevY, endX - prevX);
+      Hyper.drawSnakeHead(context, endX, endY, headAngle, snakeColor,
+          openMouth: true, phase: i.toDouble(), animAge: _age);
     }
 
     // 4. Brief biting-snake lunges to nearby players during initial burst.

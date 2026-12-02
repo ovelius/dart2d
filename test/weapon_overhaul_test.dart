@@ -10,8 +10,10 @@ import 'package:dart2d/util/util.dart';
 import 'package:dart2d/weapons/abstractweapon.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:dart2d/worlds/powerup_manager.dart';
+import 'package:dart2d/worlds/world_util.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:test/test.dart';
+import 'package:web/web.dart';
 
 import 'lib/test_factories.dart';
 import 'lib/test_injector.dart';
@@ -1240,6 +1242,100 @@ void main() {
       mysteryBox.collide(playerA, null, null);
       expect(mysteryBox.remove, isTrue);
       expect(playerA.floatingNoticeText, isNot(equals("Random")));
+    });
+
+    test('Starter weapons stay in fixed leading slots and Q/E switch prev/next', () async {
+      final WormWorld world = await createTestWorld('fix1');
+      world.startAsServer('name1');
+      final LocalPlayerSprite player = world.playerSprite!;
+      final WeaponState ws = player.weaponState!;
+
+      expect(player.getControls()['Prev weapon'], equals(KeyCodeDart.Q));
+      expect(player.getControls()['Next weapon'], equals(KeyCodeDart.E));
+
+      final List<int> starterOrder = ws.availableWeaponIndices();
+      expect(starterOrder.length, equals(4));
+      for (final int idx in starterOrder) {
+        expect(ws.weapons[idx].isMysteryWeapon, isFalse);
+      }
+
+      // Unlocking an earlier-indexed mystery weapon (e.g. Jellybean Jet) must
+      // append it after the 4 fixed starter slots rather than shifting Zooka.
+      final int jellyIdx =
+          ws.weapons.indexWhere((Weapon w) => w.name == 'Jellybean Jet');
+      expect(jellyIdx, greaterThanOrEqualTo(0));
+      ws.weapons[jellyIdx].unlocked = true;
+      ws.weapons[jellyIdx].shotsLeft = 5;
+
+      final List<int> withMystery = ws.availableWeaponIndices();
+      expect(withMystery.sublist(0, 4), equals(starterOrder));
+      expect(withMystery.sublist(4), equals(<int>[jellyIdx]));
+    });
+
+    test('Picking up a new powerup weapon does not auto-switch if a powerup weapon is already selected', () async {
+      final WormWorld world = await createTestWorld('auto1');
+      world.startAsServer('name1');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+      final WeaponState ws = world.playerSprite!.weaponState!;
+
+      final int snakeIdx =
+          ws.weapons.indexWhere((Weapon w) => w.name == 'Snake pit');
+      final int snailIdx =
+          ws.weapons.indexWhere((Weapon w) => w.name == 'Snailgun');
+      expect(snakeIdx, greaterThanOrEqualTo(0));
+      expect(snailIdx, greaterThanOrEqualTo(0));
+
+      // Regular weapon selected -> roulette auto-switches to won powerup weapon.
+      expect(ws.weapons[ws.selectedWeaponIndex].isMysteryWeapon, isFalse);
+      ws.triggerMysteryRoulette(forcedWeaponIndex: snakeIdx);
+      for (int i = 0; i < 12; i++) {
+        ws.think(0.2);
+      }
+      expect(ws.selectedWeaponIndex, equals(snakeIdx));
+
+      // Powerup weapon already selected -> winning another powerup keeps current selection.
+      ws.triggerMysteryRoulette(forcedWeaponIndex: snailIdx);
+      for (int i = 0; i < 12; i++) {
+        ws.think(0.2);
+      }
+      expect(ws.weapons[snailIdx].unlocked, isTrue);
+      expect(ws.selectedWeaponIndex, equals(snakeIdx));
+    });
+
+    test('isLeadingByAtLeast returns true only when leading by 2+ points and renders crown cleanly', () async {
+      final WormWorld worldA = await createTestWorld('cr1');
+      final WormWorld worldB = await createTestWorld('cr2');
+      worldA.startAsServer('leader');
+      worldB.connectTo('cr1', 'runner');
+      for (int i = 0; i < 8; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 4);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 4);
+      }
+
+      final GameState gs = worldA.network().gameState;
+      final PlayerInfoProto pA = gs.playerInfoByConnectionId('cr1')!;
+      final PlayerInfoProto pB = gs.playerInfoByConnectionId('cr2')!;
+
+      // Tied at 0 -> no crown.
+      expect(gs.isLeadingByAtLeast('cr1', 2), isFalse);
+      expect(gs.isLeadingByAtLeast('cr2', 2), isFalse);
+
+      // Lead by 1 -> no crown.
+      pA.score = 1;
+      pB.score = 0;
+      expect(gs.isLeadingByAtLeast('cr1', 2), isFalse);
+
+      // Lead by 2 -> crown on cr1 only; renders cleanly on avatar and scoreboard.
+      pA.score = 2;
+      expect(gs.isLeadingByAtLeast('cr1', 2), isTrue);
+      expect(gs.isLeadingByAtLeast('cr2', 2), isFalse);
+      worldA.frameDraw(0.05);
+      final HTMLCanvasElement scratch = HTMLCanvasElement()
+        ..width = 800
+        ..height = 600;
+      drawPlayerStats(
+          scratch.context2D, worldA, 800, 600, worldA.spriteIndex, worldA.imageIndex(), false, false);
     });
   });
 }

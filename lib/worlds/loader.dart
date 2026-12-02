@@ -69,9 +69,8 @@ class Loader {
   // Capture framerate every 0.5 seconds.
   FpsCounter _loaderFrameCounter = FpsCounter.withPeriod(FRAME_SAMPLE_TIME);
 
-  // Buffered byteworld data.
-  final List<ByteWorldDestruction> bufferDestruction = [];
-  final List<ByteWorldDraw> bufferDraws = [];
+  // Buffered byteworld mutations (ByteWorldDraw / ByteWorldDestruction) in arrival order.
+  final List<Object> bufferedByteWorldOps = [];
 
   // How many samples we have that indicates a slow data transfer.
   int _slowDownloadRateSamples = 0;
@@ -190,8 +189,7 @@ class Loader {
   void resetToWorldSelectOnFullGame() {
     _playerWorldSelector.clearSelectedWorldForRejection();
     if (!completed()) {
-      bufferDestruction.clear();
-      bufferDraws.clear();
+      bufferedByteWorldOps.clear();
       _nextClientConnectSendTime = 0.0;
       _activeJoinCommanderId = null;
       _lastClientEnterCommanderId = null;
@@ -214,8 +212,7 @@ class Loader {
 
   void rollbackForMapTieBreak() {
     _completed = false;
-    bufferDestruction.clear();
-    bufferDraws.clear();
+    bufferedByteWorldOps.clear();
     _nextClientConnectSendTime = 0.0;
     _activeJoinCommanderId = null;
     _lastClientEnterCommanderId = null;
@@ -227,8 +224,7 @@ class Loader {
   }
 
   void resetPartialJoinForNewCommander() {
-    bufferDestruction.clear();
-    bufferDraws.clear();
+    bufferedByteWorldOps.clear();
     _nextClientConnectSendTime = 0.0;
     _activeJoinCommanderId = null;
     _lastClientEnterCommanderId = null;
@@ -324,21 +320,21 @@ class Loader {
     final String ice = conn.iceConnectionState;
     final IceState negState = conn.negotiator.iceState;
     if (conn.usesTurn && conn.negotiator.turnCandidateGathered) {
-      return "$peerLabel ($countTag) · TURN relay locked in for ${conn.id}! [ICE:$ice]";
+      return "$peerLabel ($countTag) · TURN relay locked in! [ICE:$ice]";
     }
     if (conn.usesTurn) {
-      return "$peerLabel ($countTag) · Direct path blocked — summoning TURN relay for ${conn.id} [ICE:$ice]...";
+      return "$peerLabel ($countTag) · Direct path blocked — summoning TURN relay [ICE:$ice]...";
     }
     if (ice == 'checking') {
-      return "$peerLabel ($countTag) · ICE checking P2P tunnels with ${conn.id} [ICE:$ice]...";
+      return "$peerLabel ($countTag) · ICE checking P2P tunnels [ICE:$ice]...";
     }
     if (negState == IceState.GATHER_COMPLETED) {
-      return "$peerLabel ($countTag) · SDP & ICE candidates swapped with ${conn.id} [ICE:$ice]...";
+      return "$peerLabel ($countTag) · SDP & ICE candidates swapped [ICE:$ice]...";
     }
     if (conn.isOfferer) {
-      return "$peerLabel ($countTag) · Sending WebRTC OFFER to ${conn.id} (ICE:$ice)...";
+      return "$peerLabel ($countTag) · Sending WebRTC OFFER (ICE:$ice)...";
     }
-    return "$peerLabel ($countTag) · Answering WebRTC OFFER from ${conn.id} (ICE:$ice)...";
+    return "$peerLabel ($countTag) · Answering WebRTC OFFER (ICE:$ice)...";
   }
 
   /**
@@ -439,8 +435,7 @@ class Loader {
         // Restart world image download from the new commander, whose ByteWorld
         // already includes prior mutations.
         _chunkHelper.resetTransferForIndex(ImageIndex.WORLD_IMAGE_INDEX);
-        bufferDestruction.clear();
-        bufferDraws.clear();
+        bufferedByteWorldOps.clear();
       }
     }
     _activeJoinCommanderId = serverConnection.id;
@@ -531,8 +526,7 @@ class Loader {
       }
       setState(LoaderState.CONNECTING_TO_GAME);
       // Keep buffers empty, we're not loading world yet.
-      bufferDestruction.clear();
-      bufferDraws.clear();
+      bufferedByteWorldOps.clear();
     } else if (!_byteWorld.byteWorldReady()) {
       _chunkHelper.requestSpecificNetworkData(
           {serverConnection.id : serverConnection}, duration,
@@ -593,14 +587,14 @@ class Loader {
   _applyBufferedByteWorldOperations() {
     // It became ready.
     if (_byteWorld.byteWorldReady()) {
-      for (ByteWorldDraw buffered in bufferDraws) {
-        _byteWorld.drawFromNetworkUpdate(buffered);
+      for (final Object op in bufferedByteWorldOps) {
+        if (op is ByteWorldDraw) {
+          _byteWorld.drawFromNetworkUpdate(op);
+        } else if (op is ByteWorldDestruction) {
+          _byteWorld.clearAt(Vec2.fromProto(op.position), op.radius);
+        }
       }
-      bufferDraws.clear();
-      for (ByteWorldDestruction buffered in bufferDestruction) {
-        _byteWorld.clearAt(Vec2.fromProto(buffered.position), buffered.radius);
-      }
-      bufferDestruction.clear();
+      bufferedByteWorldOps.clear();
     }
   }
 

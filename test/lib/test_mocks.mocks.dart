@@ -3771,6 +3771,15 @@ class MockGameState extends _i1.Mock implements _i5.GameState {
             returnValueForMissingStub: 0,
           )
           as int);
+
+  @override
+  bool isLeadingByAtLeast(String? connectionId, [int? margin = 2]) =>
+      (super.noSuchMethod(
+            Invocation.method(#isLeadingByAtLeast, [connectionId, margin]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
 }
 
 /// A class which mocks [SpriteIndex].

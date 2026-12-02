@@ -319,5 +319,60 @@ void main() {
       expect(worldC.network().isCommander(), isFalse);
       expect(worldA.network().isCommander(), isTrue);
     });
+
+    test('removeClosedConnection converts to commander even if dropped peer is absent from GameState and prunes ghosts', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Simulate actingCommanderId pointing to a different/stale peer 'x' while 'a'
+      // was already removed from GameState on B, leaving 'a's sprite or 'x' in GameState.
+      final int spriteAId = worldB.network().gameState.playerInfoByConnectionId('a')!.spriteId;
+      expect(worldB.spriteIndex[spriteAId], isNotNull);
+
+      // Remove 'a' from B's GameState without removing its sprite, and point actingCommanderId to 'a'.
+      worldB.network().gameState.gameStateProto.playerInfo.removeWhere((p) => p.connectionId == 'a');
+      worldB.network().peer.connections['a']?.close('drop');
+      worldB.network().peer.removeClosedConnection('a');
+
+      expect(worldB.network().isCommander(), isTrue);
+      expect(worldB.network().gameState.playerInfoList().length, equals(1));
+    });
+
+    test('Network.frame recovers orphaned solo non-commander and removes stale remote player sprite', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      final int spriteAId = worldB.network().gameState.playerInfoByConnectionId('a')!.spriteId;
+      expect(worldB.spriteIndex[spriteAId], isNotNull);
+
+      // Simulate B ending up with 0 connections while actingCommanderId still points to 'z'
+      // (a gone commander) and 'a's player sprite is still in GameState/SpriteIndex.
+      worldB.network().peer.connections['a']?.close('gone');
+      worldB.network().peer.connections.clear();
+      worldB.network().gameState.gameStateProto.actingCommanderId = 'z';
+      expect(worldB.network().isCommander(), isFalse);
+      expect(worldB.network().hasReadyConnection(), isFalse);
+
+      // Next frameDraw must recover B to commander and prune stale remote player 'a'.
+      worldB.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      expect(worldB.network().isCommander(), isTrue);
+      expect(worldB.network().gameState.playerInfoByConnectionId('a'), isNull);
+      expect(worldB.spriteIndex[spriteAId], isNull);
+    });
   });
 }

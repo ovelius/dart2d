@@ -38,18 +38,56 @@ void _drawCartoonText(CanvasRenderingContext2D context, String text, num x, num 
   context.fillText(text, x, y);
 }
 
+void _drawKeyCap(
+  CanvasRenderingContext2D context,
+  double x,
+  double y,
+  double size,
+  String label, {
+  bool active = true,
+}) {
+  context.save();
+  // Keycap drop/bevel.
+  context.fillStyle =
+      (active ? "rgba(12, 16, 24, 0.72)" : "rgba(12, 16, 24, 0.28)").toJS;
+  context.beginPath();
+  context.roundRect(x, y + 3.0, size, size, 7.0.toJS);
+  context.fill();
+
+  // Keycap face.
+  context.fillStyle =
+      (active ? "rgba(62, 78, 104, 0.96)" : "rgba(38, 44, 54, 0.48)").toJS;
+  context.beginPath();
+  context.roundRect(x, y, size, size, 7.0.toJS);
+  context.fill();
+
+  context.strokeStyle =
+      (active ? "#b8cde8" : "rgba(130, 140, 155, 0.35)").toJS;
+  context.lineWidth = active ? 2.0 : 1.3;
+  context.stroke();
+
+  context.font = 'bold 15px "Trebuchet MS", Arial, sans-serif';
+  context.fillStyle =
+      (active ? "#ffffff" : "rgba(165, 175, 190, 0.42)").toJS;
+  final TextMetrics m = context.measureText(label);
+  context.fillText(label, x + (size - m.width) * 0.5, y + size * 0.65);
+  context.restore();
+}
+
 /**
- * Draws text to help the player with controls.
+ * Draws text and an illustrated keyboard diagram to help the player with controls.
  */
 void drawControlHelper(CanvasRenderingContext2D context, num controlHelperTime,
     LocalPlayerSprite playerSprite, int width, height) {
   if (controlHelperTime > 0) {
     context.save();
     List<String> keys = playerSprite.getControls().keys.toList();
-    double cardW = 260.0;
-    double cardH = 54.0 + keys.length * 26.0;
-    double cardX = max(20.0, width / 2.0 - cardW / 2.0);
-    double cardY = 26.0;
+    const double listW = 200.0;
+    const double diagramW = 300.0;
+    final double cardW = listW + diagramW;
+    final double cardH = max(210.0, 54.0 + keys.length * 26.0);
+    final double cardX = max(12.0, width / 2.0 - cardW / 2.0);
+    const double cardY = 26.0;
 
     // Cartoon slate card with bold outline & drop shadow.
     context.fillStyle = "rgba(12, 16, 24, 0.5)".toJS;
@@ -69,6 +107,7 @@ void drawControlHelper(CanvasRenderingContext2D context, num controlHelperTime,
     _drawCartoonText(context, "Controls", cardX + 20, cardY + 30,
         fill: "#ffd94a", strokeWidth: 4.0);
 
+    // Left column: full control list.
     context.font = 'bold 15px "Trebuchet MS", Arial, sans-serif';
     for (int i = 0; i < keys.length; i++) {
       String key = keys[i];
@@ -77,6 +116,47 @@ void drawControlHelper(CanvasRenderingContext2D context, num controlHelperTime,
       _drawCartoonText(context, "$key: $current", cardX + 22, rowY,
           fill: "#ffffff", strokeWidth: 3.2);
     }
+
+    // Subtle vertical divider between list and keyboard illustration.
+    final double dividerX = cardX + listW;
+    context.strokeStyle = "rgba(255, 255, 255, 0.14)".toJS;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(dividerX, cardY + 20.0);
+    context.lineTo(dividerX, cardY + cardH - 20.0);
+    context.stroke();
+
+    // Right column: illustrated WASD (+ Q/E) and Up/Down arrow keys.
+    const double keySize = 36.0;
+    const double keyGap = 6.0;
+    final double step = keySize + keyGap;
+    final double clusterTop = cardY + 62.0;
+
+    // Q W E / A S D cluster.
+    final double wasdX = dividerX + 22.0;
+    _drawKeyCap(context, wasdX, clusterTop, keySize, "Q");
+    _drawKeyCap(context, wasdX + step, clusterTop, keySize, "W");
+    _drawKeyCap(context, wasdX + step * 2, clusterTop, keySize, "E");
+    _drawKeyCap(context, wasdX, clusterTop + step, keySize, "A");
+    _drawKeyCap(context, wasdX + step, clusterTop + step, keySize, "S");
+    _drawKeyCap(context, wasdX + step * 2, clusterTop + step, keySize, "D");
+
+    context.font = 'bold 12px "Trebuchet MS", Arial, sans-serif';
+    _drawCartoonText(
+        context, "Q/E: Weapon   WASD: Move", wasdX - 4.0, clusterTop + step * 2 + 24.0,
+        fill: "#d7e3f4", strokeWidth: 2.5);
+
+    // Arrow keys cluster (Left & Right greyed out since unused).
+    final double arrowX = wasdX + step * 3 + 22.0;
+    _drawKeyCap(context, arrowX + step, clusterTop, keySize, "↑", active: true);
+    _drawKeyCap(context, arrowX, clusterTop + step, keySize, "←", active: false);
+    _drawKeyCap(context, arrowX + step, clusterTop + step, keySize, "↓", active: true);
+    _drawKeyCap(context, arrowX + step * 2, clusterTop + step, keySize, "→", active: false);
+
+    context.font = 'bold 12px "Trebuchet MS", Arial, sans-serif';
+    _drawCartoonText(context, "Aim", arrowX + step + 6.0, clusterTop + step * 2 + 24.0,
+        fill: "#d7e3f4", strokeWidth: 2.5);
+
     context.restore();
   }
 }
@@ -177,6 +257,50 @@ class _ScoreRowData {
     required this.rowH,
     required this.isLocalPlayer,
   });
+}
+
+/// Draws a slightly transparent cartoon gold king crown centered at ([cx], [baseY]).
+void drawKingCrown(
+  CanvasRenderingContext2D context,
+  double cx,
+  double baseY, {
+  double scale = 1.0,
+  double alpha = 0.72,
+}) {
+  context.save();
+  context.globalAlpha *= alpha;
+  context.translate(cx, baseY);
+  context.scale(scale, scale);
+
+  // 3-point gold crown silhouette.
+  context.fillStyle = "#ffd94a".toJS;
+  context.strokeStyle = "#5c3900".toJS;
+  context.lineWidth = 2.0;
+  context.lineJoin = "round";
+  context.beginPath();
+  context.moveTo(-11.0, 0.0);
+  context.lineTo(-13.0, -11.0);
+  context.lineTo(-5.5, -5.5);
+  context.lineTo(0.0, -14.5);
+  context.lineTo(5.5, -5.5);
+  context.lineTo(13.0, -11.0);
+  context.lineTo(11.0, 0.0);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  // Crimson gem on center peak and cyan gems on side peaks.
+  context.fillStyle = "#ff4d6d".toJS;
+  context.beginPath();
+  context.arc(0.0, -5.0, 2.1, 0, pi * 2);
+  context.fill();
+  context.fillStyle = "#4cc9f0".toJS;
+  for (final double gx in <double>[-7.5, 7.5]) {
+    context.beginPath();
+    context.arc(gx, -4.0, 1.5, 0, pi * 2);
+    context.fill();
+  }
+  context.restore();
 }
 
 void drawPlayerStats(
@@ -342,6 +466,15 @@ void drawPlayerStats(
           frameWidth, img.height,
           colPlayerX, rowCenterY - spriteH / 2,
           row.iconW, spriteH);
+      if (gameState.isLeadingByAtLeast(row.info.connectionId, 2)) {
+        drawKingCrown(
+          context,
+          colPlayerX + row.iconW * 0.5,
+          rowCenterY - spriteH * 0.45,
+          scale: 0.78,
+          alpha: 0.75,
+        );
+      }
     }
 
     final String rowColor = row.isLocalPlayer ? "#ffe36e" : "#ffffff";

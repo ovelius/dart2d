@@ -76,9 +76,9 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killed got bricked by $killer's masonry!",
   ],
   Mod.HYPER: [
-    (killed, killer) => "$killed got swarmed by $killer's Snake cloud!",
+    (killed, killer) => "$killed got swarmed by $killer's Snake pit!",
     (killed, killer) => "$killer's death-loop of snakes bit $killed to pieces!",
-    (killed, killer) => "$killed wandered into $killer's Snake cloud!",
+    (killed, killer) => "$killed wandered into $killer's Snake pit!",
     (killed, killer) => "$killed couldn't shake off $killer's biting snakes!",
   ],
   Mod.SNAIL: [
@@ -138,7 +138,7 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.COFFEE: (p) => "$p spilled scalding coffee on themselves!",
   Mod.LITTER: (p) => "$p jumped into their own cat litter box!",
   Mod.KITTEN: (p) => "$p got pounced by their own runaway kitten!",
-  Mod.HYPER: (p) => "$p got bitten by their own Snake cloud!",
+  Mod.HYPER: (p) => "$p got bitten by their own Snake pit!",
   Mod.TV: (p) => "$p bounced into their own jellybeans!",
   Mod.SNAIL: (p) => "$p got caught by their own snails!",
   Mod.HEDGEHOG: (p) => "$p tripped over their own Spiky Hedgehog!",

@@ -360,10 +360,55 @@ void main() {
       expect(shark.health, equals(HunterSharkProjectile.BASE_HEALTH - 63));
       expect(shark.remove, isFalse);
 
-      final Hyper ownHyper = Hyper.createWithOwner(world, owner, 90, owner.gun);
+      final Hyper ownHyper = Hyper.createWithOwner(world, owner, 140, owner.gun);
       ownHyper.collide(shark, null, null);
       expect(shark.health, equals(0));
       expect(shark.remove, isTrue);
+    });
+
+    test('Resumes pre-lock higher speed on new target until hitting terrain', () async {
+      final WormWorld world = await createTestWorld('sh12');
+      world.startAsServer('name12');
+      world.byteWorld.setWorldImage(
+          world.imageIndex().imageFactory.createWithSize(800, 500));
+      while (!world.byteWorld.bedrockComputed()) {
+        world.byteWorld.bedrockStep();
+      }
+
+      final LocalPlayerSprite owner = world.playerSprite!;
+      owner.setCenter(Vec2(100.0, 200.0));
+      final HunterSharkProjectile shark = HunterSharkProjectile.createWithOwner(
+        world,
+        owner,
+        owner.gun,
+      );
+      world.addSprite(shark);
+      expect(HunterSharkProjectile.BASE_HEALTH, equals(200));
+      expect(shark.health, equals(200));
+
+      // Finish intro and give the shark an explosion-boosted speed > SWIM_SPEED.
+      shark.frame(HunterSharkProjectile.INTRO_DURATION + 0.05, 1);
+      shark.velocity = Vec2(260.0, 0.0);
+
+      // Spawn a new target -> shark pauses 300ms with zero velocity, then resumes 260.0!
+      _addEnemyPlayer(world, 'enemy12', 5012, Vec2(500.0, 200.0));
+      shark.frame(0.05, 1);
+      expect(shark.targetLockPauseRemaining, greaterThan(0.0));
+      expect(shark.velocity.sum(), equals(0.0));
+
+      shark.frame(HunterSharkProjectile.TARGET_LOCK_PAUSE_SECONDS + 0.05, 1);
+      expect(shark.targetLockPauseRemaining, equals(0.0));
+      shark.frame(0.02, 1);
+      expect(shark.velocity.sum(), closeTo(260.0, 2.0));
+
+      // Place solid terrain ahead of the shark -> slows down to CHEW_SPEED.
+      world.byteWorld.fillRectAt(
+        Vec2(shark.centerPoint().x - 30.0, shark.centerPoint().y - 30.0),
+        Vec2(60.0, 60.0),
+        '#445566',
+      );
+      shark.frame(0.02, 1);
+      expect(shark.velocity.sum(), closeTo(HunterSharkProjectile.CHEW_SPEED, 1.0));
     });
 
     test('Collides and bounces with environment when no target is locked',

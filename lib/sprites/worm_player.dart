@@ -9,6 +9,7 @@ import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/util/keystate.dart';
 import 'package:dart2d/util/mobile_controls.dart';
 import 'package:dart2d/worlds/worlds.dart';
+import 'package:dart2d/worlds/world_util.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:logging/logging.dart' show Logger, Level, LogRecord;
 import 'package:web/web.dart';
@@ -42,8 +43,8 @@ class LocalPlayerSprite extends MovingSprite {
     "Jump": KeyCodeDart.W,
     "Fire": KeyCodeDart.F,
     "Rope": KeyCodeDart.S,
-    "Next weapon": KeyCodeDart.Q,
-    "Prev weapon": KeyCodeDart.E,
+    "Prev weapon": KeyCodeDart.Q,
+    "Next weapon": KeyCodeDart.E,
   };
 
   static Set<int> _mappedControls = new Set.from(_default_controls.values);
@@ -607,6 +608,16 @@ class LocalPlayerSprite extends MovingSprite {
       context.restore();
     } else {
       super.draw(context, debug);
+    }
+    if (world.network().gameState.isLeadingByAtLeast(info.connectionId, 2)) {
+      final Vec2 center = centerPoint();
+      drawKingCrown(
+        context,
+        center.x,
+        center.y - size.y * 0.48,
+        scale: 0.95,
+        alpha: 0.72,
+      );
     }
     context.restore();
     if (_spawnEffectRemaining > 0.0) {

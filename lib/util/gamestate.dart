@@ -257,6 +257,29 @@ class GameState {
     return id;
   }
 
+  /// Returns `true` when [connectionId] holds the sole top score in this
+  /// game and leads the second-highest player by at least [margin] points
+  /// (requires at least 2 players in `GameState`).
+  bool isLeadingByAtLeast(String connectionId, [int margin = 2]) {
+    final List<PlayerInfoProto> players = playerInfoList();
+    if (players.length < 2) {
+      return false;
+    }
+    PlayerInfoProto? target;
+    int secondBest = -0x7fffffff;
+    for (final PlayerInfoProto p in players) {
+      if (p.connectionId == connectionId) {
+        target = p;
+      } else if (p.score > secondBest) {
+        secondBest = p.score;
+      }
+    }
+    if (target == null) {
+      return false;
+    }
+    return target.score - secondBest >= margin;
+  }
+
   String toString() {
     return "GameState: ${_gameStateProto.toDebugString()}";
   }

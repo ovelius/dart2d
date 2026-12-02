@@ -418,6 +418,28 @@ class Network {
     _hudMessages.display("Commander role transferred to you :)");
     String oldCommanderId = gameState.gameStateProto.actingCommanderId;
     gameState.convertToServer(world, this.peer.id);
+    if (oldCommanderId.isNotEmpty &&
+        oldCommanderId != peer.id &&
+        connections[oldCommanderId]?.isActiveConnection() != true) {
+      final PlayerInfoProto? removedOld =
+          gameState.removeByConnectionId(world, oldCommanderId);
+      if (removedOld != null) {
+        gameState.removeOwnedProjectilesForPlayer(world, removedOld);
+      }
+    }
+    if (!connections.values.any((ConnectionWrapper c) => c.isActiveConnection())) {
+      // No active peer connections remain: prune any lingering remote players so
+      // ghost player sprites do not keep rendering in a solo game.
+      for (final PlayerInfoProto p in List<PlayerInfoProto>.of(gameState.playerInfoList())) {
+        if (p.connectionId != peer.id) {
+          final PlayerInfoProto? removed =
+              gameState.removeByConnectionId(world, p.connectionId);
+          if (removed != null) {
+            gameState.removeOwnedProjectilesForPlayer(world, removed);
+          }
+        }
+      }
+    }
     List<Sprite> allSprites = [
       for (int id in new List.from(_spriteIndex.spriteIds()))
         if (_spriteIndex.isPendingRemoval(id) != true) _spriteIndex[id]!,
@@ -842,7 +864,36 @@ class Network {
     }
   }
 
+  void _recoverOrphanedCommanderIfNeeded() {
+    if (peer.id == null ||
+        isCommander() ||
+        !safeLoaderCompleted() ||
+        !gameState.isInGame(peer.id!) ||
+        gameState.hasWinner()) {
+      return;
+    }
+    if (getServerConnection() != null) {
+      return;
+    }
+    final Map<String, ConnectionWrapper> active = safeActiveConnections();
+    final String? elected = findNewCommander(active);
+    if (elected == peer.id) {
+      log.warning(
+          "Orphaned non-commander ${peer.id} has no connection to actingCommanderId=${gameState.gameStateProto.actingCommanderId}; taking over as commander.");
+      convertToCommander(active, null);
+      gameState.markAsUrgent();
+    } else if (elected != null) {
+      log.info(
+          "Orphaned non-commander ${peer.id} switching commander to reachable peer $elected.");
+      gameState.gameStateProto.actingCommanderId = elected;
+      peer.sendSingleStateUpdate(StateUpdate()
+        ..commanderSwitchFromClosedConnection = elected
+        ..attachSingleTonUniqueDataReceipt());
+    }
+  }
+
   void frame(double duration, List<int> removals) {
+    _recoverOrphanedCommanderIfNeeded();
     if (!hasReadyConnection()) {
       commanderFramesBehind = 0;
       return;

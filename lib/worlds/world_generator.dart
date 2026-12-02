@@ -8274,6 +8274,23 @@ class WorldGenerator {
     ctx.restore();
   }
 
+  /// Returns the top turf-surface Y coordinate on a [_drawFloatingCartoonIsland]
+  /// at horizontal position [x], plus [embed] pixels so props sit flush in sand.
+  static double _floatingIslandSurfaceY(
+    double cx,
+    double cy,
+    double width,
+    double x, {
+    double embed = 5.0,
+  }) {
+    final double hw = width * 0.5;
+    final double u = ((x - cx).abs() / hw).clamp(0.0, 1.0);
+    // Exact quadratic Bezier Y from (0, -14) -> control (0.5*hw, -18) -> (hw, 4).
+    final double localY =
+        (1.0 - u) * (1.0 - u) * -14.0 + 2.0 * (1.0 - u) * u * -18.0 + u * u * 4.0;
+    return cy + localY + embed;
+  }
+
   static void _generateOcean(
     CanvasRenderingContext2D tCtx,
     CanvasRenderingContext2D bCtx,
@@ -8328,11 +8345,12 @@ class WorldGenerator {
     }
 
     // Elevated reef ledges & sunken marble temple arches!
-    for (final List<double> plat in [
+    final List<List<double>> ledges = [
       [wf * 0.25, hf * 0.36, 305, 105],
       [wf * 0.51, hf * 0.28, 325, 110],
       [wf * 0.77, hf * 0.37, 295, 102],
-    ]) {
+    ];
+    for (final List<double> plat in ledges) {
       _drawFloatingCartoonIsland(
         tCtx,
         cx: plat[0],
@@ -8348,8 +8366,28 @@ class WorldGenerator {
       );
     }
 
+    double lowerSurfaceY(double x) {
+      int bestIdx = 0;
+      double bestDist = (x - islands[0][0]).abs();
+      for (int i = 1; i < islands.length; i++) {
+        final double d = (x - islands[i][0]).abs();
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      final List<double> isl = islands[bestIdx];
+      return _floatingIslandSurfaceY(isl[0], isl[1], isl[2], x, embed: 6.0);
+    }
+
+    double ledgeSurfaceY(int ledgeIdx, double x) {
+      final List<double> plat = ledges[ledgeIdx];
+      return _floatingIslandSurfaceY(plat[0], plat[1], plat[2], x, embed: 5.0);
+    }
+
     // Large richly detailed sunken pirate galleon shipwreck resting on the center reef!
-    _drawOceanShipwreck(tCtx, wf * 0.50, hf * 0.625, 1.08);
+    _drawOceanShipwreck(
+        tCtx, wf * 0.50, lowerSurfaceY(wf * 0.50) + 6.0, 1.08);
 
     // Sunken ancient sea-king statue of seeded random size (larger by default) partially submerged IN the water channel!
     final double statueScale = 1.08 + rng.nextDouble() * 0.84;
@@ -8365,55 +8403,63 @@ class WorldGenerator {
     );
 
     // Sunken ruins: broken marble fluted columns, amphorae, treasure chest, & lush coral reef!
-    _drawMarbleColumnAndAmphora(tCtx, wf * 0.09, hf * 0.59, brokenTop: true, withAmphora: true);
-    _drawMarbleColumnAndAmphora(tCtx, wf * 0.22, hf * 0.59, brokenTop: false, withAmphora: false);
-    _drawMarbleColumnAndAmphora(tCtx, wf * 0.90, hf * 0.58, brokenTop: true, withAmphora: true);
-    _drawTreasureChest(tCtx, wf * 0.78, hf * 0.57, 1.15);
+    _drawMarbleColumnAndAmphora(
+        tCtx, wf * 0.09, lowerSurfaceY(wf * 0.09), brokenTop: true, withAmphora: true);
+    _drawMarbleColumnAndAmphora(
+        tCtx, wf * 0.22, lowerSurfaceY(wf * 0.22), brokenTop: false, withAmphora: false);
+    _drawMarbleColumnAndAmphora(
+        tCtx, wf * 0.90, lowerSurfaceY(wf * 0.90), brokenTop: true, withAmphora: true);
+    _drawTreasureChest(tCtx, wf * 0.78, lowerSurfaceY(wf * 0.78), 1.15);
 
     // Tall swaying kelp stalks & giant pearl clams with starfish!
     for (final List<double> k in [
-      [wf * 0.05, hf * 0.62, 118.0],
-      [wf * 0.26, hf * 0.60, 96.0],
-      [wf * 0.41, hf * 0.61, 108.0],
-      [wf * 0.59, hf * 0.61, 112.0],
-      [wf * 0.74, hf * 0.59, 98.0],
-      [wf * 0.94, hf * 0.60, 122.0],
+      [wf * 0.05, 118.0],
+      [wf * 0.26, 96.0],
+      [wf * 0.41, 108.0],
+      [wf * 0.59, 112.0],
+      [wf * 0.74, 98.0],
+      [wf * 0.94, 122.0],
     ]) {
-      _drawKelpStalk(tCtx, k[0], k[1], k[2], '#2ed988', '#094a2d');
+      _drawKelpStalk(
+          tCtx, k[0], lowerSurfaceY(k[0]) + 4.0, k[1], '#2ed988', '#094a2d');
     }
-    _drawGiantClamAndStarfish(tCtx, wf * 0.14, hf * 0.58);
-    _drawGiantClamAndStarfish(tCtx, wf * 0.85, hf * 0.57);
+    _drawGiantClamAndStarfish(tCtx, wf * 0.14, lowerSurfaceY(wf * 0.14));
+    _drawGiantClamAndStarfish(tCtx, wf * 0.85, lowerSurfaceY(wf * 0.85));
 
     // Rich multicolored corals across ALL lower & upper reef tiers!
-    _drawCoralCluster(tCtx, wf * 0.07, hf * 0.60, '#ff6f91', '#59122d', 1.15);
-    _drawCoralCluster(tCtx, wf * 0.18, hf * 0.58, '#c77dff', '#3c096c', 1.05, brainCoral: true);
-    _drawCoralCluster(tCtx, wf * 0.28, hf * 0.60, '#ff914d', '#5e2306', 1.10);
-    _drawCoralCluster(tCtx, wf * 0.37, hf * 0.61, '#ffd166', '#5c3c08', 1.05, brainCoral: true);
-    _drawCoralCluster(tCtx, wf * 0.62, hf * 0.60, '#3ee8b5', '#0a4d3a', 1.20);
-    _drawCoralCluster(tCtx, wf * 0.66, hf * 0.61, '#ff6f91', '#59122d', 0.95, brainCoral: true);
-    _drawCoralCluster(tCtx, wf * 0.73, hf * 0.59, '#ff914d', '#5e2306', 1.05);
-    _drawCoralCluster(tCtx, wf * 0.82, hf * 0.58, '#c77dff', '#3c096c', 1.10, brainCoral: true);
-    _drawCoralCluster(tCtx, wf * 0.92, hf * 0.58, '#3ee8b5', '#0a4d3a', 1.05);
+    _drawCoralCluster(tCtx, wf * 0.07, lowerSurfaceY(wf * 0.07), '#ff6f91', '#59122d', 1.15);
+    _drawCoralCluster(tCtx, wf * 0.18, lowerSurfaceY(wf * 0.18), '#c77dff', '#3c096c', 1.05, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.28, lowerSurfaceY(wf * 0.28), '#ff914d', '#5e2306', 1.10);
+    _drawCoralCluster(tCtx, wf * 0.37, lowerSurfaceY(wf * 0.37), '#ffd166', '#5c3c08', 1.05, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.62, lowerSurfaceY(wf * 0.62), '#3ee8b5', '#0a4d3a', 1.20);
+    _drawCoralCluster(tCtx, wf * 0.66, lowerSurfaceY(wf * 0.66), '#ff6f91', '#59122d', 0.95, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.73, lowerSurfaceY(wf * 0.73), '#ff914d', '#5e2306', 1.05);
+    _drawCoralCluster(tCtx, wf * 0.82, lowerSurfaceY(wf * 0.82), '#c77dff', '#3c096c', 1.10, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.92, lowerSurfaceY(wf * 0.92), '#3ee8b5', '#0a4d3a', 1.05);
 
     // Upper coral reef ledges decorated with perched corals, octopus & pufferfish!
-    _drawCoralCluster(tCtx, wf * 0.21, hf * 0.31, '#3ee8b5', '#0a4d3a', 0.92);
-    _drawCoralCluster(tCtx, wf * 0.29, hf * 0.31, '#ff6f91', '#59122d', 0.88, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.21, ledgeSurfaceY(0, wf * 0.21), '#3ee8b5', '#0a4d3a', 0.92);
+    _drawCoralCluster(tCtx, wf * 0.29, ledgeSurfaceY(0, wf * 0.29), '#ff6f91', '#59122d', 0.88, brainCoral: true);
     _drawCartoonPufferfish(tCtx, wf * 0.25, hf * 0.26, 1.15, 0.4, facingLeft: false);
 
-    _drawCoralCluster(tCtx, wf * 0.47, hf * 0.23, '#ff914d', '#5e2306', 0.95);
-    _drawCoralCluster(tCtx, wf * 0.55, hf * 0.23, '#c77dff', '#3c096c', 0.90, brainCoral: true);
-    _drawCartoonOctopus(tCtx, wf * 0.51, hf * 0.19, 1.20, 0.6, '#ff5ca8', '#590d38');
+    _drawCoralCluster(tCtx, wf * 0.47, ledgeSurfaceY(1, wf * 0.47), '#ff914d', '#5e2306', 0.95);
+    _drawCoralCluster(tCtx, wf * 0.55, ledgeSurfaceY(1, wf * 0.55), '#c77dff', '#3c096c', 0.90, brainCoral: true);
+    _drawCartoonOctopus(
+        tCtx, wf * 0.51, ledgeSurfaceY(1, wf * 0.51) - 24.0, 1.20, 0.6, '#ff5ca8', '#590d38');
 
-    _drawCoralCluster(tCtx, wf * 0.73, hf * 0.32, '#ffd166', '#5c3c08', 0.90, brainCoral: true);
-    _drawCoralCluster(tCtx, wf * 0.81, hf * 0.32, '#3ee8b5', '#0a4d3a', 0.92);
+    _drawCoralCluster(tCtx, wf * 0.73, ledgeSurfaceY(2, wf * 0.73), '#ffd166', '#5c3c08', 0.90, brainCoral: true);
+    _drawCoralCluster(tCtx, wf * 0.81, ledgeSurfaceY(2, wf * 0.81), '#3ee8b5', '#0a4d3a', 0.92);
   }
 
   static void _drawPreviewOcean(CanvasRenderingContext2D ctx, double w, double h) {
+    final double islCx = w * 0.50;
+    final double islCy = h * 0.68;
+    final double islW = w * 0.78;
     _drawFloatingCartoonIsland(
       ctx,
-      cx: w * 0.50,
-      cy: h * 0.68,
-      width: w * 0.78,
+      cx: islCx,
+      cy: islCy,
+      width: islW,
       height: h * 0.30,
       rockTop: '#4c5c63',
       rockBottom: '#1c2c38',
@@ -8422,11 +8468,13 @@ class WorldGenerator {
       turfBottom: '#c7973e',
       turfOutline: '#6b4714',
     );
-    _drawCoralCluster(ctx, w * 0.18, h * 0.56, '#ff6f91', '#59122d', 0.44);
-    _drawCoralCluster(ctx, w * 0.30, h * 0.58, '#c77dff', '#3c096c', 0.38, brainCoral: true);
-    _drawCoralCluster(ctx, w * 0.72, h * 0.56, '#ff914d', '#5e2306', 0.40);
-    _drawCoralCluster(ctx, w * 0.82, h * 0.58, '#3ee8b5', '#0a4d3a', 0.42, brainCoral: true);
-    _drawOceanShipwreck(ctx, w * 0.50, h * 0.55, 0.25);
+    double previewSurfaceY(double x) =>
+        _floatingIslandSurfaceY(islCx, islCy, islW, x, embed: 3.0);
+    _drawCoralCluster(ctx, w * 0.18, previewSurfaceY(w * 0.18), '#ff6f91', '#59122d', 0.44);
+    _drawCoralCluster(ctx, w * 0.30, previewSurfaceY(w * 0.30), '#c77dff', '#3c096c', 0.38, brainCoral: true);
+    _drawCoralCluster(ctx, w * 0.72, previewSurfaceY(w * 0.72), '#ff914d', '#5e2306', 0.40);
+    _drawCoralCluster(ctx, w * 0.82, previewSurfaceY(w * 0.82), '#3ee8b5', '#0a4d3a', 0.42, brainCoral: true);
+    _drawOceanShipwreck(ctx, w * 0.50, previewSurfaceY(w * 0.50) + 2.0, 0.25);
     _drawCartoonWhale(ctx, w * 0.54, h * 0.16, 0.44, 1.2, facingLeft: true);
     _drawCartoonOctopus(ctx, w * 0.28, h * 0.35, 0.56, 0.5, '#ff5ca8', '#590d38');
     _drawCartoonPufferfish(ctx, w * 0.78, h * 0.36, 0.56, 0.4, facingLeft: true);

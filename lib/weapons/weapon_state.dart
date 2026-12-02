@@ -256,7 +256,7 @@ class WeaponState {
       weaponState.world.addSprite(sprite);
       weaponState.world.addSprite(p);
     }),
-    new Weapon("Snake cloud", 7, 5, 2.5, 1.20, (WeaponState weaponState) {
+    new Weapon("Snake pit", 7, 5, 2.5, 1.20, (WeaponState weaponState) {
       WorldDamageProjectile sprite = new Hyper.createWithOwner(weaponState.world, weaponState.owner, 30, weaponState.owner.gun);
       sprite.radius = Hyper.DEFAULT_BLAST_RADIUS;
       sprite.spawn_sound = Sound.HYPER;
@@ -323,13 +323,14 @@ class WeaponState {
   }
 
   List<int> availableWeaponIndices() {
-    final List<int> indices = <int>[];
-    for (int i = 0; i < weapons.length; i++) {
-      if (isWeaponAvailable(i)) {
-        indices.add(i);
-      }
-    }
-    return indices;
+    // Keep non-special (starter) weapons in fixed leading slots so unlocking
+    // or consuming special weapons never shifts starter weapon positions.
+    return <int>[
+      for (int i = 0; i < weapons.length; i++)
+        if (!weapons[i].isMysteryWeapon) i,
+      for (int i = 0; i < weapons.length; i++)
+        if (weapons[i].isMysteryWeapon && isWeaponAvailable(i)) i,
+    ];
   }
 
   List<int> mysteryWeaponIndices() {
@@ -791,9 +792,9 @@ class WeaponState {
     won.untilNextFire = 0.0;
     if (!weapons[selectedWeaponIndex].isMysteryWeapon) {
       _lastStarterWeaponIndex = selectedWeaponIndex;
+      selectedWeaponIndex = _rouletteTargetWeaponIndex;
+      changeTime = SHOW_WEAPON_NAME_TIME;
     }
-    selectedWeaponIndex = _rouletteTargetWeaponIndex;
-    changeTime = SHOW_WEAPON_NAME_TIME;
 
     _applyBingoRewardToOwner(_rouletteBingoTier);
 
@@ -955,7 +956,7 @@ class WeaponState {
   }
 
   _WeaponGridLayout _computeGridLayout(Point<int> buttonCenter, int count) {
-    final int cols = min(3, max(1, count));
+    final int cols = min(4, max(1, count));
     final int rows = (count / cols).ceil();
     final int panelW =
         GRID_PAD * 2 + cols * GRID_TILE_SIZE + (cols - 1) * GRID_GAP;
@@ -1790,6 +1791,7 @@ class WeaponState {
     switch (weaponName) {
       case "Zooka":
         return const WeaponBallisticsProfile(launchSpeed: 500.0, gravityAffect: 0.05);
+      case "Snake pit":
       case "Snake cloud":
       case "Neon Blaster":
         return const WeaponBallisticsProfile(launchSpeed: 150.0, gravityAffect: 0.0);

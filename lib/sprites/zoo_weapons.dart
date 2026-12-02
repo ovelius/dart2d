@@ -2463,7 +2463,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
   static const double SHARK_WIDTH = 56.0;
   static const double SHARK_HEIGHT = 42.0;
   static const int BITE_DAMAGE = 80;
-  static const int BASE_HEALTH = 150;
+  static const int BASE_HEALTH = 200;
   static const double BITE_RANGE = 18.0;
   static const double LIFETIME_SECONDS = 60.0;
   static const double GLASSES_DROP_DURATION = 1.275;
@@ -2498,6 +2498,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
   double _bitePauseRemaining = 0.0;
   double _biteAnimRemaining = 0.0;
   double _targetLockPauseRemaining = 0.0;
+  double _preTargetLockSpeed = 0.0;
   double _lockFlareRemaining = 0.0;
   int? _lockedTargetId;
   double _chewCarveCooldown = 0.0;
@@ -2742,6 +2743,8 @@ class HunterSharkProjectile extends WorldDamageProjectile {
         final LocalPlayerSprite? target = nearestHostileTarget();
         final bool inTerrain = _overlapsWorld(world.byteWorld);
         if (target != null && target.networkId != _lockedTargetId) {
+          final double currentSpeed = velocity.sum();
+          _preTargetLockSpeed = currentSpeed > SWIM_SPEED ? currentSpeed : 0.0;
           _lockedTargetId = target.networkId;
           _targetLockPauseRemaining = TARGET_LOCK_PAUSE_SECONDS;
           _lockFlareRemaining = TARGET_LOCK_FLARE_DURATION;
@@ -2754,9 +2757,16 @@ class HunterSharkProjectile extends WorldDamageProjectile {
         } else if (target != null) {
           _patrolInitialized = false;
           _chewingTerrain = inTerrain;
-          // Preserve explosion-gained speed until biting a player or chewing terrain.
-          final double targetSpeed =
-              _chewingTerrain ? CHEW_SPEED : max(SWIM_SPEED, velocity.sum());
+          // Preserve explosion-gained / pre-target-lock speed until biting a player or chewing terrain.
+          final double targetSpeed;
+          if (_chewingTerrain) {
+            _preTargetLockSpeed = 0.0;
+            targetSpeed = CHEW_SPEED;
+          } else {
+            final double resumedSpeed = max(_preTargetLockSpeed, velocity.sum());
+            _preTargetLockSpeed = 0.0;
+            targetSpeed = max(SWIM_SPEED, resumedSpeed);
+          }
           final Vec2 toTarget = target.centerPoint() - centerPoint();
           final double desiredAngle = atan2(toTarget.y, toTarget.x);
           double curAngle = (velocity.x * velocity.x + velocity.y * velocity.y > 4.0)
