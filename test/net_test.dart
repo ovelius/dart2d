@@ -2830,5 +2830,42 @@ void main() {
       drawPlayerStats(scratch.context2D, worldA, 800, 600, worldA.spriteIndex,
           worldA.imageIndex(), true, false);
     });
+
+    test('SlowTurnConnection_notClosedAsNotRespondingBeforeAndOnOpen', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      worldA.startAsServer("nameA");
+
+      DateTime now = DateTime(2026, 1, 1, 0, 0, 0);
+      final Clock fakeClock = Clock(() => now);
+      final ConfigParams turnConfig = ConfigParams({'turn_relay_only': ['true']});
+      final ConnectionWrapper conn = ConnectionWrapper(
+        worldA.network(),
+        worldA.hudMessages,
+        'b',
+        PacketListenerBindings(),
+        turnConfig,
+        ConnectionFrameHandler(turnConfig),
+        fakeClock,
+      );
+      // Mock an underlying RTC connection with TURN enabled (6s + 4s = 10s open
+      // timeout; advance 9s > 5s LAST_RECEIVE_DATA_CLOSE_DURATION).
+      conn.setRtcConnection(RTCPeerConnection());
+
+      // Advance 9 seconds while TURN/ICE is still connecting (within 10s TURN
+      // open window, but past the 5s inactivity threshold).
+      for (int i = 0; i < 9; i++) {
+        now = now.add(const Duration(seconds: 1));
+        conn.tick(KEY_FRAME_DEFAULT, []);
+        expect(conn.isClosedConnection(), isFalse);
+      }
+
+      // When DataChannel finally opens at t=9s, keyframe ticks must NOT
+      // immediately drop it as "Not responding".
+      conn.open();
+      conn.tick(KEY_FRAME_DEFAULT, []);
+      expect(conn.isClosedConnection(), isFalse);
+      expect(conn.closed, isFalse);
+    });
   });
 }

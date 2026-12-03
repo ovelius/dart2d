@@ -201,6 +201,7 @@ class ConnectionWrapper {
       // Set the connection to current keyframe.
       // A faulty connection will be dropped quite fast if it lags behind in keyframes.
       _opened = true;
+      _lastDataReceiveTime = _clock.now();
       _connectionStats.open();
     }
   }
@@ -470,6 +471,9 @@ class ConnectionWrapper {
   }
 
   void checkIfShouldClose(int keyFrame) {
+    if (!_opened) {
+      return;
+    }
     if (lastDataReceived() > LAST_RECEIVE_DATA_CLOSE_DURATION) {
       log.warning(
           "Connection to $id closed due to inactivity, last active ${lastDataReceived()} dropping");
@@ -488,7 +492,7 @@ class ConnectionWrapper {
       _sendFailureTickSeconds += duration;
     }
     // Tickle connection with some data in case it's about to go cold.
-    if (lastDataReceived() > KEEP_ALIVE_DURATION) {
+    if (_opened && lastDataReceived() > KEEP_ALIVE_DURATION) {
       sendPing();
     }
 
@@ -552,7 +556,7 @@ class ConnectionWrapper {
       close("Reliable overflow");
       return;
     }
-    if (_connectionStats.ReceiveTimeout()) {
+    if (_opened && _connectionStats.ReceiveTimeout()) {
       log.warning(
           "Connection to $id not responsive, dropping!");
       close("Not responding receive timeout");
@@ -673,6 +677,7 @@ class ConnectionWrapper {
         // TODO: Consider enabling TURN ICE restart on both ends in the future.
         restartIceWithTurn();
       }
+      return false;
     }
 
     return _connectionStats.ReceiveTimeout();

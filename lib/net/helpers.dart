@@ -56,11 +56,14 @@ class ConnectionStats {
   Clock _clock;
   late DateTime _attemptOpenTime;
   DateTime? _openTime = null;
-  DateTime lastSendTime = clock.now();
-  DateTime lastReceiveTime = clock.now();
+  late DateTime lastSendTime;
+  late DateTime lastReceiveTime;
 
   ConnectionStats(this._clock) {
-    _attemptOpenTime = _clock.now();
+    final DateTime now = _clock.now();
+    _attemptOpenTime = now;
+    lastSendTime = now;
+    lastReceiveTime = now;
   }
 
   void gotSignalingMessage() {
@@ -71,7 +74,10 @@ class ConnectionStats {
   bool keepAlive() => receiveSentDiffMillis() > (RESPONSE_TIMEOUT.inMilliseconds / 4);
 
   void open() {
-    _openTime = _clock.now();
+    final DateTime now = _clock.now();
+    _openTime = now;
+    lastReceiveTime = now;
+    lastSendTime = now;
   }
 
   bool OpenTimeout({bool usesTurn = false, bool turnCandidateGathered = false}) {
