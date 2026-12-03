@@ -762,6 +762,12 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
   );
 
   @override
+  set formerCommanderId(String? _formerCommanderId) => super.noSuchMethod(
+    Invocation.setter(#formerCommanderId, _formerCommanderId),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   bool get disableCommandTransferHeuristicForTest =>
       (super.noSuchMethod(
             Invocation.getter(#disableCommandTransferHeuristicForTest),
@@ -841,6 +847,15 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
             returnValueForMissingStub: 0.0,
           )
           as double);
+
+  @override
+  bool shouldKeepDisconnectedPlayer(String? playerId) =>
+      (super.noSuchMethod(
+            Invocation.method(#shouldKeepDisconnectedPlayer, [playerId]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
 
   @override
   String? findNewCommander(

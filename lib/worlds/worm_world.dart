@@ -1038,7 +1038,19 @@ class WormWorld extends World {
         commanderId != selfId &&
         !_network.peer.hasConnectionTo(commanderId)) {
       if (_network.peer.hasHadConnectionTo(commanderId)) {
-        // Allow retrying the acting commander even if an earlier connection closed.
+        // Only reset and retry commander if it is indeed our former commander
+        // and another connected peer (bridge) still reaches it.
+        final bool isFormerCommander =
+            commanderId == _network.formerCommanderId;
+        final bool bridgeReachesCommander = _network
+            .safeActiveConnections()
+            .values
+            .any((c) =>
+                c.isValidGameConnection() &&
+                _network.gameState.isConnected(c.id, commanderId));
+        if (!isFormerCommander || !bridgeReachesCommander) {
+          return;
+        }
         _network.peer.resetClosedConnection(commanderId);
       }
       _network.peer.connectTo(commanderId);

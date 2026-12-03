@@ -51,6 +51,7 @@ class Network {
   // We may choose to give up our commanding role if this happens too much.
   int _slowCommandingFrames = 0;
   String? _pendingCommandTransfer = null;
+  String? formerCommanderId;
   // Disables automatic command role transfer when the commander's FPS is low.
   // Used in tests that step frames manually with large durations (e.g. KEY_FRAME_DEFAULT),
   // which would otherwise look like a low framerate and trigger unexpected commander handoffs.
@@ -221,8 +222,64 @@ class Network {
     info.fps = data.fps;
     info.connectionInfo.clear();
     info.connectionInfo.addAll(data.connectionInfo);
-    if (isCommander() && !_sameConnectionIdSet(previousIds, newIds)) {
-      gameState.markAsUrgent();
+    if (isCommander()) {
+      if (!_sameConnectionIdSet(previousIds, newIds)) {
+        gameState.markAsUrgent();
+      }
+      _pruneUnreachableDisconnectedPlayers();
+    } else {
+      final String commanderId = gameState.gameStateProto.actingCommanderId;
+      if (commanderId.isNotEmpty &&
+          connectionId != commanderId &&
+          previousIds.contains(commanderId) &&
+          !newIds.contains(commanderId) &&
+          !(peer.connections[commanderId]?.isActiveConnection() ?? false)) {
+        // Bridge peer (e.g. A) lost its connection to commander (B) while we
+        // (C) had no direct link to B: give up healing C->B and switch to A.
+        peer.connections[commanderId]?.close("Bridge lost commander");
+        final String? newCommander = findNewCommander(safeActiveConnections());
+        if (newCommander != null && newCommander != peer.id) {
+          gameState.gameStateProto.actingCommanderId = newCommander;
+          peer.sendSingleStateUpdate(StateUpdate()
+            ..commanderSwitchFromClosedConnection = newCommander
+            ..attachSingleTonUniqueDataReceipt());
+        }
+      }
+    }
+  }
+
+  /// Returns true if at least one active, valid connected peer still reports
+  /// an active connection to [playerId] in its [ClientStatusData].
+  bool shouldKeepDisconnectedPlayer(String playerId) {
+    if (playerId == peer.id) {
+      return true;
+    }
+    for (final ConnectionWrapper conn in safeActiveConnections().values) {
+      if (conn.id == playerId || !conn.isValidGameConnection()) {
+        continue;
+      }
+      if (gameState.isConnected(conn.id, playerId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _pruneUnreachableDisconnectedPlayers() {
+    final List<String> toRemove = [];
+    for (final PlayerInfoProto p in gameState.playerInfoList()) {
+      if (p.connectionId == peer.id) {
+        continue;
+      }
+      final ConnectionWrapper? direct = peer.connections[p.connectionId];
+      final bool hasDirect = direct != null && !direct.isClosedConnection();
+      if (!hasDirect && !shouldKeepDisconnectedPlayer(p.connectionId)) {
+        toRemove.add(p.connectionId);
+      }
+    }
+    for (final String id in toRemove) {
+      log.info("Pruning unreachable player $id from GameState");
+      gameState.removeByConnectionId(world, id);
     }
   }
 

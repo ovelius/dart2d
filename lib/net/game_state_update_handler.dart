@@ -41,12 +41,38 @@ class GameStateUpdateHandler {
     }
 
     _applyGameStateAndCleanup(newGameState);
+    _forwardGameStateToDisconnectedPeers(connection, newGameState);
     _syncLoaderHandshake();
     _network.completePendingCommandTransferIfMatched();
     _network.world.connectToAllPeersInGameState();
     if (_network.peer.connectedToServer() &&
         _network.gameState.isAtMaxPlayers()) {
       _network.peer.disconnect();
+    }
+  }
+
+  /// When a non-commander bridge (A) receives GameState from commander (B),
+  /// forward it to any connected peer (C) that is still in GameState but has
+  /// no direct link to B so C stays aligned and can heal C->B.
+  void _forwardGameStateToDisconnectedPeers(
+      ConnectionWrapper source, GameStateProto newGameState) {
+    if (_network.isCommander() ||
+        source.id != newGameState.actingCommanderId ||
+        newGameState.actingCommanderId.isEmpty) {
+      return;
+    }
+    final String commanderId = newGameState.actingCommanderId;
+    for (final ConnectionWrapper conn
+        in _network.safeActiveConnections().values) {
+      if (conn.id == commanderId || !conn.isValidGameConnection()) {
+        continue;
+      }
+      if (GameState.updateContainsPlayerWithId(newGameState, conn.id) &&
+          !_network.gameState.isConnected(commanderId, conn.id)) {
+        conn.sendSingleUpdate(StateUpdate()
+          ..gameState = newGameState
+          ..attachUniqueDataReceipt(conn));
+      }
     }
   }
 

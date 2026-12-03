@@ -95,31 +95,57 @@ class PeerWrapper {
   }
 
   void _sendNegotiatorPayload(Negotiator negotiator, WebRtcDanceProto proto, WebRtcNegotiationProto_Type type) {
-    // Check if we have an active connection to another peer acting as commander that can route us.
-    String commanderId = _network.getGameState().gameStateProto.actingCommanderId;
-    final bool canRouteViaCommander = commanderId.isNotEmpty &&
+    final String dst = negotiator.otherId;
+    final String commanderId =
+        _network.getGameState().gameStateProto.actingCommanderId;
+    String? relayId;
+
+    // 1. Prefer routing via active commander if it isn't the destination itself
+    //    and either reaches dst or signaling server is offline.
+    final ConnectionWrapper? commanderConn = connections[commanderId];
+    if (commanderId.isNotEmpty &&
         commanderId != this.id &&
-        connections.containsKey(commanderId) &&
-        !connections[commanderId]!.isClosedConnection();
-    if (canRouteViaCommander &&
-        (_network.getGameState().isConnected(commanderId, negotiator.otherId) ||
+        commanderId != dst &&
+        commanderConn != null &&
+        commanderConn.isActiveConnection() &&
+        !commanderConn.isClosedConnection() &&
+        (_network.getGameState().isConnected(commanderId, dst) ||
             !serverChannel.isConnected())) {
+      relayId = commanderId;
+    } else {
+      // 2. Otherwise pick any active bridge peer that reaches dst (lowering
+      //    signaling server traffic and healing C<->B via A even offline).
+      for (final ConnectionWrapper c in connections.values) {
+        if (c.id == dst || !c.isActiveConnection() || c.isClosedConnection()) {
+          continue;
+        }
+        if (_network.getGameState().isConnected(c.id, dst)) {
+          relayId = c.id;
+          break;
+        }
+        if (!serverChannel.isConnected()) {
+          relayId ??= c.id;
+        }
+      }
+    }
+
+    if (relayId != null) {
       WebRtcNegotiationProto negotiationProto = WebRtcNegotiationProto()
         ..type = type
         ..danceProto = proto
         ..src = this.id!
-        ..dst = negotiator.otherId;
+        ..dst = dst;
       sendSingleStateUpdate(StateUpdate()
           ..negotiation = negotiationProto
-          ..attachDataReceipt(negotiator.otherId)
-          , onlySendTo: commanderId);
+          ..attachDataReceipt(dst)
+          , onlySendTo: relayId);
     } else if (serverChannel.isConnected()) {
       String base64Proto = base64Encode(
           negotiator.buildProto().writeToBuffer());
-      serverChannel.sendData(negotiator.otherId, type.value.toString(), base64Proto);
+      serverChannel.sendData(dst, type.value.toString(), base64Proto);
     } else {
       log.warning(
-          "Cannot send $type to ${negotiator.otherId}: no commander route and signaling disconnected.");
+          "Cannot send $type to $dst: no peer relay and signaling disconnected.");
     }
   }
 
@@ -340,9 +366,17 @@ class PeerWrapper {
     log.info("Removing connection for ${id}");
     final String oldCommanderId =
         _network.gameState.gameStateProto.actingCommanderId;
+    if (!_network.isCommander() && id == oldCommanderId && oldCommanderId.isNotEmpty) {
+      _network.formerCommanderId = oldCommanderId;
+    }
     if (_network.isCommander()) {
-      log.info("Removing GameState for ${id}");
-      _network.gameState.removeByConnectionId(_network.world, id);
+      if (_network.shouldKeepDisconnectedPlayer(id)) {
+        log.info(
+            "Keeping $id in GameState while another connected peer still reaches $id");
+      } else {
+        log.info("Removing GameState for ${id}");
+        _network.gameState.removeByConnectionId(_network.world, id);
+      }
       // The crucial step of verifying we still have a server.
     } else {
       final bool loaderDone = _network.safeLoaderCompleted();
