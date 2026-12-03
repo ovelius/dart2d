@@ -203,6 +203,8 @@ message GameStateProto {
   optional int32 protocol_version = 6;
   // Unique ID for a match instance, used to detect split-election commanders.
   optional string game_uuid = 7;
+  // Whether sandbox mode (all weapons unlocked, no mystery powerups) is active.
+  optional bool sandbox_mode = 8;
 }
 
 message PlayerInfoProto {

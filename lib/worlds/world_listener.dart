@@ -97,6 +97,7 @@ class WorldListener {
           // Apply the commander's final GameState so the joiner can display the win screen.
           if (reply.hasGameState()) {
             _gameState.updateFromMap(reply.gameState);
+      _world.syncSandboxModeFromGameState();
           }
           hudMessages.display("Game has ended");
           connection.close("Rejected by commander ${reply.challengeReply}");
@@ -112,6 +113,7 @@ class WorldListener {
       }
       hudMessages.display("Got server challenge from ${connection.id}");
       _gameState.updateFromMap(reply.gameState);
+      _world.syncSandboxModeFromGameState();
       Vec2 position = Vec2.fromProto(reply.startingPosition);
       _world.createLocalClient(reply.spriteIndexStart, position);
       connection.setHandshakeReceived();

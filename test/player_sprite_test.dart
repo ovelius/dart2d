@@ -43,6 +43,7 @@ void main() {
     when(mockWormWorld.byteWorld).thenReturn(mockByteWorld);
     mockCommanderWormWorld = new MockWormWorld();
     when(mockCommanderNetwork.getGameState()).thenReturn(gameState);
+    when(mockCommanderNetwork.gameState).thenReturn(gameState);
     when(mockCommanderWormWorld.network()).thenReturn(mockCommanderNetwork);
     when(mockCommanderWormWorld.spriteIndex).thenReturn(spriteIndex);
     when(mockCommanderWormWorld.byteWorld).thenReturn(mockByteWorld);
@@ -50,6 +51,7 @@ void main() {
     mockImageIndex = new MockImageIndex();
     when(mockNetwork.isCommander()).thenReturn(false);
     when(mockNetwork.getGameState()).thenReturn(gameState);
+    when(mockNetwork.gameState).thenReturn(gameState);
     when(mockCommanderNetwork.isCommander()).thenReturn(true);
     HTMLImageElement image2 = HTMLImageElement();
     image2.width = 10;

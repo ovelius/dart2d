@@ -18,6 +18,28 @@ import 'package:logging/logging.dart' show Logger, Level, LogRecord;
 
 final Logger log = new Logger('DamageProjectile');
 
+/// Records [center] into a projectile motion [trail] only when the rendered
+/// position has advanced, keeping remote interpolated trails strictly behind.
+void _recordTrailPoint(List<Vec2> trail, Vec2 center, int maxTrail) {
+  if (trail.isNotEmpty) {
+    final Vec2 last = trail.last;
+    final double dx = center.x - last.x;
+    final double dy = center.y - last.y;
+    final double distSq = dx * dx + dy * dy;
+    if (distSq > 14400.0) {
+      trail.clear();
+      trail.add(center);
+    } else if (distSq > 4.0) {
+      trail.add(center);
+      if (trail.length > maxTrail) {
+        trail.removeAt(0);
+      }
+    }
+  } else {
+    trail.add(center);
+  }
+}
+
 class BananaCake extends WorldDamageProjectile {
   double _age = 0.0;
   double _bounceSquash = 0.0;
@@ -45,7 +67,7 @@ class BananaCake extends WorldDamageProjectile {
     this.spriteType = SpriteType.CUSTOM;
     this.velocity.x = cos(positionBase.angle);
     this.velocity.y = sin(positionBase.angle);
-    this.velocity = this.velocity.multiply(200.0);
+    this.velocity = this.velocity.multiply(300.0);
     this.velocity = owner.velocity + this.velocity;
   }
 
@@ -357,31 +379,6 @@ class BananaClusterProjectile extends WorldDamageProjectile {
     this.radius = 40.0;
   }
 
-  @override
-  frame(double duration, int frameStep, [Vec2? gravity]) {
-    super.frame(duration, frameStep, gravity);
-    Vec2 center = centerPoint();
-    if (_trail.isNotEmpty) {
-      Vec2 last = _trail.last;
-      double dx = center.x - last.x;
-      double dy = center.y - last.y;
-      double distSq = dx * dx + dy * dy;
-      if (distSq > 14400.0) {
-        _trail.clear();
-        _trail.add(center);
-      } else if (distSq > 4.0) {
-        _trail.add(center);
-        if (_trail.length > MAX_TRAIL) {
-          _trail.removeAt(0);
-        }
-      } else if (_trail.length > 1) {
-        _trail.removeAt(0);
-      }
-    } else {
-      _trail.add(center);
-    }
-  }
-
   void _traceBananaPath(CanvasRenderingContext2D context, double rx, double ry) {
     context.beginPath();
     // Outer convex belly of the banana.
@@ -399,6 +396,7 @@ class BananaClusterProjectile extends WorldDamageProjectile {
   @override
   draw(CanvasRenderingContext2D context, bool debug) {
     Vec2 center = centerPoint();
+    _recordTrailPoint(_trail, center, MAX_TRAIL);
 
     context.save();
 
@@ -899,6 +897,20 @@ class CatLitterBox extends WorldDamageProjectile {
         catVariant: i % 4,
       );
       world.addSprite(cat);
+    }
+    // Two additional cats that walk out along the ground in either direction.
+    for (int j = 0; j < 2; j++) {
+      final double walkDir = j == 0 ? -1.0 : 1.0;
+      final Vec2 walkOrigin = Vec2(origin.x + walkDir * 10.0, origin.y);
+      final RunningCatProjectile walker = RunningCatProjectile.createFromBox(
+        world,
+        this.owner!,
+        walkOrigin,
+        Vec2(walkDir * RunningCatProjectile.RUN_SPEED, 0.0),
+        runDirection: walkDir,
+        catVariant: (CAT_COUNT + j) % 4,
+      );
+      world.addSprite(walker);
     }
     this.remove = true;
   }
@@ -2735,7 +2747,7 @@ class BrickBuilder extends WorldDamageProjectile {
     return a > 200 && r >= 250 && g >= 250 && b >= 250;
   }
 
-  bool _isBrickInBuffer(Uint8ClampedList data, int bufW, int bufH, int lx, int ly) {
+  static bool _isBrickInBuffer(Uint8ClampedList data, int bufW, int bufH, int lx, int ly) {
     if (lx < 0 || ly < 0 || lx >= bufW || ly >= bufH) {
       return false;
     }
@@ -2743,7 +2755,7 @@ class BrickBuilder extends WorldDamageProjectile {
     return _matchesBrickRgb(data[idx], data[idx + 1], data[idx + 2], data[idx + 3]);
   }
 
-  bool _isMortarInBuffer(Uint8ClampedList data, int bufW, int bufH, int lx, int ly) {
+  static bool _isMortarInBuffer(Uint8ClampedList data, int bufW, int bufH, int lx, int ly) {
     if (lx < 0 || ly < 0 || lx >= bufW || ly >= bufH) {
       return false;
     }
@@ -2751,20 +2763,20 @@ class BrickBuilder extends WorldDamageProjectile {
     return _matchesMortarRgb(data[idx], data[idx + 1], data[idx + 2], data[idx + 3]);
   }
 
-  bool _isBrickAtWorld(int wx, int wy, Uint8ClampedList data, int minX, int minY, int bufW, int bufH) {
+  static bool _isBrickAtWorld(ByteWorld byteWorld, int wx, int wy, Uint8ClampedList data, int minX, int minY, int bufW, int bufH) {
     int lx = wx - minX;
     int ly = wy - minY;
     if (lx >= 0 && ly >= 0 && lx < bufW && ly < bufH) {
       return _isBrickInBuffer(data, bufW, bufH, lx, ly);
     }
-    if (wx < 0 || wy < 0 || wx >= world.byteWorld.width || wy >= world.byteWorld.height) {
+    if (wx < 0 || wy < 0 || wx >= byteWorld.width || wy >= byteWorld.height) {
       return false;
     }
-    Uint8ClampedList px = world.byteWorld.getImageDataFor(wx, wy, 1, 1);
+    Uint8ClampedList px = byteWorld.getImageDataFor(wx, wy, 1, 1);
     return _matchesBrickRgb(px[0], px[1], px[2], px[3]);
   }
 
-  bool _isSlotOccupied(Point<int> slot, Uint8ClampedList data, int minX, int minY, int bufW, int bufH) {
+  static bool _isSlotOccupied(ByteWorld byteWorld, Point<int> slot, Uint8ClampedList data, int minX, int minY, int bufW, int bufH) {
     // Sample the intact 2px perimeter edges (where exact COLOR is preserved for
     // pattern matching) so textured realistic brick centers still report occupied.
     final List<Point<int>> samples = [
@@ -2777,7 +2789,7 @@ class BrickBuilder extends WorldDamageProjectile {
     ];
     int hits = 0;
     for (Point<int> s in samples) {
-      if (_isBrickAtWorld(s.x, s.y, data, minX, minY, bufW, bufH)) {
+      if (_isBrickAtWorld(byteWorld, s.x, s.y, data, minX, minY, bufW, bufH)) {
         hits++;
         if (hits >= 2) {
           return true;
@@ -2787,7 +2799,10 @@ class BrickBuilder extends WorldDamageProjectile {
     return false;
   }
 
-  Point<int> _computeAlignedOrigin(Vec2 impact) {
+  /// Computes where a brick fired at [impact] with [velocity] would land, and
+  /// whether it snapped onto an existing nearby brick in [byteWorld].
+  static ({Point<int> origin, bool snappedToBrick}) previewAlignedOrigin(
+      ByteWorld byteWorld, Vec2 impact, Vec2 velocity) {
     int impactX = impact.x.round();
     int impactY = impact.y.round();
     Point<int> defaultOrigin = Point(
@@ -2795,8 +2810,8 @@ class BrickBuilder extends WorldDamageProjectile {
       (impact.y - BRICK_HEIGHT / 2).round(),
     );
 
-    int bwWidth = world.byteWorld.width;
-    int bwHeight = world.byteWorld.height;
+    int bwWidth = byteWorld.width;
+    int bwHeight = byteWorld.height;
     int padX = SNAP_SEARCH_X + BRICK_WIDTH + 2;
     int padY = SNAP_SEARCH_Y + BRICK_HEIGHT + 2;
     int minX = max(0, impactX - padX);
@@ -2806,10 +2821,18 @@ class BrickBuilder extends WorldDamageProjectile {
     int bufW = maxX - minX;
     int bufH = maxY - minY;
     if (bufW <= 0 || bufH <= 0) {
-      return defaultOrigin;
+      return (origin: defaultOrigin, snappedToBrick: false);
     }
 
-    Uint8ClampedList data = world.byteWorld.getImageDataFor(minX, minY, bufW, bufH);
+    final Uint8ClampedList data;
+    try {
+      data = byteWorld.getImageDataFor(minX, minY, bufW, bufH);
+    } catch (_) {
+      return (origin: defaultOrigin, snappedToBrick: false);
+    }
+    if (data.length < bufW * bufH * 4) {
+      return (origin: defaultOrigin, snappedToBrick: false);
+    }
 
     // Find the closest brick-colored pixel to the impact point within snap range.
     int searchMinX = max(minX, impactX - SNAP_SEARCH_X);
@@ -2845,7 +2868,7 @@ class BrickBuilder extends WorldDamageProjectile {
     }
 
     if (seedX == null || seedY == null) {
-      return defaultOrigin;
+      return (origin: defaultOrigin, snappedToBrick: false);
     }
 
     // Trace the detected brick's horizontal and vertical brick-colored spans.
@@ -2949,16 +2972,17 @@ class BrickBuilder extends WorldDamageProjectile {
     candidates.insert(0, primary);
 
     for (Point<int> slot in candidates) {
-      if (!_isSlotOccupied(slot, data, minX, minY, bufW, bufH)) {
-        return slot;
+      if (!_isSlotOccupied(byteWorld, slot, data, minX, minY, bufW, bufH)) {
+        return (origin: slot, snappedToBrick: true);
       }
     }
-    return primary;
+    return (origin: primary, snappedToBrick: true);
   }
 
   explode() {
     Vec2 brickSize = new Vec2(BRICK_WIDTH.toDouble(), BRICK_HEIGHT.toDouble());
-    Point<int> origin = _computeAlignedOrigin(centerPoint());
+    Point<int> origin =
+        previewAlignedOrigin(world.byteWorld, centerPoint(), velocity).origin;
     Vec2 brickPosition = new Vec2(origin.x.toDouble(), origin.y.toDouble());
     Vec2 outerPosition = new Vec2(
         (origin.x - MORTAR_WIDTH).toDouble(),
@@ -3026,6 +3050,11 @@ class JellybeanProjectile extends WorldDamageProjectile {
       WormWorld world, double x, double y, int imageId, ImageIndex imageIndex)
       : super(world, x, y, imageId, imageIndex) {
     this.spriteType = SpriteType.CUSTOM;
+    this.size = Vec2(8.0, 6.0);
+    this.gravityAffect = 0.1;
+    this.bounche = 0.99;
+    this.radius = -1.0;
+    this.health = 5;
     this.showCounter = false;
     this.mod = Mod.TV;
     this.color = FLAVORS[0].base;
@@ -3085,27 +3114,6 @@ class JellybeanProjectile extends WorldDamageProjectile {
     if (_bounceSquash > 0.0) {
       _bounceSquash = max(0.0, _bounceSquash - duration * 7.5);
     }
-
-    Vec2 center = centerPoint();
-    if (_trail.isNotEmpty) {
-      Vec2 last = _trail.last;
-      double dx = center.x - last.x;
-      double dy = center.y - last.y;
-      double distSq = dx * dx + dy * dy;
-      if (distSq > 14400.0) {
-        _trail.clear();
-        _trail.add(center);
-      } else if (distSq > 4.0) {
-        _trail.add(center);
-        if (_trail.length > MAX_TRAIL) {
-          _trail.removeAt(0);
-        }
-      } else if (_trail.length > 1) {
-        _trail.removeAt(0);
-      }
-    } else {
-      _trail.add(center);
-    }
   }
 
   void _traceBeanPath(CanvasRenderingContext2D context, double rx, double ry) {
@@ -3124,6 +3132,7 @@ class JellybeanProjectile extends WorldDamageProjectile {
   draw(CanvasRenderingContext2D context, bool debug) {
     _JellybeanFlavor flavor = FLAVORS[flavorIndex % FLAVORS.length];
     Vec2 center = centerPoint();
+    _recordTrailPoint(_trail, center, MAX_TRAIL);
 
     double fadeAlpha = 1.0;
     if (explodeAfter != null && explodeAfter! < 0.35) {

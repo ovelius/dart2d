@@ -23,6 +23,7 @@ enum Mod {
   SHARK,
   SKUNK,
   DROWNING,
+  LAVA,
   UNKNOWN,
 }
 
@@ -54,10 +55,10 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killed got extra syrup from $killer's banana pancake!",
   ],
   Mod.COFFEE: [
-    (killed, killer) => "$killed got roasted by $killer's scalding espresso!",
-    (killed, killer) => "$killer poured $killed a piping hot cup of doom!",
-    (killed, killer) => "$killed should've ordered decaf from $killer!",
-    (killed, killer) => "$killed got double-shot by $killer's Coffee Burn!",
+    (killed, killer) => "$killed got charbroiled by $killer's Dragon Breath!",
+    (killed, killer) => "$killer turned $killed into crispy ashes!",
+    (killed, killer) => "$killed couldn't handle $killer's dragon fire!",
+    (killed, killer) => "$killed got scorched by $killer's Dragon Breath!",
   ],
   Mod.LITTER: [
     (killed, killer) => "$killed got buried in $killer's cat litter box!",
@@ -126,6 +127,10 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killed got knocked into the deep blue by $killer!",
     (killed, killer) => "$killer sent $killed sleeping with the fishes!",
   ],
+  Mod.LAVA: [
+    (killed, killer) => "$killed got knocked into the molten lava by $killer!",
+    (killed, killer) => "$killer turned $killed into volcano fondue!",
+  ],
   Mod.UNKNOWN: [
     (killed, killer) => "$killed went poof thanks to $killer!",
     (killed, killer) => "$killed met a cartoon end courtesy of $killer!",
@@ -135,7 +140,7 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
 Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.ZOOKA: (p) => "$p got chomped by their own tiger rocket!",
   Mod.BANANA: (p) => "$p ate too much of their own banana pancake!",
-  Mod.COFFEE: (p) => "$p spilled scalding coffee on themselves!",
+  Mod.COFFEE: (p) => "$p breathed dragon fire on themselves!",
   Mod.LITTER: (p) => "$p jumped into their own cat litter box!",
   Mod.KITTEN: (p) => "$p got pounced by their own runaway kitten!",
   Mod.HYPER: (p) => "$p got bitten by their own Snake pit!",
@@ -148,6 +153,7 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.SHARK: (p) => "$p got mistaken for bait by their own Mega Shark!",
   Mod.SKUNK: (p) => "$p forgot a gas mask for their own Skunk cloud!",
   Mod.DROWNING: (p) => _drowningSelfMessages[_modRandom.nextInt(_drowningSelfMessages.length)](p),
+  Mod.LAVA: (p) => _lavaSelfMessages[_modRandom.nextInt(_lavaSelfMessages.length)](p),
 };
 
 final List<String Function(String player)> _drowningSelfMessages = [
@@ -155,6 +161,13 @@ final List<String Function(String player)> _drowningSelfMessages = [
   (p) => "$p slept with the fishes!",
   (p) => "$p tried to breathe underwater!",
   (p) => "$p sank like an anchor!",
+];
+
+final List<String Function(String player)> _lavaSelfMessages = [
+  (p) => "$p took a dip in molten lava!",
+  (p) => "$p dug straight into the magma!",
+  (p) => "$p tried to swim in lava!",
+  (p) => "$p became extra crispy in the volcano!",
 ];
 
 final List<String Function(String player)> _genericSelfKillMessages = [

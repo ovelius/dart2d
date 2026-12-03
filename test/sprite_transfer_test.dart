@@ -383,6 +383,10 @@ void main() {
       expect(beanB.flavorIndex, equals(beanA.flavorIndex));
       expect(beanB.color, equals(beanA.color));
       expect(beanB.spriteType, equals(SpriteType.CUSTOM));
+      expect(beanB.gravityAffect, closeTo(0.1, 1e-6));
+      expect(beanB.bounche, closeTo(0.99, 1e-6));
+      expect(beanB.size.x, closeTo(8.0, 1e-6));
+      expect(beanB.size.y, closeTo(6.0, 1e-6));
       expect(beanB.rotationVelocity, closeTo(beanA.rotationVelocity, 0.01));
 
       // Hit and destroy the jellybean -> verify JellybeanPopEffect spawns on both peers!
@@ -815,14 +819,22 @@ void main() {
           .map((id) => worldB.spriteIndex[id])
           .whereType<RunningCatProjectile>()
           .toList();
-      expect(catsA.length, equals(CatLitterBox.CAT_COUNT),
-          reason: "Expected ${CatLitterBox.CAT_COUNT} running cats to jump out of the box");
+      expect(catsA.length, equals(CatLitterBox.CAT_COUNT + 2),
+          reason: "Expected ${CatLitterBox.CAT_COUNT} jumping + 2 walking cats out of the box");
       expect(catsB.length, greaterThan(0),
           reason: "Expected RunningCatProjectiles to transfer to remote client");
       expect(catsA.any((c) => c.runDirection < 0), isTrue);
       expect(catsA.any((c) => c.runDirection > 0), isTrue);
-      expect(catsA.every((c) => c.velocity.y < 0), isTrue,
-          reason: "Cats should initially jump upward out of the box");
+      final List<RunningCatProjectile> jumpingCats =
+          catsA.where((c) => c.velocity.y < 0).toList();
+      final List<RunningCatProjectile> walkingCats =
+          catsA.where((c) => c.velocity.y >= 0).toList();
+      expect(jumpingCats.length, equals(CatLitterBox.CAT_COUNT),
+          reason: "Expected ${CatLitterBox.CAT_COUNT} cats to jump upward out of the box");
+      expect(walkingCats.length, equals(2),
+          reason: "Expected 2 additional walking cats without upward jump");
+      expect(walkingCats.any((c) => c.runDirection < 0), isTrue);
+      expect(walkingCats.any((c) => c.runDirection > 0), isTrue);
       expect(catsA.every((c) => c.explodeAfter != null && c.explodeAfter! <= RunningCatProjectile.FUSE_SECONDS),
           isTrue);
     });
@@ -2452,7 +2464,7 @@ void main() {
           .map((id) => worldB.spriteIndex[id])
           .whereType<HunterSharkProjectile>()
           .single;
-      expect(HunterSharkProjectile.BASE_HEALTH, equals(150));
+      expect(HunterSharkProjectile.BASE_HEALTH, equals(200));
       expect(sharkB.health, equals(HunterSharkProjectile.BASE_HEALTH));
       FakeCanvas canvas = FakeCanvas();
       sharkB.draw(canvas.context2D, false);

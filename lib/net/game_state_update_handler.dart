@@ -255,6 +255,7 @@ class GameStateUpdateHandler {
     final List<PlayerInfoProto> previousPlayers =
         List.from(_network.gameState.gameStateProto.playerInfo);
     _network.gameState.updateFromMap(newGameState);
+    _network.world.syncSandboxModeFromGameState();
     for (PlayerInfoProto previous in previousPlayers) {
       if (_network.gameState.playerInfoByConnectionId(previous.connectionId) ==
           null) {

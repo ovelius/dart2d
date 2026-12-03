@@ -475,6 +475,7 @@ class Network {
     _hudMessages.display("Commander role transferred to you :)");
     String oldCommanderId = gameState.gameStateProto.actingCommanderId;
     gameState.convertToServer(world, this.peer.id);
+    world.syncSandboxModeFromGameState();
     if (oldCommanderId.isNotEmpty &&
         oldCommanderId != peer.id &&
         connections[oldCommanderId]?.isActiveConnection() != true) {

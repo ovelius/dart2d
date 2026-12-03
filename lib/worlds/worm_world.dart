@@ -118,8 +118,10 @@ class WormWorld extends World {
     this.hudMessages = hudMessages;
     this._network.world = this;
     this._chunkHelper = chunkHelper;
-    this._powerupManager.mysteryPowerupEnabled =
-        !this._configParams.getBool(ConfigParam.SANDBOX);
+    if (this._configParams.getBool(ConfigParam.SANDBOX)) {
+      this._network.gameState.gameStateProto.sandboxMode = true;
+    }
+    syncSandboxModeFromGameState();
     worldListener.setWorld(this);
     this._spatialGrid = new SpatialGrid(128.0);
     try {
@@ -421,15 +423,24 @@ class WormWorld extends World {
       }
     }
     _drawSpawnTargetBeacon(_canvas);
-    if (activeMap?.theme.id == WorldThemeId.ocean &&
-        byteWorld.byteWorldReady()) {
-      WorldGenerator.drawOceanWater(
-        _canvas,
-        byteWorld.width.toDouble(),
-        byteWorld.height.toDouble(),
-        _skyTime,
-        detailScale: effectiveDetailScale,
-      );
+    if (byteWorld.byteWorldReady()) {
+      if (activeMap?.theme.id == WorldThemeId.ocean) {
+        WorldGenerator.drawOceanWater(
+          _canvas,
+          byteWorld.width.toDouble(),
+          byteWorld.height.toDouble(),
+          _skyTime,
+          detailScale: effectiveDetailScale,
+        );
+      } else if (activeMap?.theme.id == WorldThemeId.volcano) {
+        WorldGenerator.drawVolcanoLava(
+          _canvas,
+          byteWorld.width.toDouble(),
+          byteWorld.height.toDouble(),
+          _skyTime,
+          detailScale: effectiveDetailScale,
+        );
+      }
     }
     _canvas.restore();
 
@@ -1143,11 +1154,21 @@ class WormWorld extends World {
     }
   }
 
+  void syncSandboxModeFromGameState() {
+    final bool sandbox = _configParams.getBool(ConfigParam.SANDBOX) ||
+        _network.gameState.gameStateProto.sandboxMode;
+    _powerupManager.mysteryPowerupEnabled = !sandbox;
+  }
+
   startAsServer([String? name]) {
     assert(network().peer.connectedToServer());
     assert(network().peer.id != null);
     assert(loader.selectedWorldName() != null);
     addLocalPlayerSprite(name == null ? _localStorage['playerName'] : name);
+    if (_configParams.getBool(ConfigParam.SANDBOX)) {
+      _network.gameState.gameStateProto.sandboxMode = true;
+    }
+    syncSandboxModeFromGameState();
     _network.setAsActingCommander();
     final String? selected = loader.selectedWorldName();
     if (selected != null && selected.isNotEmpty) {

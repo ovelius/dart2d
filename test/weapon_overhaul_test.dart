@@ -254,6 +254,48 @@ void main() {
       expect(snailgun.shotsLeft, equals(snailgun.shotsPerClip));
     });
 
+    test('Sandbox mode is stored on GameState and preserved across commander switches', () async {
+      throwIfLoggingUnexpected = false;
+      configParameters['sandbox'] = <String>[''];
+      final WormWorld worldA = await createTestWorld('a');
+      worldA.network().disableCommandTransferHeuristicForTest = true;
+      worldA.drawFps().setFpsForTest(60.0);
+      expect(worldA.config().getBool(ConfigParam.SANDBOX), isTrue);
+      worldA.startAsServer('nameA');
+      expect(worldA.network().getGameState().gameStateProto.sandboxMode, isTrue);
+
+      configParameters.clear();
+      final WormWorld worldB = await createTestWorld('b');
+      worldB.network().disableCommandTransferHeuristicForTest = true;
+      worldB.drawFps().setFpsForTest(60.0);
+      expect(worldB.config().getBool(ConfigParam.SANDBOX), isFalse);
+
+      worldA.frameDraw(0.1);
+
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()!.sendClientEnter();
+
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT);
+        worldB.frameDraw(KEY_FRAME_DEFAULT);
+        worldA.drawFps().setFpsForTest(60.0);
+        worldB.drawFps().setFpsForTest(60.0);
+      }
+
+      // Client B (without local ?sandbox param) inherits sandboxMode from GameState.
+      expect(worldB.network().getGameState().gameStateProto.sandboxMode, isTrue);
+      expect(worldB.powerupManager()!.mysteryPowerupEnabled, isFalse);
+      expect(worldB.playerSprite!.weaponState!.isSandboxMode, isTrue);
+
+      // Disconnect commander A so B takes over as commander and verify sandboxMode stays active.
+      worldA.network().peer.connections['b']!.close('commander left');
+      worldB.frameDraw(KEY_FRAME_DEFAULT);
+      expect(worldB.network().isCommander(), isTrue);
+      expect(worldB.network().getGameState().gameStateProto.sandboxMode, isTrue);
+      expect(worldB.powerupManager()!.mysteryPowerupEnabled, isFalse);
+      expect(worldB.playerSprite!.weaponState!.isSandboxMode, isTrue);
+    });
+
     test('Multiplayer client picking up mystery powerup syncs roulette spin, unlocked magazine, and depletion', () async {
       throwIfLoggingUnexpected = false;
       final WormWorld worldA = await createTestWorld('a');

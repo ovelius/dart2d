@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:test/test.dart';
 import 'lib/test_injector.dart';
@@ -5,6 +6,8 @@ import 'lib/test_lib.dart';
 import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/util.dart';
+import 'package:dart2d/weapons/abstractweapon.dart';
+import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:dart2d/worlds/byteworld.dart';
 import 'package:dart2d/worlds/powerup_manager.dart';
@@ -111,6 +114,58 @@ void main() {
       bw.clearAt(new Vec2(2.0, bw.height + 50.0), 10.0);
       bw.clearAt(new Vec2(2.0, bw.height + 10.0), 10.0);
       bw.clearAt(new Vec2(2.0, 2.0), 0.0);
+    });
+
+    test('TestBrickBuilderScanAheadPreview', () async {
+      WormWorld world = await createTestWorld("a");
+      world.startAsServer("a");
+      world.frameDraw();
+
+      ByteWorld bw = world.byteWorld;
+      bw.setWorldImage(world.imageIndex().imageFactory.createWithSize(500, 300));
+      while (!bw.bedrockComputed()) {
+        bw.bedrockStep();
+      }
+      LocalPlayerSprite player = world.spriteIndex[playerId(0)] as LocalPlayerSprite;
+      WeaponState ws = player.weaponState!;
+      ws.selectedWeaponIndex =
+          ws.weapons.indexWhere((Weapon w) => w.name == 'Brick builder');
+
+      // Place a reference brick at (220, 140) with BrickBuilder's exact color & mortar.
+      const int refX = 220;
+      const int refY = 140;
+      bw.fillRectAt(
+        Vec2((refX - BrickBuilder.MORTAR_WIDTH).toDouble(),
+            (refY - BrickBuilder.MORTAR_WIDTH).toDouble()),
+        Vec2((BrickBuilder.BRICK_WIDTH + BrickBuilder.MORTAR_WIDTH * 2).toDouble(),
+            (BrickBuilder.BRICK_HEIGHT + BrickBuilder.MORTAR_WIDTH * 2).toDouble()),
+        "#ffffff",
+      );
+      bw.fillRectAt(
+        Vec2(refX.toDouble(), refY.toDouble()),
+        Vec2(BrickBuilder.BRICK_WIDTH.toDouble(), BrickBuilder.BRICK_HEIGHT.toDouble()),
+        BrickBuilder.COLOR,
+      );
+
+      // 1. Aim at the brick from ~120px away -> preview snaps adjacent to the left.
+      player.setCenter(Vec2(100.0, 149.0));
+      player.gun.angle = 0.0;
+      final BrickBuildPreview? nearPreview = ws.computeBrickBuildPreview();
+      expect(nearPreview, isNotNull);
+      expect(nearPreview!.brickOrigin,
+          equals(Point<int>(refX - BrickBuilder.STEP_X, refY)));
+
+      final FakeCanvas canvas = FakeCanvas();
+      ws.draw(canvas.context2D);
+
+      // 2. Out of scan range -> no preview shown.
+      player.setCenter(Vec2(20.0, 149.0));
+      expect(ws.computeBrickBuildPreview(maxScanDist: 120.0), isNull);
+
+      // 3. Aim at non-brick terrain -> no brick snap preview shown.
+      bw.fillRectAt(Vec2(140.0, 100.0), Vec2(30.0, 80.0), "#336699");
+      player.setCenter(Vec2(90.0, 140.0));
+      expect(ws.computeBrickBuildPreview(), isNull);
     });
 
     test('TestBrickBuilderAlignsWithSurroundingBricks', () async {

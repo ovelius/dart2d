@@ -1041,6 +1041,8 @@ class LocalPlayerSprite extends MovingSprite {
               parseGeneratedMapName(world.loader.selectedWorldName());
       if (activeMap?.theme.id == WorldThemeId.ocean) {
         takeDamage(health + _shieldPoints + 100, this, Mod.DROWNING);
+      } else if (activeMap?.theme.id == WorldThemeId.volcano) {
+        takeDamage(health + _shieldPoints + 100, this, Mod.LAVA);
       }
     }
   }

@@ -1559,6 +1559,7 @@ class GameStateProto extends $pb.GeneratedMessage {
     $core.String? winnerPlayerId,
     $core.int? protocolVersion,
     $core.String? gameUuid,
+    $core.bool? sandboxMode,
   }) {
     final $result = create();
     if (startedAtEpochMillis != null) {
@@ -1582,6 +1583,9 @@ class GameStateProto extends $pb.GeneratedMessage {
     if (gameUuid != null) {
       $result.gameUuid = gameUuid;
     }
+    if (sandboxMode != null) {
+      $result.sandboxMode = sandboxMode;
+    }
     return $result;
   }
   GameStateProto._() : super();
@@ -1596,6 +1600,7 @@ class GameStateProto extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'winnerPlayerId')
     ..a<$core.int>(6, _omitFieldNames ? '' : 'protocolVersion', $pb.PbFieldType.O3)
     ..aOS(7, _omitFieldNames ? '' : 'gameUuid')
+    ..aOB(8, _omitFieldNames ? '' : 'sandboxMode')
     ..hasRequiredFields = false
   ;
 
@@ -1682,6 +1687,16 @@ class GameStateProto extends $pb.GeneratedMessage {
   $core.bool hasGameUuid() => $_has(6);
   @$pb.TagNumber(7)
   void clearGameUuid() => clearField(7);
+
+  /// Whether sandbox mode (all weapons unlocked, no mystery powerups) is active.
+  @$pb.TagNumber(8)
+  $core.bool get sandboxMode => $_getBF(7);
+  @$pb.TagNumber(8)
+  set sandboxMode($core.bool v) { $_setBool(7, v); }
+  @$pb.TagNumber(8)
+  $core.bool hasSandboxMode() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSandboxMode() => clearField(8);
 }
 
 class PlayerInfoProto extends $pb.GeneratedMessage {

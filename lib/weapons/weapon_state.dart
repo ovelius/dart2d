@@ -47,6 +47,7 @@ class WeaponState {
   static const int ICON_SIZE_HALF = ICON_TILE_SIZE ~/ 2;
   static const int WHEEL_SIZE = 172;
   static const int SHARK_ICON_INDEX = 15;
+  static const int DRAGON_ICON_INDEX = 16;
   static const double SHARK_MYSTERY_WEIGHT = 0.35;
   static const int SHARK_MAX_DEFICIT_SCORE = 4;
   static const double SHARK_MAX_DEFICIT_PROB = 0.50;
@@ -110,6 +111,11 @@ class WeaponState {
       return true;
     }
     try {
+      if (world.network().getGameState().gameStateProto.sandboxMode) {
+        return true;
+      }
+    } catch (_) {}
+    try {
       final dynamic cfg = world.config();
       if (cfg != null) {
         return cfg.getBool(ConfigParam.SANDBOX) == true;
@@ -146,7 +152,7 @@ class WeaponState {
   Weapon getSelectedWeapon() => weapons[selectedWeaponIndex];
 
   List<Weapon> weapons = [
-    new Weapon("Banana pancake", 4, 2, 5.0, 1.0, (WeaponState weaponState) {
+    new Weapon("Banana pancake", 4, 4, 5.0, 1.0, (WeaponState weaponState) {
       WorldDamageProjectile sprite = new BananaCake.createWithOwner(weaponState.world,  weaponState.owner, 50, weaponState.owner.gun);
       sprite.explodeAfter = 4.0;
       sprite.owner = weaponState.owner;
@@ -183,7 +189,7 @@ class WeaponState {
           weaponState.world, weaponState.owner, 8, weaponState.owner.gun);
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true),
-    new Weapon("Coffee Burn", 2, 150, 2.0, .05, (WeaponState weaponState) {
+    new Weapon("Dragon Breath", DRAGON_ICON_INDEX, 150, 2.0, .05, (WeaponState weaponState) {
       Vec2 vel = new Vec2(cos(weaponState.gun.angle), sin(weaponState.gun.angle));
       Vec2 position = weaponState.gun.centerPoint();
       double gunRadius = weaponState.gun.size.sum() / 2;
@@ -1025,6 +1031,10 @@ class WeaponState {
       _drawSharkWeaponIcon(context, x.toDouble(), y.toDouble(), tileSize.toDouble());
       return;
     }
+    if (index == DRAGON_ICON_INDEX) {
+      _drawDragonWeaponIcon(context, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      return;
+    }
     if ((index + 1) * 128 <= iconImages.width && iconImages.height >= 128) {
       context.drawImage(iconImages,
           index * 128, 0, 128, 128,
@@ -1079,6 +1089,106 @@ class WeaponState {
         );
       }
     }
+    context.restore();
+  }
+
+  void _drawDragonWeaponIcon(
+      CanvasRenderingContext2D context, double x, double y, double size) {
+    final double cx = x + size * 0.5;
+    final double cy = y + size * 0.5;
+    final double r = size * 0.44;
+    context.save();
+    final CanvasGradient bg =
+        context.createRadialGradient(cx + r * 0.15, cy, 2.0, cx, cy, r);
+    bg.addColorStop(0.0, "#fb923c");
+    bg.addColorStop(0.55, "#b91c1c");
+    bg.addColorStop(1.0, "#450a0a");
+    context.fillStyle = bg;
+    context.strokeStyle = "#ffe97a".toJS;
+    context.lineWidth = max(1.5, size * 0.045);
+    context.beginPath();
+    context.arc(cx, cy, r, 0.0, pi * 2.0);
+    context.fill();
+    context.stroke();
+
+    // Clip artwork inside the badge.
+    context.beginPath();
+    context.arc(cx, cy, r * 0.94, 0.0, pi * 2.0);
+    context.clip();
+
+    // Normalized coordinate space centered on (cx, cy), scaled by s.
+    context.translate(cx, cy);
+    final double s = size / 64.0;
+    context.scale(s, s);
+
+    // Blazing fire breath cone shooting from dragon jaws to the right!
+    final CanvasGradient flameGrad = context.createLinearGradient(-2, 2, 26, 0);
+    flameGrad.addColorStop(0.0, "#fef08a");
+    flameGrad.addColorStop(0.45, "#f97316");
+    flameGrad.addColorStop(1.0, "#dc2626");
+    context.fillStyle = flameGrad;
+    context.beginPath();
+    context.moveTo(-2, 0);
+    context.quadraticCurveTo(10, -10, 26, -7);
+    context.quadraticCurveTo(18, -1, 27, 3);
+    context.quadraticCurveTo(16, 8, 23, 13);
+    context.quadraticCurveTo(8, 12, -2, 6);
+    context.closePath();
+    context.fill();
+
+    // White-hot inner flame tongue.
+    context.fillStyle = "#fffbeb".toJS;
+    context.beginPath();
+    context.moveTo(-1, 2);
+    context.quadraticCurveTo(8, -2, 16, 1);
+    context.quadraticCurveTo(8, 6, -1, 4);
+    context.closePath();
+    context.fill();
+
+    // Dragon swept golden horns.
+    context.fillStyle = "#fde047".toJS;
+    context.strokeStyle = "#1e1b18".toJS;
+    context.lineWidth = 1.6;
+    context.beginPath();
+    context.moveTo(-14, -10);
+    context.lineTo(-24, -22);
+    context.lineTo(-9, -14);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    // Dragon head & open jaws (crimson-red scales).
+    context.fillStyle = "#ef4444".toJS;
+    context.beginPath();
+    context.moveTo(-22, 16);
+    context.quadraticCurveTo(-24, -6, -12, -14);
+    context.quadraticCurveTo(-2, -16, 4, -7);
+    context.lineTo(1, -2);
+    context.lineTo(-8, 1);
+    context.lineTo(2, 8);
+    context.quadraticCurveTo(-6, 15, -14, 14);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    // White fangs & fierce glowing yellow eye.
+    context.fillStyle = "#ffffff".toJS;
+    context.beginPath();
+    context.moveTo(-2, -3);
+    context.lineTo(0, 1);
+    context.lineTo(2, -3);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = "#fde047".toJS;
+    context.beginPath();
+    context.ellipse(-9, -7, 3.2, 2.0, -0.3, 0, pi * 2.0);
+    context.fill();
+    context.fillStyle = "#111827".toJS;
+    context.beginPath();
+    context.arc(-8.5, -7, 1.1, 0, pi * 2.0);
+    context.fill();
+
     context.restore();
   }
 
@@ -1506,8 +1616,8 @@ class WeaponState {
     context.lineJoin = "round";
 
     final String topHeader = isSuper
-        ? "⚡ SUPERBINGO! ⚡"
-        : (revealing ? "★ WINNER! ★" : "★ MYSTERY SPIN ★");
+        ? "âš¡ SUPERBINGO! âš¡"
+        : (revealing ? "â˜… WINNER! â˜…" : "â˜… MYSTERY SPIN â˜…");
     context.font = isSuper
         ? '900 18px "Trebuchet MS", Arial, sans-serif'
         : '900 13px "Trebuchet MS", Arial, sans-serif';
@@ -1540,7 +1650,7 @@ class WeaponState {
     if (revealing) {
       final int clip = shownWeapon.shotsPerClip;
       final String subText =
-          "ONE-TIME MAG · $clip ${clip == 1 ? 'SHOT' : 'SHOTS'}";
+          "ONE-TIME MAG Â· $clip ${clip == 1 ? 'SHOT' : 'SHOTS'}";
       context.font = 'bold 12px "Trebuchet MS", Arial, sans-serif';
       context.strokeStyle = "#120c24".toJS;
       context.lineWidth = 3.2;
@@ -1806,7 +1916,7 @@ class WeaponState {
         return const WeaponBallisticsProfile(launchSpeed: 540.0, gravityAffect: 0.50);
       case "Brick builder":
         return const WeaponBallisticsProfile(launchSpeed: 500.0, gravityAffect: 1.0);
-      case "Coffee Burn":
+      case "Dragon Breath":
         return const WeaponBallisticsProfile(launchSpeed: 400.0, gravityAffect: 0.0);
       case "Pigeon Strike":
         return const WeaponBallisticsProfile(launchSpeed: 360.0, gravityAffect: 0.72);
@@ -1817,6 +1927,7 @@ class WeaponState {
       case "Spiky Hedgehog":
         return const WeaponBallisticsProfile(launchSpeed: 240.0, gravityAffect: 1.0);
       case "Banana pancake":
+        return const WeaponBallisticsProfile(launchSpeed: 300.0, gravityAffect: 1.0);
       case "Angry Beehive":
         return const WeaponBallisticsProfile(launchSpeed: 200.0, gravityAffect: 1.0);
       case "Cat litter box":
@@ -1952,6 +2063,111 @@ class WeaponState {
     context.restore();
   }
 
+  /// Scans ahead along the Brick builder's short ballistic arc (up to [maxScanDist]
+  /// pixels) and, if it encounters existing bricks nearby, returns where the
+  /// fired brick would land and snap.
+  BrickBuildPreview? computeBrickBuildPreview({double maxScanDist = 240.0}) {
+    if (!world.byteWorld.byteWorldReady()) {
+      return null;
+    }
+    final WeaponBallisticsProfile profile = ballisticsForWeapon("Brick builder");
+    final Vec2 center = owner.centerPoint();
+    final double dirX = cos(gun.angle);
+    final double dirY = sin(gun.angle);
+    final double muzzleOffset = gun.size.x * 0.5;
+
+    double px = center.x + dirX * muzzleOffset;
+    double py = center.y + dirY * muzzleOffset;
+    double vx = dirX * profile.launchSpeed;
+    double vy = dirY * profile.launchSpeed;
+
+    double worldGravityY = 300.0;
+    try {
+      worldGravityY = world.gravity.y;
+    } catch (_) {}
+    final double gy = worldGravityY * profile.gravityAffect;
+
+    const double dt = 0.008;
+    double traveled = 0.0;
+    final List<Vec2> pathPoints = [Vec2(px, py)];
+
+    while (traveled < maxScanDist) {
+      final double prevX = px;
+      final double prevY = py;
+      vy += gy * dt;
+      px += vx * dt;
+      py += vy * dt;
+      traveled += sqrt((px - prevX) * (px - prevX) + (py - prevY) * (py - prevY));
+      pathPoints.add(Vec2(px, py));
+
+      final int sx = px.round();
+      final int sy = py.round();
+      if (sx < 0 ||
+          sy < 0 ||
+          sx >= world.byteWorld.width ||
+          sy >= world.byteWorld.height) {
+        return null;
+      }
+      if (world.byteWorld.isSolid(sx, sy)) {
+        final ({Point<int> origin, bool snappedToBrick}) aligned =
+            BrickBuilder.previewAlignedOrigin(
+                world.byteWorld, Vec2(px, py), Vec2(vx, vy));
+        if (!aligned.snappedToBrick) {
+          return null;
+        }
+        return BrickBuildPreview(
+          pathPoints: pathPoints,
+          impactPoint: Vec2(px, py),
+          brickOrigin: aligned.origin,
+        );
+      }
+    }
+    return null;
+  }
+
+  void _drawBrickBuildPreview(CanvasRenderingContext2D context) {
+    final BrickBuildPreview? preview = computeBrickBuildPreview();
+    if (preview == null) return;
+
+    final double pulse = 0.85 + 0.15 * sin(_laserTime * 10.0);
+    final double bx = preview.brickOrigin.x.toDouble();
+    final double by = preview.brickOrigin.y.toDouble();
+    final double bw = BrickBuilder.BRICK_WIDTH.toDouble();
+    final double bh = BrickBuilder.BRICK_HEIGHT.toDouble();
+
+    context.save();
+    context.globalAlpha = reloading() ? 0.35 : 0.90;
+
+    // Short scan-ahead beam along the predicted flight arc to the brick hit.
+    if (preview.pathPoints.length >= 2) {
+      context.strokeStyle =
+          "rgba(255, 224, 150, ${0.48 * pulse})".toJS;
+      context.lineWidth = 1.8;
+      context.beginPath();
+      context.moveTo(preview.pathPoints.first.x, preview.pathPoints.first.y);
+      for (int i = 1; i < preview.pathPoints.length; i++) {
+        context.lineTo(preview.pathPoints[i].x, preview.pathPoints[i].y);
+      }
+      context.stroke();
+    }
+
+    // Translucent brick body preview at the snapped landing slot.
+    context.fillStyle = "rgba(186, 62, 24, ${0.38 * pulse})".toJS;
+    context.fillRect(bx, by, bw, bh);
+
+    // Crisp mortar-white preview outline.
+    context.strokeStyle = "rgba(255, 248, 225, ${0.92 * pulse})".toJS;
+    context.lineWidth = 1.6;
+    context.strokeRect(bx, by, bw, bh);
+
+    // Subtle inner highlight border so the brick slot stands out over any map.
+    context.strokeStyle = "rgba(255, 168, 92, ${0.75 * pulse})".toJS;
+    context.lineWidth = 1.0;
+    context.strokeRect(bx + 2.0, by + 2.0, bw - 4.0, bh - 4.0);
+
+    context.restore();
+  }
+
   draw(CanvasRenderingContext2D context) {
     context.save();
     if (!isCarryingReadyShark()) {
@@ -1959,6 +2175,9 @@ class WeaponState {
         _drawLaserSight(context);
       } else if (owner.drawWeaponHelpers()) {
         _drawTrajectoryGuide(context);
+        if (getSelectedWeapon().name == "Brick builder") {
+          _drawBrickBuildPreview(context);
+        }
       }
     }
     if (owner.drawWeaponHelpers()) {
@@ -2319,5 +2538,17 @@ class TrajectoryGuideTrace {
   const TrajectoryGuideTrace({
     required this.points,
     required this.crosshair,
+  });
+}
+
+class BrickBuildPreview {
+  final List<Vec2> pathPoints;
+  final Vec2 impactPoint;
+  final Point<int> brickOrigin;
+
+  const BrickBuildPreview({
+    required this.pathPoints,
+    required this.impactPoint,
+    required this.brickOrigin,
   });
 }

@@ -21,8 +21,8 @@ class HedgehogMine extends WorldDamageProjectile {
   static const double ARM_TIME = 1.0;
   static const double TRIGGER_FUSE = 0.55;
   static const double PROXIMITY_RADIUS = 92.0;
-  static const double BLAST_RADIUS = 54.0;
-  static const int QUILL_COUNT = 8;
+  static const double BLAST_RADIUS = 105.0;
+  static const int QUILL_COUNT = 12;
   static const int QUILL_DAMAGE = 8;
   static const double MAX_LIFETIME_SECONDS = 36.0;
 
@@ -494,17 +494,17 @@ class HedgehogQuillProjectile extends WorldDamageProjectile {
     this.spriteType = SpriteType.CUSTOM;
     this.size = new Vec2(14.0, 5.0);
     this.gravityAffect = 0.18;
-    this.radius = 10.0;
+    this.radius = 14.0;
     this.particlesOnExplode = false;
     this.showCounter = false;
-    this.explodeAfter = 0.50;
+    this.explodeAfter = 0.75;
     this.bounche = 0.0;
     this.angle = launchAngle;
     this.setCenter(Vec2(
       origin.x + cos(launchAngle) * 10.0,
       origin.y + sin(launchAngle) * 10.0,
     ));
-    this.velocity = Vec2(cos(launchAngle) * 330.0, sin(launchAngle) * 330.0);
+    this.velocity = Vec2(cos(launchAngle) * 400.0, sin(launchAngle) * 400.0);
   }
 
   @override

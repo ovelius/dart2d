@@ -2635,6 +2635,12 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   );
 
   @override
+  void syncSandboxModeFromGameState() => super.noSuchMethod(
+    Invocation.method(#syncSandboxModeFromGameState, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void addSprite(_i10.Sprite? sprite) => super.noSuchMethod(
     Invocation.method(#addSprite, [sprite]),
     returnValueForMissingStub: null,

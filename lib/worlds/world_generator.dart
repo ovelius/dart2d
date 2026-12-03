@@ -3201,6 +3201,20 @@ class WorldGenerator {
       }
     }
 
+    // GIMMICK 3: Weathered volcanic Rauk formations (eroded monolithic rock stacks)!
+    final List<List<double>> rauks = [
+      [w * 0.075, 118.0, 48.0, 0.0],
+      [w * 0.102, 76.0, 34.0, 1.0],
+      [w * 0.345, 128.0, 52.0, 2.0],
+      [w * 0.645, 122.0, 50.0, 0.0],
+      [w * 0.895, 114.0, 46.0, 1.0],
+    ];
+    for (final List<double> r in rauks) {
+      final double rx = r[0];
+      final double ry = _sampleHeight(heights, rx, step) + 12.0;
+      _drawVolcanoRauk(ctx, rx, ry, r[1], r[2], variant: r[3].toInt());
+    }
+
     // 4 Floating obsidian-and-lava sky islets (+ skeletal Pterodactyl roost)!
     for (int i = 0; i < 4; i++) {
       final double ix = w * (0.15 + i * 0.235 + (rng.nextDouble() - 0.5) * 0.03);
@@ -3265,6 +3279,98 @@ class WorldGenerator {
       thickness: 24,
       style: _BedrockStyle.lavaForged,
     );
+  }
+
+  static void _drawVolcanoRauk(
+    CanvasRenderingContext2D ctx,
+    double cx,
+    double baseY,
+    double height,
+    double width, {
+    int variant = 0,
+  }) {
+    ctx.save();
+    ctx.translate(cx, baseY);
+
+    final double hw = width * 0.5;
+    final CanvasGradient bodyGrad = ctx.createLinearGradient(0, -height, 0, 6);
+    bodyGrad.addColorStop(0.0, '#784c4e');
+    bodyGrad.addColorStop(0.55, '#4e2c30');
+    bodyGrad.addColorStop(1.0, '#2b161a');
+
+    // Classic eroded Gotland-style Rauk silhouette: rugged base, pinched waist, overhanging cap.
+    ctx.beginPath();
+    if (variant == 0) {
+      // Hooded / leaning "Hoburgsgubben" profile.
+      ctx.moveTo(-hw * 1.05, 8);
+      ctx.lineTo(-hw * 0.88, -height * 0.24);
+      ctx.lineTo(-hw * 0.52, -height * 0.48);
+      ctx.lineTo(-hw * 0.78, -height * 0.72);
+      ctx.lineTo(-hw * 0.56, -height * 0.96);
+      ctx.lineTo(hw * 0.18, -height);
+      ctx.lineTo(hw * 0.72, -height * 0.82);
+      ctx.lineTo(hw * 0.44, -height * 0.54);
+      ctx.lineTo(hw * 0.68, -height * 0.28);
+      ctx.lineTo(hw * 1.02, 8);
+    } else if (variant == 1) {
+      // Pinched-waist mushroom sea-stack.
+      ctx.moveTo(-hw * 1.00, 8);
+      ctx.lineTo(-hw * 0.62, -height * 0.34);
+      ctx.lineTo(-hw * 0.42, -height * 0.56);
+      ctx.lineTo(-hw * 0.84, -height * 0.78);
+      ctx.lineTo(-hw * 0.60, -height * 0.98);
+      ctx.lineTo(hw * 0.52, -height * 0.95);
+      ctx.lineTo(hw * 0.82, -height * 0.74);
+      ctx.lineTo(hw * 0.44, -height * 0.52);
+      ctx.lineTo(hw * 0.66, -height * 0.28);
+      ctx.lineTo(hw * 0.98, 8);
+    } else {
+      // Tall stepped basalt monolith.
+      ctx.moveTo(-hw * 1.08, 8);
+      ctx.lineTo(-hw * 0.90, -height * 0.30);
+      ctx.lineTo(-hw * 0.64, -height * 0.36);
+      ctx.lineTo(-hw * 0.74, -height * 0.68);
+      ctx.lineTo(-hw * 0.40, -height * 0.96);
+      ctx.lineTo(hw * 0.28, -height);
+      ctx.lineTo(hw * 0.58, -height * 0.76);
+      ctx.lineTo(hw * 0.42, -height * 0.50);
+      ctx.lineTo(hw * 0.80, -height * 0.32);
+      ctx.lineTo(hw * 1.04, 8);
+    }
+    ctx.closePath();
+
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
+
+    // Stratified sedimentary/basalt erosion bands clipped inside the Rauk body.
+    ctx.save();
+    ctx.clip();
+    for (int band = 1; band <= 5; band++) {
+      final double by = -height * (band / 6.0);
+      ctx.strokeStyle =
+          (band.isEven ? 'rgba(23, 10, 13, 0.45)' : 'rgba(255, 142, 66, 0.22)')
+              .toJS;
+      ctx.lineWidth = band.isEven ? 3.2 : 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-hw * 1.2, by + (band.isOdd ? -2.0 : 2.0));
+      ctx.quadraticCurveTo(0, by + (band.isEven ? 4.0 : -3.0), hw * 1.2, by);
+      ctx.stroke();
+    }
+    // Warm volcanic rim highlight along the top cap.
+    ctx.strokeStyle = 'rgba(255, 152, 62, 0.55)'.toJS;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(-hw * 0.75, -height * 0.94);
+    ctx.lineTo(hw * 0.70, -height * 0.94);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.strokeStyle = '#170a0d'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   static void _drawFossilRibBridge(
@@ -7494,6 +7600,7 @@ class WorldGenerator {
     ctx.arc(w * 0.5, h * 0.34, 10, 0, 2 * pi);
     ctx.fill();
     _drawTRexSkeleton(ctx, w * 0.54, h * 0.86, 0.34, facingLeft: false);
+    drawVolcanoLava(ctx, w, h, 1.2, detailScale: 1.0);
   }
 
   static void _drawPreviewGlacier(CanvasRenderingContext2D ctx, double w, double h) {
@@ -7626,6 +7733,71 @@ class WorldGenerator {
       }
     }
     ctx.stroke();
+    ctx.restore();
+  }
+
+  static void drawVolcanoLava(
+    CanvasRenderingContext2D ctx,
+    double w,
+    double h,
+    double time, {
+    double detailScale = 1.0,
+  }) {
+    final double baseY = h - 22.0;
+    final double amp = 4.5;
+    final double freq = 0.016;
+    final double step = detailScale < 0.5 ? 28.0 : 16.0;
+
+    ctx.save();
+    final CanvasGradient grad = ctx.createLinearGradient(0, baseY - amp, 0, h);
+    grad.addColorStop(0.0, 'rgba(255, 118, 22, 0.90)');
+    grad.addColorStop(0.55, 'rgba(232, 54, 12, 0.94)');
+    grad.addColorStop(1.0, 'rgba(176, 22, 8, 0.96)');
+    ctx.fillStyle = grad;
+
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (double x = 0; x <= w + step; x += step) {
+      final double wy = baseY +
+          sin(x * freq + time * -1.8) * amp +
+          cos(x * 0.031 + time * 1.1) * 1.4;
+      ctx.lineTo(x, wy);
+    }
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing molten crust highlight along the wave crest.
+    ctx.strokeStyle = 'rgba(255, 230, 96, 0.90)'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    for (double x = 0; x <= w + step; x += step) {
+      final double wy = baseY +
+          sin(x * freq + time * -1.8) * amp +
+          cos(x * 0.031 + time * 1.1) * 1.4;
+      if (x == 0) {
+        ctx.moveTo(x, wy);
+      } else {
+        ctx.lineTo(x, wy);
+      }
+    }
+    ctx.stroke();
+
+    // Subtle rising magma bubbles in the foreground lava layer.
+    if (detailScale >= 0.5) {
+      final int bubbleCount = max(4, (w / 140.0).round());
+      for (int i = 0; i < bubbleCount; i++) {
+        final double bx = (i + 0.5) * (w / bubbleCount) +
+            sin(time * 0.9 + i * 2.1) * 18.0;
+        final double phase = (time * 0.8 + i * 0.37) % 1.0;
+        final double by = h - 4.0 - phase * 16.0;
+        final double br = 2.2 + sin(phase * pi) * 2.6;
+        ctx.fillStyle = 'rgba(255, 240, 128, ${0.75 * (1.0 - phase * 0.5)})'.toJS;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, 2 * pi);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 

@@ -343,13 +343,15 @@ void main() {
       //    without shifting the static grid slots.
       final List<int> gridWeapons = weaponState.availableWeaponIndices();
       expect(gridWeapons, hasLength(4));
-      // First tile in the 3-column grid sits to the left of weaponBtn.
+      // First tile in the 4-column x 1-row grid sits to the left of weaponBtn.
+      final int cols = gridWeapons.length.clamp(1, 4);
+      final int rows = (gridWeapons.length / cols).ceil();
       final int panelW = WeaponState.GRID_PAD * 2 +
-          3 * WeaponState.GRID_TILE_SIZE +
-          2 * WeaponState.GRID_GAP;
+          cols * WeaponState.GRID_TILE_SIZE +
+          (cols - 1) * WeaponState.GRID_GAP;
       final int panelH = WeaponState.GRID_PAD * 2 +
-          2 * WeaponState.GRID_TILE_SIZE +
-          WeaponState.GRID_GAP;
+          rows * WeaponState.GRID_TILE_SIZE +
+          (rows - 1) * WeaponState.GRID_GAP;
       final int gridLeft =
           (weaponBtn.x - WeaponState.ICON_SIZE_HALF - panelW - 8)
               .clamp(8, controls.width - panelW - 8);

@@ -245,9 +245,8 @@ class Particles extends MovingSprite {
     }
 
     if (particleType == ParticleEffects_ParticleType.FIRE) {
-      // Scalding coffee spray (Coffee Burn): rich dark-roast espresso stream with
-      // caramel crema sheen that cools into soft rising steam wisps.
-      dead = _drawCoffeeStream(context, r, lod);
+      // Blazing fire jet (Dragon Breath): glowing flame stream with rising smoke.
+      dead = _drawFireStream(context, r, lod);
       if (dead == particles.length) {
         this.remove = true;
       }
@@ -411,7 +410,7 @@ class Particles extends MovingSprite {
     return dead;
   }
 
-  int _drawCoffeeStream(
+  int _drawFireStream(
       CanvasRenderingContext2D context, Random r, double lod) {
     int dead = 0;
     double maxLife = max(1, this.particleLifeTime).toDouble();
@@ -420,8 +419,7 @@ class Particles extends MovingSprite {
     final HTMLCanvasElement? steamStamp = _steamStamp;
     context.globalCompositeOperation = "source-over";
 
-    // Pass 1: Soft rising warm steam wisps around the coffee spray (skipped on LOW FPS,
-    // while still running respawn accounting).
+    // Pass 1: Soft rising dark smoke wisps drifting off aging flames (skipped on LOW FPS).
     for (int i = 0; i < particles.length; i++) {
       _Particle p = particles[i];
       if (p.lifeTimeRemaining < 0 || p.radius < 0) {
@@ -438,77 +436,97 @@ class Particles extends MovingSprite {
       }
       double lifeFrac = (p.lifeTimeRemaining / maxLife).clamp(0.0, 1.0);
       double ageFrac = 1.0 - lifeFrac;
-      double steamVisibility =
-          (ageFrac < 0.2 ? ageFrac / 0.2 : 1.0) * (lifeFrac < 0.35 ? lifeFrac / 0.35 : 1.0);
-      if (steamVisibility <= 0.02) {
+      if (ageFrac < 0.28) {
         continue;
       }
-      double steamRise = (4.0 + 14.0 * ageFrac) * (0.75 + 0.5 * (p.g / 255.0));
-      double steamRadius = (p.radius * 0.95).clamp(4.0, 24.0);
-      double steamAlpha = 0.26 * steamVisibility;
+      double smokeVis = ((ageFrac - 0.28) / 0.35).clamp(0.0, 1.0) *
+          (lifeFrac < 0.35 ? lifeFrac / 0.35 : 1.0);
+      if (smokeVis <= 0.02) {
+        continue;
+      }
+      double smokeRise = (6.0 + 18.0 * ageFrac) * (0.75 + 0.5 * (p.g / 255.0));
+      double smokeRadius = (p.radius * 1.05).clamp(4.5, 26.0);
+      double smokeAlpha = 0.22 * smokeVis;
       double sx = p.location.x;
-      double sy = p.location.y - steamRise;
+      double sy = p.location.y - smokeRise;
       if (steamStamp != null) {
-        context.globalAlpha = steamAlpha;
+        context.globalAlpha = smokeAlpha;
         context.drawImage(
           steamStamp,
-          sx - steamRadius,
-          sy - steamRadius,
-          steamRadius * 2,
-          steamRadius * 2,
+          sx - smokeRadius,
+          sy - smokeRadius,
+          smokeRadius * 2,
+          smokeRadius * 2,
         );
       } else {
         context.globalAlpha = 1.0;
         context.fillStyle =
-            "rgba(235, 224, 210, ${(steamAlpha * 0.65).toStringAsFixed(2)})"
-                .toJS;
+            "rgba(64, 52, 46, ${(smokeAlpha * 0.7).toStringAsFixed(2)})".toJS;
         context.beginPath();
-        context.arc(sx, sy, steamRadius * 0.72, 0, pi * 2.0);
+        context.arc(sx, sy, smokeRadius * 0.72, 0, pi * 2.0);
         context.fill();
       }
     }
     context.globalAlpha = 1.0;
 
-    // Pass 2: Rich dark-roast espresso droplets & caramel crema sheen,
-    // fading smoothly out over each droplet's exact original lifetime.
+    // Pass 2: Blazing Dragon Breath fire tongues + white-gold inner core!
     for (int i = 0; i < particles.length; i++) {
       _Particle p = particles[i];
       if (p.lifeTimeRemaining < 0 || p.radius < 0) {
         continue;
       }
       double lifeFrac = (p.lifeTimeRemaining / maxLife).clamp(0.0, 1.0);
-      double dropR = (p.radius * 0.62).clamp(2.5, 13.5);
-      double alpha = (lifeFrac < 0.35 ? (lifeFrac / 0.35) * 0.9 : 0.9).clamp(0.0, 0.92);
+      double flameR = (p.radius * (0.68 + 0.25 * (1.0 - lifeFrac))).clamp(3.0, 18.0);
+      double alpha = (lifeFrac < 0.30 ? (lifeFrac / 0.30) * 0.95 : 0.95).clamp(0.0, 0.95);
 
-      // Blend from rich crema-mocha to deep espresso brown per droplet (using p.r as stable seed).
-      double roastMix = p.r / 255.0;
-      int cr = (48 + 52 * roastMix).toInt();
-      int cg = (22 + 30 * roastMix).toInt();
-      int cb = (8 + 12 * roastMix).toInt();
+      // Transition color from white-gold -> fiery orange -> deep crimson ember.
+      int fr;
+      int fg;
+      int fb;
+      if (lifeFrac > 0.65) {
+        double t = (lifeFrac - 0.65) / 0.35;
+        fr = 255;
+        fg = (195 + 55 * t).toInt();
+        fb = (45 + 145 * t).toInt();
+      } else if (lifeFrac > 0.30) {
+        double t = (lifeFrac - 0.30) / 0.35;
+        fr = (220 + 35 * t).toInt();
+        fg = (55 + 140 * t).toInt();
+        fb = (10 + 35 * t).toInt();
+      } else {
+        double t = lifeFrac / 0.30;
+        fr = (140 + 80 * t).toInt();
+        fg = (18 + 37 * t).toInt();
+        fb = 8;
+      }
 
-      // Liquid splash streak behind moving droplets.
+      // Elongated flame streak along velocity.
       double speedSq = p.speed.x * p.speed.x + p.speed.y * p.speed.y;
       if (speedSq > 400.0) {
-        context.strokeStyle = "rgba($cr, $cg, $cb, ${(alpha * 0.68).toStringAsFixed(2)})".toJS;
-        context.lineWidth = dropR * 1.25;
+        context.strokeStyle =
+            "rgba($fr, $fg, $fb, ${(alpha * 0.72).toStringAsFixed(2)})".toJS;
+        context.lineWidth = flameR * 1.35;
         context.lineCap = "round";
         context.beginPath();
         context.moveTo(p.location.x, p.location.y);
-        context.lineTo(p.location.x - p.speed.x * 0.022, p.location.y - p.speed.y * 0.022);
+        context.lineTo(
+            p.location.x - p.speed.x * 0.028, p.location.y - p.speed.y * 0.028);
         context.stroke();
       }
 
-      // Main dark-roast espresso droplet.
-      context.fillStyle = "rgba($cr, $cg, $cb, ${alpha.toStringAsFixed(2)})".toJS;
+      // Outer flame puff.
+      context.fillStyle = "rgba($fr, $fg, $fb, ${alpha.toStringAsFixed(2)})".toJS;
       context.beginPath();
-      context.arc(p.location.x, p.location.y, dropR, 0, pi * 2.0);
+      context.arc(p.location.x, p.location.y, flameR, 0, pi * 2.0);
       context.fill();
 
-      // Glossy caramel crema highlight.
-      if (dropR > 3.2) {
-        context.fillStyle = "rgba(210, 152, 88, ${(alpha * 0.6).toStringAsFixed(2)})".toJS;
+      // Hot yellow-white core on fresh flames.
+      if (lifeFrac > 0.42 && flameR > 3.2) {
+        context.fillStyle =
+            "rgba(255, 248, 195, ${(alpha * 0.78 * lifeFrac).toStringAsFixed(2)})"
+                .toJS;
         context.beginPath();
-        context.arc(p.location.x - dropR * 0.28, p.location.y - dropR * 0.28, dropR * 0.34, 0, pi * 2.0);
+        context.arc(p.location.x, p.location.y, flameR * 0.48, 0, pi * 2.0);
         context.fill();
       }
     }
