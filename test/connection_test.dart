@@ -403,6 +403,7 @@ void main() {
   });
 
   test('TickConnection_sendsPingDueToInactivity', () {
+    connection.open();
     // Long time ago!
     fakeClock.testTime = DateTime.fromMillisecondsSinceEpoch(fakeClock.testTime.millisecondsSinceEpoch +
         ConnectionWrapper.KEEP_ALIVE_DURATION.inMilliseconds + 1);

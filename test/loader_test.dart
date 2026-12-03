@@ -267,8 +267,8 @@ void main() {
       ByteWorldDraw draw = ByteWorldDraw()
         ..position = Vec2Proto(x: 2, y: 2)
         ..size = Vec2Proto(x: 4, y:6);
-      loader.bufferDraws.add(draw);
-      loader.bufferDestruction.add(ByteWorldDestruction()
+      loader.bufferedByteWorldOps.add(draw);
+      loader.bufferedByteWorldOps.add(ByteWorldDestruction()
         ..position = Vec2Proto(x: 10, y: 10)
         ..radius = 3);
 
@@ -286,8 +286,7 @@ void main() {
       verify(byteWorld.drawFromNetworkUpdate(draw));
       verify(byteWorld.clearAt(Vec2(10,10), 3));
 
-      expect(loader.bufferDestruction, hasLength(0));
-      expect(loader.bufferDraws, hasLength(0));
+      expect(loader.bufferedByteWorldOps, hasLength(0));
     });
 
     test('server disconnect start as server', () {
