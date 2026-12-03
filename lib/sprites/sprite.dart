@@ -50,6 +50,7 @@ class Sprite {
   //True if sprite doesn't have to be drawn when outside of canvas.
   //Default is true.
   bool invisibleOutsideCanvas = true;
+  bool lastSentKeyFrame = false;
   // Animation data computed in constructor.
   int frameIndex = 0;
   int frames = 1;

@@ -86,6 +86,7 @@ SpriteUpdate toSpriteUpdate(MovingSprite sprite, bool keyFrame,
     }
     update.rotationVelocity = sprite.rotationVelocity;
   }
+  sprite.lastSentKeyFrame = keyFrame;
   update.extraSpriteData = sprite.addExtraNetworkData();
   return update;
 }

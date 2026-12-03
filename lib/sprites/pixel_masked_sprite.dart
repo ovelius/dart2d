@@ -2,6 +2,7 @@ import 'dart:js_interop';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/sprites/movingsprite.dart';
 import 'package:dart2d/sprites/sprite.dart';
@@ -33,6 +34,11 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
   double animTime = 0.0;
   double swimDir = 1.0;
   Uint8List? _overrideMask;
+  Uint8List? _instanceMask;
+  HTMLCanvasElement? _instanceCanvas;
+  final List<double> _carvedOps = [];
+  int _destructionVersion = 0;
+  int _appliedCarvedOpsCount = 0;
 
   PixelMaskedMovingSprite(
     this.world,
@@ -49,6 +55,16 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
     collision = true;
     invisibleOutsideCanvas = false;
     networkType = NetworkType.LOCAL;
+    fullFramesOverNetwork = 4;
+  }
+
+  int get extraNetworkVariant => 0;
+
+  void applyExtraNetworkVariant(int variant) {}
+
+  void resetCachedMaskAndCanvas() {
+    _instanceMask = null;
+    _instanceCanvas = null;
   }
 
   String get maskCacheKey;
@@ -58,6 +74,8 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
   double get maskOriginY => maskHeight / 2.0;
   int get maskFrameCount => 1;
   double get maskCycleFreq => 1.0;
+  bool get useRotationForMask => false;
+  bool get isDestructible => false;
 
   /// Draws a single un-mirrored frame centered at ([maskOriginX], [maskOriginY])
   /// for collision mask baking.
@@ -107,9 +125,180 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
     if (_overrideMask != null) {
       return _overrideMask!;
     }
+    if (isDestructible) {
+      _ensureInstanceMask();
+      return _instanceMask!;
+    }
     final List<Uint8List> masks =
         _maskCache.putIfAbsent(maskCacheKey, _bakeMasks);
     return masks[_currentMaskIndex];
+  }
+
+  HTMLCanvasElement? get destructibleCanvas {
+    if (!isDestructible) {
+      return null;
+    }
+    _ensureInstanceCanvas();
+    return _instanceCanvas;
+  }
+
+  void _ensureInstanceMask() {
+    if (_instanceMask != null) {
+      return;
+    }
+    final List<Uint8List> base =
+        _maskCache.putIfAbsent(maskCacheKey, _bakeMasks);
+    _instanceMask = Uint8List.fromList(base[0]);
+  }
+
+  void _ensureInstanceCanvas() {
+    if (_instanceCanvas != null) {
+      return;
+    }
+    try {
+      final HTMLCanvasElement canvas =
+          document.createElement('canvas') as HTMLCanvasElement;
+      canvas.width = maskWidth;
+      canvas.height = maskHeight;
+      drawMaskFrame(canvas.context2D, 0.0);
+      _instanceCanvas = canvas;
+    } catch (_) {}
+  }
+
+  /// Carves a circular crater at [worldLocation] with [radius] out of this
+  /// sprite's per-pixel collision mask and offscreen canvas.
+  void clearAtWorld(Vec2 worldLocation, double radius,
+      {bool drawScorch = true}) {
+    if (!isDestructible || remove || radius <= 0.0) {
+      return;
+    }
+    if (worldLocation.x + radius < position.x ||
+        worldLocation.x - radius > position.x + size.x ||
+        worldLocation.y + radius < position.y ||
+        worldLocation.y - radius > position.y + size.y) {
+      return;
+    }
+
+    final double dx = worldLocation.x - (position.x + maskOriginX);
+    final double dy = worldLocation.y - (position.y + maskOriginY);
+    double lx;
+    double ly;
+    if (useRotationForMask && angle != 0.0) {
+      final double c = cos(-angle);
+      final double s = sin(-angle);
+      lx = dx * c - dy * s + maskOriginX;
+      ly = dx * s + dy * c + maskOriginY;
+    } else {
+      lx = dx + maskOriginX;
+      if (isFacingLeft) {
+        lx = maskWidth - lx;
+      }
+      ly = dy + maskOriginY;
+    }
+
+    if (_applyLocalCarve(lx, ly, radius, drawScorch: drawScorch) &&
+        !remoteControlled()) {
+      _carvedOps.addAll([lx, ly, radius]);
+      _destructionVersion++;
+      _appliedCarvedOpsCount = _carvedOps.length ~/ 3;
+      fullFramesOverNetwork = 4;
+    }
+  }
+
+  bool _applyLocalCarve(double lx, double ly, double radius,
+      {bool drawScorch = true}) {
+    final Uint8List mask = _activeMask;
+    final int minX = max(0, (lx - radius).floor());
+    final int maxX = min(maskWidth - 1, (lx + radius).ceil());
+    final int minY = max(0, (ly - radius).floor());
+    final int maxY = min(maskHeight - 1, (ly + radius).ceil());
+    final double rSq = radius * radius;
+    bool carvedAny = false;
+    for (int y = minY; y <= maxY; y++) {
+      final double dyPix = y - ly;
+      final int row = y * maskWidth;
+      for (int x = minX; x <= maxX; x++) {
+        final double dxPix = x - lx;
+        if (dxPix * dxPix + dyPix * dyPix <= rSq) {
+          if (mask[row + x] != 0) {
+            mask[row + x] = 0;
+            carvedAny = true;
+          }
+        }
+      }
+    }
+
+    if (carvedAny) {
+      _ensureInstanceCanvas();
+      final HTMLCanvasElement? canvas = _instanceCanvas;
+      if (canvas != null) {
+        final CanvasRenderingContext2D ctx = canvas.context2D;
+        ctx.save();
+        if (drawScorch) {
+          ctx.globalCompositeOperation = 'source-atop';
+          ctx.strokeStyle = 'rgba(42, 36, 30, 0.72)'.toJS;
+          ctx.lineWidth = max(2.5, radius * 0.28);
+          ctx.beginPath();
+          ctx.arc(lx, ly, radius, 0, pi * 2.0);
+          ctx.stroke();
+        }
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = '#000000'.toJS;
+        ctx.beginPath();
+        ctx.arc(lx, ly, radius, 0, pi * 2.0);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Remove sprite if fewer than 16 solid pixels remain.
+      int remaining = 0;
+      for (int i = 0; i < mask.length; i++) {
+        if (mask[i] != 0) {
+          remaining++;
+          if (remaining >= 16) {
+            break;
+          }
+        }
+      }
+      if (remaining < 16) {
+        remove = true;
+      }
+    }
+    return carvedAny;
+  }
+
+  @override
+  ExtraSpriteData addExtraNetworkData() {
+    final ExtraSpriteData data = ExtraSpriteData()
+      ..extraInt.add(extraNetworkVariant)
+      ..extraInt.add(_destructionVersion);
+    if (isDestructible && lastSentKeyFrame && _carvedOps.isNotEmpty) {
+      data.extraFloat.addAll(_carvedOps);
+    }
+    return data;
+  }
+
+  @override
+  void parseExtraNetworkData(ExtraSpriteData data) {
+    if (data.extraInt.isNotEmpty) {
+      applyExtraNetworkVariant(data.extraInt[0]);
+    }
+    if (!isDestructible || data.extraInt.length < 2) {
+      return;
+    }
+    final int remoteVersion = data.extraInt[1];
+    if (data.extraFloat.isNotEmpty && remoteVersion > _destructionVersion) {
+      final int totalOps = data.extraFloat.length ~/ 3;
+      for (int i = _appliedCarvedOpsCount; i < totalOps; i++) {
+        final int base = i * 3;
+        final double lx = data.extraFloat[base];
+        final double ly = data.extraFloat[base + 1];
+        final double r = data.extraFloat[base + 2];
+        _applyLocalCarve(lx, ly, r, drawScorch: true);
+        _carvedOps.addAll([lx, ly, r]);
+      }
+      _appliedCarvedOpsCount = totalOps;
+      _destructionVersion = remoteVersion;
+    }
   }
 
   List<Uint8List> _bakeMasks() {
@@ -143,13 +332,24 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
 
   @override
   bool isSolidAtWorld(int wx, int wy) {
-    int lx = wx - position.x.floor();
-    final int ly = wy - position.y.floor();
+    int lx;
+    int ly;
+    if (useRotationForMask && angle != 0.0) {
+      final double dx = wx - (position.x + maskOriginX);
+      final double dy = wy - (position.y + maskOriginY);
+      final double c = cos(-angle);
+      final double s = sin(-angle);
+      lx = (dx * c - dy * s + maskOriginX).floor();
+      ly = (dx * s + dy * c + maskOriginY).floor();
+    } else {
+      lx = wx - position.x.floor();
+      ly = wy - position.y.floor();
+      if (isFacingLeft) {
+        lx = maskWidth - 1 - lx;
+      }
+    }
     if (lx < 0 || lx >= maskWidth || ly < 0 || ly >= maskHeight) {
       return false;
-    }
-    if (isFacingLeft) {
-      lx = maskWidth - 1 - lx;
     }
     return _activeMask[ly * maskWidth + lx] != 0;
   }
@@ -231,6 +431,7 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
     double marginX = 24.0,
     double minY = 24.0,
     double maxYRatio = 0.55,
+    bool updateAngleFromDir = true,
   }) {
     animTime += duration;
     if (!remoteControlled()) {
@@ -246,7 +447,9 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
       }
       velocity.x = swimDir * speed;
       velocity.y = cos(animTime * bobFreq) * bobAmplitude;
-      angle = swimDir < 0 ? pi : 0.0;
+      if (updateAngleFromDir) {
+        angle = swimDir < 0 ? pi : 0.0;
+      }
 
       super.frame(duration, frames, null);
 

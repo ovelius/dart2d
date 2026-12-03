@@ -482,39 +482,60 @@ class WormWorld extends World {
 
   }
 
-  static final Map<WorldThemeId, PixelMaskedMovingSprite Function(WormWorld)>
+  static final Map<WorldThemeId,
+          List<PixelMaskedMovingSprite Function(WormWorld)>>
       _themeEntityFactories = {
-    WorldThemeId.ocean: (WormWorld w) {
-      final double maxStartX =
-          max(24.0, w.byteWorld.width - WhaleSprite.MASK_WIDTH - 24.0);
-      final double startX = (w.byteWorld.width * 0.15).clamp(24.0, maxStartX);
-      final double maxStartY = max(24.0, w.byteWorld.height * 0.4);
-      final double startY = (w.byteWorld.height * 0.18).clamp(24.0, maxStartY);
-      return WhaleSprite(w, startX, startY);
-    },
+    WorldThemeId.ocean: [
+      (WormWorld w) {
+        final double maxStartX =
+            max(24.0, w.byteWorld.width - WhaleSprite.MASK_WIDTH - 24.0);
+        final double startX = (w.byteWorld.width * 0.15).clamp(24.0, maxStartX);
+        final double maxStartY = max(24.0, w.byteWorld.height * 0.4);
+        final double startY = (w.byteWorld.height * 0.18).clamp(24.0, maxStartY);
+        return WhaleSprite(w, startX, startY);
+      },
+    ],
+    WorldThemeId.lunar: [
+      (WormWorld w) {
+        final double maxStartX =
+            max(24.0, w.byteWorld.width - SpaceRockSprite.ROCK_SIZE - 24.0);
+        final double startX = (w.byteWorld.width * 0.24).clamp(24.0, maxStartX);
+        final double startY = (w.byteWorld.height * 0.22).clamp(24.0, 260.0);
+        return SpaceRockSprite(w, startX, startY, variant: 0);
+      },
+      (WormWorld w) {
+        final double maxStartX =
+            max(24.0, w.byteWorld.width - SpaceRockSprite.ROCK_SIZE - 24.0);
+        final double startX = (w.byteWorld.width * 0.67).clamp(24.0, maxStartX);
+        final double startY = (w.byteWorld.height * 0.22).clamp(24.0, 260.0);
+        return SpaceRockSprite(w, startX, startY, variant: 1);
+      },
+    ],
   };
 
   void _ensureThemeEntities(ParsedGeneratedMap? activeMap) {
     if (activeMap == null || !byteWorld.byteWorldReady()) {
       return;
     }
-    final PixelMaskedMovingSprite Function(WormWorld)? factory =
+    final List<PixelMaskedMovingSprite Function(WormWorld)>? factories =
         _themeEntityFactories[activeMap.theme.id];
-    if (factory == null) {
+    if (factories == null || factories.isEmpty) {
       return;
     }
-    PixelMaskedMovingSprite? existing;
+    final List<PixelMaskedMovingSprite> existing = [];
     for (final int id in spriteIndex.spriteIds()) {
       final Sprite? s = spriteIndex[id];
       if (s is PixelMaskedMovingSprite && !s.remove) {
-        existing = s;
-        break;
+        existing.add(s);
       }
     }
-    if (existing == null) {
-      addSprite(factory(this));
-    } else if (existing.remoteControlled()) {
-      existing.networkType = NetworkType.LOCAL;
+    for (final PixelMaskedMovingSprite entity in existing) {
+      if (entity.remoteControlled()) {
+        entity.networkType = NetworkType.LOCAL;
+      }
+    }
+    for (int i = existing.length; i < factories.length; i++) {
+      addSprite(factories[i](this));
     }
   }
 
@@ -971,6 +992,12 @@ class WormWorld extends World {
       maxColorSamples: maxSamples,
       drawScorch: drawScorch,
     );
+    for (final int id in spriteIndex.spriteIds()) {
+      final Sprite? s = spriteIndex[id];
+      if (s is PixelMaskedMovingSprite && s.isDestructible && !s.remove) {
+        s.clearAtWorld(location, radius, drawScorch: drawScorch);
+      }
+    }
     if (canSpawnDebris && sampled is List<String> && sampled.isNotEmpty) {
       TerrainDebrisEffect debris = TerrainDebrisEffect(
         this,

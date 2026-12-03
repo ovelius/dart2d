@@ -1520,7 +1520,7 @@ class WorldGenerator {
   }
 
   // =========================================================================
-  // 1. VILLA — WHIMSICAL CROOKED SWEDISH GARDEN COTTAGE
+  // 1. VILLA â€” WHIMSICAL CROOKED SWEDISH GARDEN COTTAGE
   // =========================================================================
   static void _generateVilla(
     CanvasRenderingContext2D ctx,
@@ -2415,7 +2415,7 @@ class WorldGenerator {
   }
 
   // =========================================================================
-  // 2. SPOOKY CASTLE (Spökslott & Pumpaland)
+  // 2. SPOOKY CASTLE (SpÃ¶kslott & Pumpaland)
   // =========================================================================
   static void _generateSpooky(
     CanvasRenderingContext2D ctx,
@@ -3623,7 +3623,7 @@ class WorldGenerator {
   }
 
   // =========================================================================
-  // 4. FROSTY GLACIER (Arktisk Isglaciär)
+  // 4. FROSTY GLACIER (Arktisk IsglaciÃ¤r)
   // =========================================================================
   static void _generateGlacier(
     CanvasRenderingContext2D ctx,
@@ -4316,7 +4316,7 @@ class WorldGenerator {
     final double cupX = w * 0.74;
     _drawGiantCupcake(ctx, cupX, _sampleHeight(heights, cupX, step) + 8);
 
-    // GIMMICK 1B: Rich Candy Variations — Triple-Scoop Ice Cream Cone, Segmented Chocolate Bar
+    // GIMMICK 1B: Rich Candy Variations â€” Triple-Scoop Ice Cream Cone, Segmented Chocolate Bar
     // Ramp, Pastel French Macaron Stack, Giant Gummy Bears, Licorice Allsorts & Wrapped Bonbons!
     final double coneX = w * 0.11;
     _drawIceCreamConeTower(
@@ -4958,7 +4958,7 @@ class WorldGenerator {
   }
 
   // =========================================================================
-  // 6. LUNAR BASE (Rymd- & Månkrater — LOW GRAVITY!)
+  // 6. LUNAR BASE (Open Saturn V Crater + 4 Diggable Corners + Mineshaft!)
   // =========================================================================
   static void _generateLunar(
     CanvasRenderingContext2D ctx,
@@ -4967,9 +4967,36 @@ class WorldGenerator {
     int h,
     Random rng,
   ) {
-    const int step = 20;
-    final List<double> heights =
-        _buildHeightfield(w, h * 0.67, 105.0, rng, step: step, edgeDrop: 90.0);
+    const int step = 24;
+    final int count = (w / step).ceil() + 1;
+    // Open central launch crater (y ~ 0.72*h) flanked by raised diggable
+    // bottom-left & bottom-right plateaus (y ~ 0.50*h).
+    final List<double> heights = List<double>.generate(count, (int i) {
+      final double x = min(w.toDouble(), i * step.toDouble());
+      final double t = x / w;
+      double base;
+      if (t < 0.24) {
+        base = h * 0.50;
+      } else if (t < 0.34) {
+        final double u = (t - 0.24) / 0.10;
+        final double s = u * u * (3.0 - 2.0 * u);
+        base = h * (0.50 + 0.22 * s);
+      } else if (t <= 0.66) {
+        base = h * 0.72;
+      } else if (t <= 0.76) {
+        final double u = (t - 0.66) / 0.10;
+        final double s = u * u * (3.0 - 2.0 * u);
+        base = h * (0.72 - 0.22 * s);
+      } else {
+        base = h * 0.50;
+      }
+      // Keep the central Saturn V launchpad flat, gentle organic craters elsewhere.
+      final double padFade = ((t - 0.50).abs() / 0.08).clamp(0.0, 1.0);
+      final double wave =
+          (sin(t * pi * 5.0 + 0.6) * 14.0 + (rng.nextDouble() - 0.5) * 16.0) *
+              padFade;
+      return (base + wave).clamp(h * 0.42, h * 0.80);
+    });
 
     _drawCartoonGround(
       ctx,
@@ -4986,165 +5013,557 @@ class WorldGenerator {
       turfBottom: '#c9c6b0',
       turfOutline: '#4f4e52',
       pebbleColor: 'rgba(84, 82, 76, 0.34)',
-      turfThickness: 24.0,
+      turfThickness: 22.0,
     );
 
-    // Classic cheese-moon craters!
+    // Top-left & top-right diggable lunar rock overhangs (players jump on the
+    // giant spinning moonrocks to reach and dig into the top corners!).
+    _drawLunarCornerOverhang(ctx, w, h, leftSide: true);
+    _drawLunarCornerOverhang(ctx, w, h, leftSide: false);
+
+    // Classic cheese-moon craters across both bottom terrain and top corners!
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
-    for (int i = 0; i < 28; i++) {
+    for (int i = 0; i < 36; i++) {
       final double cx = rng.nextDouble() * w;
-      final double topY = _sampleHeight(heights, cx, step);
-      final double cy =
-          topY + 34.0 + rng.nextDouble() * max(20.0, h - topY - 68.0);
-      final double r = 14.0 + rng.nextDouble() * 26.0;
+      final bool inTopCorner =
+          (cx < w * 0.25 || cx > w * 0.75) && rng.nextDouble() < 0.35;
+      final double cy = inTopCorner
+          ? rng.nextDouble() * (h * 0.25)
+          : _sampleHeight(heights, cx, step) +
+              30.0 +
+              rng.nextDouble() *
+                  max(20.0, h - _sampleHeight(heights, cx, step) - 56.0);
+      final double r = 12.0 + rng.nextDouble() * 26.0;
       ctx.fillStyle = 'rgba(92, 90, 84, 0.45)'.toJS;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, 2 * pi);
       ctx.fill();
       ctx.strokeStyle = 'rgba(255, 252, 232, 0.48)'.toJS;
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.88, 0.1 * pi, 0.9 * pi);
       ctx.stroke();
     }
     ctx.restore();
 
-    // 7 Floating low-gravity moon asteroids staggered across the wide space sky!
-    final List<List<double>> asteroids = [
-      [w * 0.13, h * 0.30, 74.0, 44.0],
-      [w * 0.28, h * 0.19, 68.0, 40.0],
-      [w * 0.44, h * 0.33, 88.0, 50.0],
-      [w * 0.58, h * 0.18, 72.0, 42.0],
-      [w * 0.72, h * 0.32, 84.0, 48.0],
-      [w * 0.86, h * 0.21, 70.0, 42.0],
-      [w * 0.92, h * 0.42, 58.0, 36.0],
-    ];
-    for (final List<double> a in asteroids) {
-      _drawMoonAsteroid(ctx, a[0], a[1], a[2], a[3]);
-    }
+    // Clean, smooth mineshaft on the left plateau leading down to an
+    // underground chamber housing the Buried UFO + realistic Alien!
+    final double shaftX = w * 0.17;
+    final double shaftTopY = _sampleHeight(heights, shaftX, step) - 6.0;
+    final double mineFloorY = h * 0.84;
+    final double mineTopY = h * 0.70;
+    final double chamberLeft = w * 0.12;
+    final double chamberRight = w * 0.42;
 
-    // GIMMICK 1: Towering Apollo Saturn V Rocket on the central titanium launchpad
-    // + Retro Red-and-White Rocket Ship on the left outpost!
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000000'.toJS;
+    // Smooth vertical mineshaft entrance.
+    ctx.beginPath();
+    ctx.roundRect(
+        shaftX - 54.0, shaftTopY, 108.0, mineFloorY - shaftTopY, 20.0.toJS);
+    ctx.fill();
+    // Clean horizontal mine chamber at the bottom of the shaft.
+    ctx.beginPath();
+    ctx.roundRect(chamberLeft, mineTopY, chamberRight - chamberLeft,
+        mineFloorY - mineTopY, 34.0.toJS);
+    ctx.fill();
+    // Right-side sealed Lunar Lander & Monolith vaults (diggable!).
+    final double landerVaultX = w * 0.78;
+    final double landerVaultY = h * 0.77;
+    ctx.beginPath();
+    ctx.roundRect(
+        landerVaultX - 74.0, landerVaultY - 40.0, 148.0, 80.0, 28.0.toJS);
+    ctx.fill();
+    final double monolithVaultX = w * 0.91;
+    final double monolithVaultY = h * 0.75;
+    ctx.beginPath();
+    ctx.roundRect(
+        monolithVaultX - 42.0, monolithVaultY - 44.0, 84.0, 88.0, 20.0.toJS);
+    ctx.fill();
+    ctx.restore();
+
+    // Mine support timbering & hanging amber/cyan lamps in the alien mineshaft!
+    ctx.save();
+    for (double lx = chamberLeft + 46.0; lx < chamberRight - 40.0; lx += 130.0) {
+      ctx.fillStyle = '#52525b'.toJS;
+      ctx.fillRect(lx - 14.0, mineTopY - 2.0, 28.0, 6.0);
+      ctx.strokeStyle = '#1e293b'.toJS;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(lx, mineTopY + 4.0);
+      ctx.lineTo(lx, mineTopY + 14.0);
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8'.toJS;
+      ctx.beginPath();
+      ctx.arc(lx, mineTopY + 16.0, 4.5, 0, pi * 2.0);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Space Easter Eggs: Buried UFO + Realistic Alien inside the mineshaft,
+    // plus sealed Moon Lander & Monolith in the right-hand vaults!
+    _drawBuriedUfo(ctx, w * 0.29, mineFloorY - 20.0);
+    _drawLunarAlien(ctx, w * 0.365, mineFloorY - 2.0);
+    _drawLunarLander(ctx, landerVaultX, landerVaultY + 36.0);
+    _drawSpaceMonolith(ctx, monolithVaultX, monolithVaultY + 38.0);
+    _drawMoonOreCrystals(ctx, chamberLeft + 26.0, mineFloorY, '#38bdf8');
+    _drawMoonOreCrystals(ctx, w * 0.24, mineFloorY, '#34d399');
+
+    // GIMMICK 1: Towering Apollo Saturn V Rocket in the wide open center!
     final double rocketX = w * 0.50;
     final double rocketY = _sampleHeight(heights, rocketX, step) + 4.0;
     _drawSaturnVRocket(ctx, rocketX, rocketY, 1.0);
-    _drawLunarRocket(ctx, w * 0.065, _sampleHeight(heights, w * 0.065, step) + 4.0);
+    _drawLunarRocket(
+        ctx, w * 0.065, _sampleHeight(heights, w * 0.065, step) + 4.0);
 
-    // GIMMICK 2: 2 Glass-Domed Lunar Colony Habitats + Moon Rover + Radar Dishes + Flag!
-    final double dome1X = w * 0.24;
+    // GIMMICK 2: Glass-Domed Lunar Colony Habitats + Moon Rover + Radar + Flag!
+    final double dome1X = w * 0.37;
     _drawLunarDome(ctx, dome1X, _sampleHeight(heights, dome1X, step) + 6);
-    final double dome2X = w * 0.76;
+    final double dome2X = w * 0.80;
     _drawLunarDome(ctx, dome2X, _sampleHeight(heights, dome2X, step) + 6);
 
-    final double roverX = w * 0.36;
+    final double roverX = w * 0.62;
     _drawMoonRover(ctx, roverX, _sampleHeight(heights, roverX, step) + 2);
 
-    _drawSatelliteDish(ctx, w * 0.14, _sampleHeight(heights, w * 0.14, step) + 2);
-    _drawSatelliteDish(ctx, w * 0.64, _sampleHeight(heights, w * 0.64, step) + 2);
-    _drawLunarFlag(ctx, w * 0.87, _sampleHeight(heights, w * 0.87, step) + 2);
+    _drawSatelliteDish(
+        ctx, w * 0.115, _sampleHeight(heights, w * 0.115, step) + 2);
+    _drawSatelliteDish(
+        ctx, w * 0.70, _sampleHeight(heights, w * 0.70, step) + 2);
+    _drawLunarFlag(ctx, w * 0.91, _sampleHeight(heights, w * 0.91, step) + 2);
 
-    // THEMATIC INDESTRUCTIBLE BEDROCK (8 CLEAR SECTIONS):
-    // 1. Massive riveted titanium launchpad with yellow/black hazard stripes under the Rocket!
+    // THEMATIC INDESTRUCTIBLE BEDROCK:
     _drawBedrockBlock(
       bCtx,
       x: rocketX - 74,
       y: rocketY + 4,
       w: 148,
-      h: 34,
-      style: _BedrockStyle.titaniumHazard,
-      diagonalStripes: true,
-    );
-    // 2-3. Armored titanium colony pad foundations beneath both biodomes!
-    _drawBedrockBlock(
-      bCtx,
-      x: dome1X - 60,
-      y: _sampleHeight(heights, dome1X, step) + 8,
-      w: 120,
-      h: 32,
-      style: _BedrockStyle.titaniumHazard,
-      diagonalStripes: true,
-    );
-    _drawBedrockBlock(
-      bCtx,
-      x: dome2X - 60,
-      y: _sampleHeight(heights, dome2X, step) + 8,
-      w: 120,
-      h: 32,
-      style: _BedrockStyle.titaniumHazard,
-      diagonalStripes: true,
-    );
-    // 4-5. Space-station titanium truss girders bridging high craters & asteroids!
-    _drawBedrockGirder(
-      bCtx,
-      x: w * 0.30,
-      y: h * 0.44,
-      w: 175,
-      h: 28,
-      style: _BedrockStyle.titaniumHazard,
-    );
-    _drawBedrockGirder(
-      bCtx,
-      x: w * 0.58,
-      y: h * 0.44,
-      w: 175,
-      h: 28,
-      style: _BedrockStyle.titaniumHazard,
-    );
-    // 6-7. Metallic asteroid reactor cores inside the two largest asteroids!
-    _drawBedrockBlock(
-      bCtx,
-      x: asteroids[2][0] - 40,
-      y: asteroids[2][1] - 14,
-      w: 80,
-      h: 28,
-      style: _BedrockStyle.titaniumHazard,
-    );
-    _drawBedrockBlock(
-      bCtx,
-      x: asteroids[4][0] - 40,
-      y: asteroids[4][1] - 14,
-      w: 80,
-      h: 28,
-      style: _BedrockStyle.titaniumHazard,
-    );
-    // 8. Left-side outpost landing pad!
-    _drawBedrockBlock(
-      bCtx,
-      x: w * 0.08,
-      y: _sampleHeight(heights, w * 0.11, step) + 26,
-      w: 112,
       h: 30,
       style: _BedrockStyle.titaniumHazard,
       diagonalStripes: true,
     );
+    _drawBedrockBlock(
+      bCtx,
+      x: dome1X - 58,
+      y: _sampleHeight(heights, dome1X, step) + 8,
+      w: 116,
+      h: 26,
+      style: _BedrockStyle.titaniumHazard,
+      diagonalStripes: true,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: dome2X - 58,
+      y: _sampleHeight(heights, dome2X, step) + 8,
+      w: 116,
+      h: 26,
+      style: _BedrockStyle.titaniumHazard,
+      diagonalStripes: true,
+    );
+    _drawBedrockBlock(
+      bCtx,
+      x: w * 0.035,
+      y: _sampleHeight(heights, w * 0.065, step) + 18,
+      w: 96,
+      h: 24,
+      style: _BedrockStyle.titaniumHazard,
+      diagonalStripes: true,
+    );
+  }
+
+  /// Smooth diggable lunar rock overhang in the top-left or top-right corner.
+  static void _drawLunarCornerOverhang(
+    CanvasRenderingContext2D ctx,
+    int w,
+    int h, {
+    required bool leftSide,
+  }) {
+    ctx.save();
+    final double edgeX = leftSide ? 0.0 : w.toDouble();
+    final double dir = leftSide ? 1.0 : -1.0;
+    final double spanX = w * 0.24;
+    final double dropY = h * 0.30;
+
+    final CanvasGradient grad = ctx.createLinearGradient(0, 0, 0, dropY);
+    grad.addColorStop(0.0, '#78766a');
+    grad.addColorStop(0.55, '#aba998');
+    grad.addColorStop(1.0, '#d8d6c2');
+
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#36363d'.toJS;
+    ctx.lineWidth = 4.0;
+    ctx.beginPath();
+    ctx.moveTo(edgeX, 0.0);
+    ctx.lineTo(edgeX + dir * spanX, 0.0);
+    ctx.quadraticCurveTo(
+      edgeX + dir * (spanX * 0.88),
+      dropY * 0.55,
+      edgeX + dir * (spanX * 0.54),
+      dropY * 0.72,
+    );
+    ctx.quadraticCurveTo(
+      edgeX + dir * (spanX * 0.26),
+      dropY * 1.08,
+      edgeX,
+      dropY,
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /// Hidden Apollo-style Lunar Lander inside a sealed moon cavern!
+  static void _drawLunarLander(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double groundY,
+  ) {
+    ctx.save();
+    ctx.translate(x, groundY);
+
+    // 4 spindly landing struts + footpads.
+    ctx.strokeStyle = '#cbd5e1'.toJS;
+    ctx.lineWidth = 2.8;
+    for (final List<double> leg in const [
+      [-28.0, 0.0, -16.0, -22.0],
+      [28.0, 0.0, 16.0, -22.0],
+      [-14.0, 2.0, -8.0, -22.0],
+      [14.0, 2.0, 8.0, -22.0],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(leg[0], leg[1]);
+      ctx.lineTo(leg[2], leg[3]);
+      ctx.stroke();
+      ctx.fillStyle = '#eab308'.toJS;
+      ctx.fillRect(leg[0] - 5.0, leg[1] - 2.0, 10.0, 3.0);
+    }
+
+    // Gold-foil Mylar descent stage.
+    final CanvasGradient gold = ctx.createLinearGradient(-22, -38, 22, -16);
+    gold.addColorStop(0.0, '#fde047');
+    gold.addColorStop(0.5, '#eab308');
+    gold.addColorStop(1.0, '#a16207');
+    ctx.fillStyle = gold;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.roundRect(-22.0, -38.0, 44.0, 20.0, 4.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Dark silver/charcoal ascent crew cabin + triangular cockpit windows.
+    ctx.fillStyle = '#334155'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-16.0, -38.0);
+    ctx.lineTo(-12.0, -56.0);
+    ctx.lineTo(12.0, -56.0);
+    ctx.lineTo(16.0, -38.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#38bdf8'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-10.0, -44.0);
+    ctx.lineTo(-4.0, -52.0);
+    ctx.lineTo(-2.0, -44.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(10.0, -44.0);
+    ctx.lineTo(4.0, -52.0);
+    ctx.lineTo(2.0, -44.0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dish antenna on top.
+    ctx.strokeStyle = '#e2e8f0'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(0.0, -56.0);
+    ctx.lineTo(0.0, -64.0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0.0, -66.0, 6.0, pi * 0.15, pi * 0.85);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /// Buried Alien Flying Saucer / UFO Easter Egg!
+  static void _drawBuriedUfo(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double y,
+  ) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.18);
+
+    // Glowing cyan dome.
+    ctx.fillStyle = '#38bdf8'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0.0, -6.0, 16.0, pi, 0.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Metallic saucer hull.
+    final CanvasGradient hull = ctx.createLinearGradient(-38, -6, 38, 10);
+    hull.addColorStop(0.0, '#cbd5e1');
+    hull.addColorStop(0.5, '#64748b');
+    hull.addColorStop(1.0, '#334155');
+    ctx.fillStyle = hull;
+    ctx.beginPath();
+    ctx.ellipse(0.0, 0.0, 38.0, 11.0, 0.0, 0.0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing porthole lights along rim.
+    for (final double lx in const [-24.0, -12.0, 0.0, 12.0, 24.0]) {
+      ctx.fillStyle = '#fde047'.toJS;
+      ctx.beginPath();
+      ctx.arc(lx, 1.0, 2.8, 0.0, pi * 2.0);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /// Realistic slender "Grey" alien standing in the Lunar mineshaft next to
+  /// the buried flying saucer.
+  static void _drawLunarAlien(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double groundY,
+  ) {
+    ctx.save();
+    ctx.translate(x, groundY);
+
+    // Slender, articulated legs & feet.
+    ctx.strokeStyle = '#64748b'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4.0, -24.0);
+    ctx.lineTo(-6.0, -12.0);
+    ctx.lineTo(-7.0, -1.0);
+    ctx.moveTo(4.0, -24.0);
+    ctx.lineTo(6.0, -12.0);
+    ctx.lineTo(7.0, -1.0);
+    ctx.stroke();
+
+    // Elongated slender torso with subtle rib/clavicle shading.
+    final CanvasGradient bodyGrad = ctx.createLinearGradient(-8, -46, 8, -22);
+    bodyGrad.addColorStop(0.0, '#cbd5e1');
+    bodyGrad.addColorStop(0.55, '#94a3b8');
+    bodyGrad.addColorStop(1.0, '#475569');
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-8.0, -44.0);
+    ctx.quadraticCurveTo(0.0, -47.0, 8.0, -44.0);
+    ctx.lineTo(5.0, -23.0);
+    ctx.lineTo(-5.0, -23.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle sternum/rib contours.
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)'.toJS;
+    ctx.lineWidth = 1.0;
+    for (final double ry in const [-39.0, -35.0, -31.0]) {
+      ctx.beginPath();
+      ctx.moveTo(-4.5, ry);
+      ctx.quadraticCurveTo(0.0, ry + 1.5, 4.5, ry);
+      ctx.stroke();
+    }
+
+    // Long slender arms & three-fingered hands.
+    ctx.strokeStyle = '#94a3b8'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-7.5, -42.0);
+    ctx.lineTo(-14.0, -31.0);
+    ctx.lineTo(-16.0, -20.0);
+    ctx.moveTo(7.5, -42.0);
+    ctx.lineTo(13.5, -31.0);
+    ctx.lineTo(15.0, -20.0);
+    ctx.stroke();
+
+    // Slender neck.
+    ctx.fillStyle = '#94a3b8'.toJS;
+    ctx.fillRect(-2.5, -50.0, 5.0, 7.0);
+
+    // Sculpted bulbous cranium tapering to a narrow chin.
+    final CanvasGradient headGrad = ctx.createRadialGradient(-3, -65, 2, 0, -59, 16);
+    headGrad.addColorStop(0.0, '#e2e8f0');
+    headGrad.addColorStop(0.55, '#94a3b8');
+    headGrad.addColorStop(1.0, '#475569');
+    ctx.fillStyle = headGrad;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0.0, -48.5);
+    ctx.quadraticCurveTo(-11.5, -54.0, -12.0, -64.0);
+    ctx.quadraticCurveTo(-11.5, -75.0, 0.0, -75.5);
+    ctx.quadraticCurveTo(11.5, -75.0, 12.0, -64.0);
+    ctx.quadraticCurveTo(11.5, -54.0, 0.0, -48.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Deep glossy obsidian almond eyes with subtle brow ridge & wet specular glint.
+    ctx.fillStyle = '#020617'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-5.2, -61.0, 3.6, 5.4, -0.34, 0.0, pi * 2.0);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(5.2, -61.0, 3.6, 5.4, 0.34, 0.0, pi * 2.0);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-6.1, -63.0, 1.1, 1.7, -0.3, 0.0, pi * 2.0);
+    ctx.ellipse(4.3, -63.0, 1.1, 1.7, 0.3, 0.0, pi * 2.0);
+    ctx.fill();
+
+    // Tiny nostril slits & thin neutral mouth.
+    ctx.fillStyle = '#334155'.toJS;
+    ctx.beginPath();
+    ctx.arc(-1.2, -55.0, 0.8, 0.0, pi * 2.0);
+    ctx.arc(1.2, -55.0, 0.8, 0.0, pi * 2.0);
+    ctx.fill();
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-2.4, -52.0);
+    ctx.lineTo(2.4, -52.0);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /// Iconic black space monolith standing in a deep secret grotto.
+  static void _drawSpaceMonolith(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double groundY,
+  ) {
+    ctx.save();
+    ctx.translate(x, groundY);
+    final CanvasGradient grad = ctx.createLinearGradient(-11, -64, 11, 0);
+    grad.addColorStop(0.0, '#1e293b');
+    grad.addColorStop(0.5, '#090d16');
+    grad.addColorStop(1.0, '#020617');
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#eab308'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(-11.0, -64.0, 22.0, 64.0);
+    ctx.strokeRect(-11.0, -64.0, 22.0, 64.0);
+    ctx.restore();
+  }
+
+  /// Glowing alien crystal clusters along deep lunar mine floors.
+  static void _drawMoonOreCrystals(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double groundY,
+    String color,
+  ) {
+    ctx.save();
+    ctx.translate(x, groundY);
+    ctx.fillStyle = color.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 1.5;
+    for (final List<double> shard in const [
+      [-9.0, 0.0, -13.0, -18.0, -4.0, -16.0],
+      [-2.0, 0.0, -2.0, -26.0, 6.0, -22.0],
+      [6.0, 0.0, 12.0, -15.0, 14.0, -10.0],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(shard[0], shard[1]);
+      ctx.lineTo(shard[2], shard[3]);
+      ctx.lineTo(shard[4], shard[5]);
+      ctx.lineTo(shard[0] + 6.0, shard[1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   static void _drawLunarRocket(
       CanvasRenderingContext2D ctx, double x, double y) {
     ctx.save();
     ctx.translate(x, y);
-    // Red rocket tail fins!
-    ctx.fillStyle = '#e84848'.toJS;
-    ctx.strokeStyle = '#241a26'.toJS;
-    ctx.lineWidth = 3.8;
+
+    // Steel thruster bell nozzle & warm exhaust ember under the skirt.
+    ctx.fillStyle = '#475569'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(-24, -44);
-    ctx.lineTo(-52, 4);
-    ctx.lineTo(-18, -8);
+    ctx.moveTo(-14, -15);
+    ctx.lineTo(14, -15);
+    ctx.lineTo(20, 2);
+    ctx.lineTo(-20, 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = '#f97316'.toJS;
     ctx.beginPath();
-    ctx.moveTo(24, -44);
-    ctx.lineTo(52, 4);
-    ctx.lineTo(18, -8);
+    ctx.ellipse(0, 2, 11.0, 4.0, 0.0, 0.0, pi * 2.0);
+    ctx.fill();
+
+    // Swept red rocket tail fins with white racing stripe & rivets!
+    ctx.strokeStyle = '#241a26'.toJS;
+    ctx.lineWidth = 3.2;
+    for (final double dir in const [-1.0, 1.0]) {
+      final CanvasGradient finGrad =
+          ctx.createLinearGradient(0, -44, dir * 52, 4);
+      finGrad.addColorStop(0.0, '#f87171');
+      finGrad.addColorStop(0.6, '#dc2626');
+      finGrad.addColorStop(1.0, '#991b1b');
+      ctx.fillStyle = finGrad;
+      ctx.beginPath();
+      ctx.moveTo(dir * 24, -46);
+      ctx.quadraticCurveTo(dir * 46, -24, dir * 54, 6);
+      ctx.lineTo(dir * 20, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // White racing trim on fin edge.
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)'.toJS;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(dir * 26, -38);
+      ctx.lineTo(dir * 46, -2);
+      ctx.stroke();
+      ctx.strokeStyle = '#241a26'.toJS;
+      ctx.lineWidth = 3.2;
+    }
+
+    // Center stabilizer fin.
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-4, -36);
+    ctx.lineTo(4, -36);
+    ctx.lineTo(5, 4);
+    ctx.lineTo(-5, 4);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Sleek white rocket fuselage!
-    ctx.fillStyle = '#f2f6ff'.toJS;
+    // Cylindrical shaded white fuselage!
+    final CanvasGradient hullGrad = ctx.createLinearGradient(-32, 0, 32, 0);
+    hullGrad.addColorStop(0.0, '#cbd5e1');
+    hullGrad.addColorStop(0.32, '#ffffff');
+    hullGrad.addColorStop(0.75, '#e2e8f0');
+    hullGrad.addColorStop(1.0, '#94a3b8');
+    ctx.fillStyle = hullGrad;
     ctx.beginPath();
     ctx.moveTo(0, -162);
     ctx.quadraticCurveTo(36, -110, 28, -14);
@@ -5152,10 +5571,86 @@ class WorldGenerator {
     ctx.quadraticCurveTo(-36, -110, 0, -162);
     ctx.closePath();
     ctx.fill();
+
+    // Hull details clipped inside fuselage: red belly band, panel seams,
+    // access hatch + ladder rungs, and rivets!
+    ctx.save();
+    ctx.clip();
+    // Retro red & dark-slate waist stripe.
+    ctx.fillStyle = '#e84848'.toJS;
+    ctx.fillRect(-36, -54, 72, 12);
+    ctx.fillStyle = '#1e293b'.toJS;
+    ctx.fillRect(-36, -42, 72, 4);
+
+    // Vertical & horizontal panel seam lines.
+    ctx.strokeStyle = 'rgba(71, 85, 105, 0.45)'.toJS;
+    ctx.lineWidth = 1.4;
+    for (final double py in const [-104.0, -64.0, -26.0]) {
+      ctx.beginPath();
+      ctx.moveTo(-36, py);
+      ctx.lineTo(36, py);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-8, -118);
+    ctx.lineTo(-8, -14);
     ctx.stroke();
 
-    // Red nose cone!
-    ctx.fillStyle = '#e84848'.toJS;
+    // Crew access hatch & mini ladder rungs on lower hull.
+    ctx.fillStyle = '#cbd5e1'.toJS;
+    ctx.strokeStyle = '#475569'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(6.0, -37.0, 14.0, 19.0, 3.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    for (final double ry in const [-32.0, -27.0, -22.0]) {
+      ctx.beginPath();
+      ctx.moveTo(-20.0, ry);
+      ctx.lineTo(-12.0, ry);
+      ctx.stroke();
+    }
+
+    // Rivet dots along panel seam.
+    ctx.fillStyle = '#475569'.toJS;
+    for (double rx = -22.0; rx <= 22.0; rx += 7.0) {
+      ctx.beginPath();
+      ctx.arc(rx, -61.0, 1.1, 0, pi * 2.0);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Outer hull stroke.
+    ctx.strokeStyle = '#241a26'.toJS;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -162);
+    ctx.quadraticCurveTo(36, -110, 28, -14);
+    ctx.lineTo(-28, -14);
+    ctx.quadraticCurveTo(-36, -110, 0, -162);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Nose spire antenna!
+    ctx.strokeStyle = '#cbd5e1'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -162);
+    ctx.lineTo(0, -182);
+    ctx.stroke();
+    ctx.fillStyle = '#fde047'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, -183, 2.8, 0, pi * 2.0);
+    ctx.fill();
+
+    // Shaded red nose cone with metallic collar ring!
+    final CanvasGradient noseGrad = ctx.createLinearGradient(-22, -162, 22, -118);
+    noseGrad.addColorStop(0.0, '#f87171');
+    noseGrad.addColorStop(0.55, '#e84848');
+    noseGrad.addColorStop(1.0, '#991b1b');
+    ctx.fillStyle = noseGrad;
+    ctx.strokeStyle = '#241a26'.toJS;
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
     ctx.moveTo(0, -162);
     ctx.quadraticCurveTo(18, -138, 22, -118);
@@ -5164,13 +5659,40 @@ class WorldGenerator {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = '#94a3b8'.toJS;
+    ctx.fillRect(-22, -118, 44, 4);
 
-    // Glowing cyan porthole!
-    ctx.fillStyle = '#5ee8ff'.toJS;
+    // Layered porthole: steel bezel + bolts + glowing cyan glass + glint!
+    ctx.fillStyle = '#64748b'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(0, -82, 13, 0, 2 * pi);
+    ctx.arc(0, -84, 16.5, 0, 2 * pi);
     ctx.fill();
     ctx.stroke();
+
+    final CanvasGradient glass = ctx.createRadialGradient(-4, -88, 2, 0, -84, 13);
+    glass.addColorStop(0.0, '#a5f3fc');
+    glass.addColorStop(0.6, '#22d3ee');
+    glass.addColorStop(1.0, '#0284c7');
+    ctx.fillStyle = glass;
+    ctx.beginPath();
+    ctx.arc(0, -84, 12.2, 0, 2 * pi);
+    ctx.fill();
+    ctx.stroke();
+
+    // Specular window glint & bezel bolts.
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-4.5, -88.5, 4.2, 2.2, -0.5, 0, 2 * pi);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    for (int i = 0; i < 6; i++) {
+      final double a = (i / 6.0) * pi * 2.0;
+      ctx.beginPath();
+      ctx.arc(cos(a) * 14.2, -84 + sin(a) * 14.2, 1.2, 0, 2 * pi);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

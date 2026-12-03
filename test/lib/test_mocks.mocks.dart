@@ -4673,6 +4673,21 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
       );
 
   @override
+  bool get lastSentKeyFrame =>
+      (super.noSuchMethod(
+            Invocation.getter(#lastSentKeyFrame),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  set lastSentKeyFrame(bool? _lastSentKeyFrame) => super.noSuchMethod(
+    Invocation.setter(#lastSentKeyFrame, _lastSentKeyFrame),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   int get frameIndex =>
       (super.noSuchMethod(
             Invocation.getter(#frameIndex),

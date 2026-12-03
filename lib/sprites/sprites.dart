@@ -9,6 +9,7 @@ export 'pixel_masked_sprite.dart';
 export 'powerup.dart';
 export 'mods.dart';
 export 'rope.dart';
+export 'space_rock_sprite.dart';
 export 'sprite.dart';
 export 'sprite_index.dart';
 export 'stickysprite.dart';
