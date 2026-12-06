@@ -8,6 +8,7 @@ import 'package:dart2d/net/connection.dart';
 import 'package:dart2d/net/negotiator.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/res/sounds.dart';
+import 'package:dart2d/util/util.dart';
 import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';
 import 'package:injectable/injectable.dart';
@@ -270,7 +271,7 @@ abstract class HtmlDomBindingsModule {
   int get worldHeight => getCanvas().height;
 
   @Named(URI_PARAMS_MAP)
-  Map<String, List<String>> urlParams() => Uri.base.queryParametersAll;
+  Map<String, List<String>> urlParams() => ConfigParams.parseUriParams(Uri.base);
 
   @Named(TOUCH_SUPPORTED)
   bool touchSupported() => isTouchDevice();

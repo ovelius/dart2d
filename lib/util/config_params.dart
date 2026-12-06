@@ -13,6 +13,8 @@ enum ConfigParam {
   SANDBOX,
   MAX_QUALITY,
   TURN_RELAY_ONLY,
+  GAME,
+  PEER,
 }
 
 @Singleton(scope: 'world')
@@ -36,6 +38,10 @@ class ConfigParams {
     ConfigParam.MAX_QUALITY: "max_quality",
     // Force all WebRTC PeerConnections to be created with TURN and relay-only ICE policy (testing).
     ConfigParam.TURN_RELAY_ONLY: "turn_relay_only",
+    // Target game UUID to join (from `#!game=<uuid>&peer=<id>` or query param).
+    ConfigParam.GAME: "game",
+    // Hint for the acting commander peer ID to connect to first.
+    ConfigParam.PEER: "peer",
   };
   static Map<ConfigParam, dynamic> _defaults = {
     ConfigParam.MAX_FRAGS: 10,
@@ -49,7 +55,32 @@ class ConfigParams {
     ConfigParam.SANDBOX: false,
     ConfigParam.MAX_QUALITY: false,
     ConfigParam.TURN_RELAY_ONLY: false,
+    ConfigParam.GAME: "",
+    ConfigParam.PEER: "",
   };
+
+  /// Parses both query parameters and `#!` / `#` hash parameters from [uri].
+  static Map<String, List<String>> parseUriParams(Uri uri) {
+    final Map<String, List<String>> merged = <String, List<String>>{};
+    uri.queryParametersAll.forEach((String k, List<String> v) {
+      merged[k] = List<String>.from(v);
+    });
+    String frag = uri.fragment;
+    if (frag.startsWith('!')) {
+      frag = frag.substring(1);
+    }
+    if (frag.startsWith('?')) {
+      frag = frag.substring(1);
+    }
+    if (frag.contains('=')) {
+      final Map<String, List<String>> fragParams =
+          Uri(query: frag).queryParametersAll;
+      fragParams.forEach((String k, List<String> v) {
+        merged[k] = List<String>.from(v);
+      });
+    }
+    return merged;
+  }
 
   late Map<String, List<String>> _uriParams;
 

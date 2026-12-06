@@ -224,6 +224,9 @@ class PeerWrapper {
 
   bool hasMaxAutoConnections() => connections.length >= MAX_AUTO_CONNECTIONS;
 
+  /// Optional peer ID to connect to first (e.g. from `#!game=...&peer=...`).
+  String? preferredPeerId;
+
   /**
    * Connect to peers. Maintain connectios.
    */
@@ -233,7 +236,19 @@ class PeerWrapper {
       throw "Can't execute autoconnect without PeerIds set";
     }
     bool addedConnection = false;
-    for (String id in peerIds) {
+    final List<String> orderedIds;
+    final String? preferred = preferredPeerId;
+    if (preferred != null &&
+        preferred.isNotEmpty &&
+        peerIds.contains(preferred)) {
+      orderedIds = <String>[
+        preferred,
+        ...peerIds.where((String id) => id != preferred),
+      ];
+    } else {
+      orderedIds = peerIds;
+    }
+    for (String id in orderedIds) {
       // Don't connect to too many peers...
       if (connections.length >= MAX_AUTO_CONNECTIONS) {
         return addedConnection;
@@ -263,6 +278,10 @@ class PeerWrapper {
 
   void resetClosedConnection(String id) {
     _closedConnectionPeers.remove(id);
+  }
+
+  void clearClosedConnections() {
+    _closedConnectionPeers.clear();
   }
   /**
    * Callback for a peer connecting to us.

@@ -641,6 +641,7 @@ class PlayerWorldSelector {
     if (playerSelected()) {
       return;
     }
+    _network.clearTargetGameFilter();
     final bool bypassingExistingGame = _network.hasJoinableGame();
     _commitPlayerSelection();
     _forceCreateNewGame = bypassingExistingGame;

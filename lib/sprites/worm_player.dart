@@ -1288,6 +1288,9 @@ class LocalPlayerSprite extends MovingSprite {
   }
 
   void takeDamage(int damage, LocalPlayerSprite inflictor, Mod mod) {
+    if (this == world.playerSprite && damage > 0) {
+      world.addCameraShake((damage / 45.0).clamp(0.22, 0.85));
+    }
     if (world.network().isCommander()) {
       final int prevPool = max(0, health) + max(0, _shieldPoints);
       if (_shieldPoints > 0) {

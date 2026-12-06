@@ -1,18 +1,25 @@
-Safary iOS sounds are flaky? Many sounds missing.
 Full game restart flow.
 Exit menu from game.
 Recap death action with score (also final score?)+ share
-Join by URL 
 Exit game button 
 Powersave detect?
-Minimum free standing terrain
+Minimum free standing terrain - no terrain island below 10 pixels.
 In game chat.
-
 
 test\commander_election_test.dart: Commander election and split-brain resolution tests B keeps C in GameState while A bridges A-C, A forwards GameState to C, C heals C->B, and B prunes C once A also loses C [E]
   Expected: false
     Actual: <true>
-	
-	
-index.html
-remove the lens flare thing.
+		
+index.html instead!
+
+
+is the projectile a frame behind??
+
+--- Added from codebase review ---
+17: Copy / Share Invite Link button in lobby & HUD for #!game=<uuid>&peer=<id> (and clear #! hash on match end).
+18: Cold-cache first-time visitors: start loading PLAYER_SOURCES from server immediately without waiting for WEB_RTC_INIT -> CONNECTING_TO_PEER.
+19: Fix tool/generate_image_hashes.dart (broken import lib/worlds/world_data.dart & undefined WORLDS).
+20: Client-side camera shake when remote damage reduces local player health over network sync (currently fires on commander takeDamage & explosions).
+21: Dynamic WebAudio pan/volume updates for moving looping sprites (e.g. Snake cloud) instead of freezing pan/volume at sound start.
+22: Revisit TURN ICE restart on both ends (lib/net/connection.dart:694) and 6-player churn auto-heal.
+23: Clean up unused imports/fields (115 analyzer warnings/info notices across lib/ and test/).

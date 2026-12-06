@@ -75,6 +75,11 @@ class Network {
     this._localKeyState = localKeyState;
     peer = new PeerWrapper(_connectionFactory, this, hudMessages, configParams,
         serverChannel, _packetListenerBindings, _gaReporter);
+    targetGameUuid = configParams.getString(ConfigParam.GAME);
+    final String preferredPeer = configParams.getString(ConfigParam.PEER);
+    if (preferredPeer.isNotEmpty) {
+      peer.preferredPeerId = preferredPeer;
+    }
 
     _packetListenerBindings.bindHandler(
         StateUpdate_Update.gameState, _gameStateUpdateHandler.handle);
@@ -1131,11 +1136,81 @@ class Network {
     return gameState.gameStateProto.actingCommanderId == this.peer.id;
   }
 
+  String targetGameUuid = "";
+  String _lastSyncedGameHash = "";
+
+  /// Optional hook invoked whenever the `#!game=<uuid>&peer=<commanderId>` URL
+  /// hash is updated (also exposed for unit tests).
+  void Function(String hash)? onGameHashChanged;
+
+  bool matchesTargetGameUuid(String incomingUuid) {
+    if (targetGameUuid.isEmpty || isCommander() || isPartOfGame()) {
+      return true;
+    }
+    return incomingUuid == targetGameUuid;
+  }
+
+  void clearTargetGameFilter() {
+    targetGameUuid = "";
+    peer.preferredPeerId = null;
+    clearGameUrlHash();
+  }
+
+  /// Clears `#!game=...&peer=...` from the browser URL hash.
+  void clearGameUrlHash() {
+    _lastSyncedGameHash = "";
+    onGameHashChanged?.call("");
+    try {
+      if (web.window.location.hash.isNotEmpty) {
+        web.window.history.replaceState(null, '',
+            '${web.window.location.pathname}${web.window.location.search}');
+      }
+    } catch (_) {}
+  }
+
+  /// Called when [targetGameUuid] search finishes without finding a matching
+  /// game. Clears the filter/URL and closed-peer history so the client can
+  /// discover and offer the best ongoing game instead.
+  bool fallbackFromMissingTargetGame() {
+    if ((targetGameUuid.isEmpty && peer.preferredPeerId == null) ||
+        hasJoinableGame()) {
+      return false;
+    }
+    log.info(
+        "Target game $targetGameUuid not found; falling back to ongoing games.");
+    clearTargetGameFilter();
+    peer.clearClosedConnections();
+    return true;
+  }
+
+  /// Keeps the browser address bar synced with `#!game=<uuid>&peer=<commanderId>`
+  /// for both host and joiners, updating automatically when command transfers.
+  void syncGameUrl() {
+    final String uuid = gameState.gameStateProto.gameUuid;
+    final String commanderId = gameState.gameStateProto.actingCommanderId;
+    if (uuid.isEmpty || commanderId.isEmpty) {
+      return;
+    }
+    final String nextHash =
+        '#!game=${Uri.encodeQueryComponent(uuid)}&peer=${Uri.encodeQueryComponent(commanderId)}';
+    if (_lastSyncedGameHash == nextHash) {
+      return;
+    }
+    _lastSyncedGameHash = nextHash;
+    onGameHashChanged?.call(nextHash);
+    try {
+      if (web.window.location.hash != nextHash) {
+        web.window.history.replaceState(null, '', nextHash);
+      }
+    } catch (_) {}
+  }
+
   void setAsActingCommander() {
     log.info("Setting ${peer.id} as acting commander.");
     gameState.ensureGameUuid();
     gameState.gameStateProto.actingCommanderId = peer.id!;
     gameState.markAsUrgent();
+    syncGameUrl();
     // If we have any connections, consider them to be SERVER_TO_CLIENT now.
     for (ConnectionWrapper connection in safeActiveConnections().values) {
       // Announce change in GameState.

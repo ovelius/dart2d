@@ -446,5 +446,24 @@ void main() {
       when(mockImageIndex.playerResourcesLoaded()).thenReturn(true);
       tickAndAssertState(LoaderState.PLAYER_SELECT);
     });
+
+    test('Missing target game triggers fallbackFromMissingTargetGame and keeps stillFindingGame true while re-probing', () {
+      localStorage['playerName'] = 'testPlayer';
+      localStorage.remove('playerSprite');
+      when(mockImageIndex.playerResourcesLoaded()).thenReturn(true);
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(true);
+      when(mockPeerWrapper.getLastError()).thenReturn(null);
+      when(mockNetwork.findActiveGameConnection()).thenReturn(true);
+      when(mockNetwork.fallbackFromMissingTargetGame()).thenReturn(true);
+
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verify(mockNetwork.fallbackFromMissingTargetGame()).called(1);
+      verify(selector.stillFindingGame = true).called(1);
+
+      // Once re-probe finishes and no target filter remains, buttons can appear.
+      when(mockNetwork.fallbackFromMissingTargetGame()).thenReturn(false);
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verify(selector.stillFindingGame = false).called(1);
+    });
   });
 }

@@ -831,6 +831,34 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
   );
 
   @override
+  String get targetGameUuid =>
+      (super.noSuchMethod(
+            Invocation.getter(#targetGameUuid),
+            returnValue: _i17.dummyValue<String>(
+              this,
+              Invocation.getter(#targetGameUuid),
+            ),
+            returnValueForMissingStub: _i17.dummyValue<String>(
+              this,
+              Invocation.getter(#targetGameUuid),
+            ),
+          )
+          as String);
+
+  @override
+  set targetGameUuid(String? _targetGameUuid) => super.noSuchMethod(
+    Invocation.setter(#targetGameUuid, _targetGameUuid),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  set onGameHashChanged(void Function(String)? _onGameHashChanged) =>
+      super.noSuchMethod(
+        Invocation.setter(#onGameHashChanged, _onGameHashChanged),
+        returnValueForMissingStub: null,
+      );
+
+  @override
   _i3.ConnectionFactory get connectionFactory =>
       (super.noSuchMethod(
             Invocation.getter(#connectionFactory),
@@ -1091,6 +1119,42 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
             returnValueForMissingStub: false,
           )
           as bool);
+
+  @override
+  bool matchesTargetGameUuid(String? incomingUuid) =>
+      (super.noSuchMethod(
+            Invocation.method(#matchesTargetGameUuid, [incomingUuid]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  void clearTargetGameFilter() => super.noSuchMethod(
+    Invocation.method(#clearTargetGameFilter, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void clearGameUrlHash() => super.noSuchMethod(
+    Invocation.method(#clearGameUrlHash, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  bool fallbackFromMissingTargetGame() =>
+      (super.noSuchMethod(
+            Invocation.method(#fallbackFromMissingTargetGame, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  void syncGameUrl() => super.noSuchMethod(
+    Invocation.method(#syncGameUrl, []),
+    returnValueForMissingStub: null,
+  );
 
   @override
   void setAsActingCommander() => super.noSuchMethod(
@@ -1741,6 +1805,12 @@ class MockPeerWrapper extends _i1.Mock implements _i6.PeerWrapper {
       );
 
   @override
+  set preferredPeerId(String? _preferredPeerId) => super.noSuchMethod(
+    Invocation.setter(#preferredPeerId, _preferredPeerId),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   bool get isListeningForNewPeersForTest =>
       (super.noSuchMethod(
             Invocation.getter(#isListeningForNewPeersForTest),
@@ -1836,6 +1906,12 @@ class MockPeerWrapper extends _i1.Mock implements _i6.PeerWrapper {
   @override
   void resetClosedConnection(String? id) => super.noSuchMethod(
     Invocation.method(#resetClosedConnection, [id]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void clearClosedConnections() => super.noSuchMethod(
+    Invocation.method(#clearClosedConnections, []),
     returnValueForMissingStub: null,
   );
 
@@ -2146,21 +2222,6 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   );
 
   @override
-  double get explosionFlash =>
-      (super.noSuchMethod(
-            Invocation.getter(#explosionFlash),
-            returnValue: 0.0,
-            returnValueForMissingStub: 0.0,
-          )
-          as double);
-
-  @override
-  set explosionFlash(double? _explosionFlash) => super.noSuchMethod(
-    Invocation.setter(#explosionFlash, _explosionFlash),
-    returnValueForMissingStub: null,
-  );
-
-  @override
   bool get soundEnabled =>
       (super.noSuchMethod(
             Invocation.getter(#soundEnabled),
@@ -2204,6 +2265,15 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
             ),
           )
           as _i11.PacketListenerBindings);
+
+  @override
+  double get cameraShakeTrauma =>
+      (super.noSuchMethod(
+            Invocation.getter(#cameraShakeTrauma),
+            returnValue: 0.0,
+            returnValueForMissingStub: 0.0,
+          )
+          as double);
 
   @override
   double get cameraZoom =>
@@ -2336,6 +2406,27 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
     Invocation.setter(#controlHelperTime, _controlHelperTime),
     returnValueForMissingStub: null,
   );
+
+  @override
+  void addCameraShake(double? trauma) => super.noSuchMethod(
+    Invocation.method(#addCameraShake, [trauma]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  _i8.Vec2 currentCameraShakeOffset() =>
+      (super.noSuchMethod(
+            Invocation.method(#currentCameraShakeOffset, []),
+            returnValue: _FakeVec2_7(
+              this,
+              Invocation.method(#currentCameraShakeOffset, []),
+            ),
+            returnValueForMissingStub: _FakeVec2_7(
+              this,
+              Invocation.method(#currentCameraShakeOffset, []),
+            ),
+          )
+          as _i8.Vec2);
 
   @override
   void collisionCheck(int? networkId, dynamic duration) => super.noSuchMethod(

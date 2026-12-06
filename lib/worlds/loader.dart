@@ -117,6 +117,7 @@ class Loader {
   List<dynamic>? _pendingSeedLogOps;
   bool _loadedViaSeedLog = false;
   bool _startedServerImageLoad = false;
+  double _missingGameNoticeRemaining = 0.0;
 
   // How many samples we have that indicates a slow data transfer.
   int _slowDownloadRateSamples = 0;
@@ -260,11 +261,21 @@ class Loader {
               }
               connectionCount++;
             }
-            bgMessage =
-                "Finding game to join... $connectionPongCount/$connectionCount";
+            bgMessage = _missingGameNoticeRemaining > 0.0
+                ? "Game not found — checking ongoing games..."
+                : "Finding game to join... $connectionPongCount/$connectionCount";
           }
+        } else if (_network.fallbackFromMissingTargetGame()) {
+          _missingGameNoticeRemaining = 1.5;
+          _playerWorldSelector.stillFindingGame = true;
+          bgMessage = "Game not found — checking ongoing games...";
         } else {
           _playerWorldSelector.stillFindingGame = false;
+          if (_missingGameNoticeRemaining > 0.0) {
+            _missingGameNoticeRemaining =
+                max(0.0, _missingGameNoticeRemaining - duration);
+            bgMessage = "Game not found";
+          }
         }
       }
       if (entering) {

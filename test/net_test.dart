@@ -2967,5 +2967,143 @@ void main() {
       expect(commander.network().isCommander(), isTrue);
       expect(client.network().isCommander(), isTrue);
     });
+
+    test('ConfigParams.parseUriParams parses #!game=<uuid>&peer=<id> hashbang', () {
+      final Map<String, List<String>> params = ConfigParams.parseUriParams(
+          Uri.parse('https://example.com/wormworld.html?sandbox=true#!game=g-123&peer=hostA'));
+      final ConfigParams cp = ConfigParams(params);
+      expect(cp.getString(ConfigParam.GAME), equals('g-123'));
+      expect(cp.getString(ConfigParam.PEER), equals('hostA'));
+      expect(cp.getBool(ConfigParam.SANDBOX), isTrue);
+    });
+
+    test('URL hash #!game=<uuid>&peer=<commanderId> syncs for all players and updates on commander change', () async {
+      final List<String> hostHashes = <String>[];
+      final List<String> clientHashes = <String>[];
+      final WormWorld host = await createTestWorld('uhost');
+      host.network().onGameHashChanged = hostHashes.add;
+      final WormWorld client = await createTestWorld('uclient');
+      client.network().onGameHashChanged = clientHashes.add;
+
+      host.startAsServer('host');
+      final String uuid = host.network().gameState.gameStateProto.gameUuid;
+      expect(uuid, isNotEmpty);
+      expect(hostHashes.last, equals('#!game=$uuid&peer=uhost'));
+
+      client.connectTo('uhost', 'client');
+      for (int i = 0; i < 8; i++) {
+        host.frameDraw(KEY_FRAME_DEFAULT / 4);
+        client.frameDraw(KEY_FRAME_DEFAULT / 4);
+      }
+      expect(clientHashes.last, equals('#!game=$uuid&peer=uhost'));
+
+      // When commander changes to uclient, the URL hash updates to peer=uclient.
+      client.network().setAsActingCommander();
+      expect(clientHashes.last, equals('#!game=$uuid&peer=uclient'));
+    });
+
+    test('Join by URL prioritizes peer in autoConnectToPeers and filters by gameUuid', () async {
+      final WormWorld otherHost = await createTestWorld('other1');
+      otherHost.startAsServer('other');
+      final WormWorld targetHost = await createTestWorld('targetB');
+      targetHost.startAsServer('target');
+      final String targetUuid =
+          targetHost.network().gameState.gameStateProto.gameUuid;
+
+      final WormWorld joiner = await createTestWorld(
+        'joinerC',
+        signalPeerOpen: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      joiner.network().targetGameUuid = targetUuid;
+      joiner.network().peer.preferredPeerId = 'targetB';
+      expect(joiner.network().targetGameUuid, equals(targetUuid));
+      expect(joiner.network().peer.preferredPeerId, equals('targetB'));
+
+      // Even though other1 appears first in activeIds, preferredPeerId 'targetB'
+      // is connected to first.
+      await signalOpen(joiner, <String>['other1', 'targetB']);
+      expect(joiner.network().peer.connections.keys.first, equals('targetB'));
+
+      // Mismatched gameUuid from other1 is ignored; matching gameUuid is accepted.
+      expect(
+          joiner.network().matchesTargetGameUuid(
+              otherHost.network().gameState.gameStateProto.gameUuid),
+          isFalse);
+      expect(joiner.network().matchesTargetGameUuid(targetUuid), isTrue);
+    });
+
+    test('Join by URL falls back to migrated commander via gameUuid when URL peer is offline', () async {
+      final WormWorld otherHost = await createTestWorld('otherX');
+      otherHost.startAsServer('other');
+      final WormWorld migratedHost = await createTestWorld('migratedB');
+      migratedHost.startAsServer('migrated');
+      final String targetUuid =
+          migratedHost.network().gameState.gameStateProto.gameUuid;
+
+      final List<String> joinerHashes = <String>[];
+      final WormWorld joiner = await createTestWorld(
+        'joinerM',
+        signalPeerOpen: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      joiner.network().onGameHashChanged = joinerHashes.add;
+      joiner.network().targetGameUuid = targetUuid;
+      joiner.network().peer.preferredPeerId = 'staleCommanderA';
+
+      // staleCommanderA is offline (not in activeIds); otherX and migratedB are online.
+      await signalOpen(joiner, <String>['otherX', 'migratedB']);
+      for (int i = 0; i < 8; i++) {
+        otherHost.frameDraw(KEY_FRAME_DEFAULT / 4);
+        migratedHost.frameDraw(KEY_FRAME_DEFAULT / 4);
+        joiner.frameDraw(KEY_FRAME_DEFAULT / 4);
+      }
+
+      // Joiner ignored otherX's mismatched GameState, found migratedB, and updated URL hash.
+      expect(joiner.network().findActiveGameConnection(), isTrue);
+      expect(joiner.network().hasJoinableGame(), isTrue);
+      expect(joiner.network().getServerConnection()?.id, equals('migratedB'));
+      expect(joinerHashes.last, equals('#!game=$targetUuid&peer=migratedB'));
+    });
+
+    test('Join by URL resets URL filter and falls back to best ongoing game when target game is not found', () async {
+      final WormWorld otherHost = await createTestWorld('otherY');
+      otherHost.startAsServer('other');
+      final String ongoingUuid =
+          otherHost.network().gameState.gameStateProto.gameUuid;
+
+      final List<String> joinerHashes = <String>[];
+      final WormWorld joiner = await createTestWorld(
+        'joinerG',
+        signalPeerOpen: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      joiner.network().onGameHashChanged = joinerHashes.add;
+      joiner.network().targetGameUuid = 'dead-game-uuid';
+      joiner.network().peer.preferredPeerId = 'deadCommander';
+
+      await signalOpen(joiner, <String>['otherY']);
+      for (int i = 0; i < 12; i++) {
+        otherHost.frameDraw(KEY_FRAME_DEFAULT / 4);
+        joiner.frameDraw(KEY_FRAME_DEFAULT / 4);
+      }
+
+      // Target game wasn't found -> URL filter was cleared and joiner found ongoing game otherY.
+      expect(joiner.network().targetGameUuid, isEmpty);
+      expect(joiner.network().peer.preferredPeerId, isNull);
+      expect(joiner.network().hasJoinableGame(), isTrue);
+      expect(joiner.network().getServerConnection()?.id, equals('otherY'));
+      expect(joinerHashes.contains(''), isTrue);
+      expect(joinerHashes.last, equals('#!game=$ongoingUuid&peer=otherY'));
+    });
   });
 }

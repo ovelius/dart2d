@@ -26,6 +26,9 @@ class GameStateUpdateHandler {
     if (_checkProtocolVersionMismatch(newGameState)) {
       return;
     }
+    if (!_network.matchesTargetGameUuid(newGameState.gameUuid)) {
+      return;
+    }
     if (_rejectFullGameIfNeeded(connection, newGameState)) {
       return;
     }
@@ -255,6 +258,7 @@ class GameStateUpdateHandler {
     final List<PlayerInfoProto> previousPlayers =
         List.from(_network.gameState.gameStateProto.playerInfo);
     _network.gameState.updateFromMap(newGameState);
+    _network.syncGameUrl();
     _network.world.syncSandboxModeFromGameState();
     for (PlayerInfoProto previous in previousPlayers) {
       if (_network.gameState.playerInfoByConnectionId(previous.connectionId) ==
