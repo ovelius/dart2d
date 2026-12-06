@@ -994,7 +994,10 @@ void main() {
       expect(worldC,
           hasSpecifiedConnections(['a', 'b']).isValidGameConnections());
 
-      // Kill 'c's commander connection.
+      // Kill 'c's commander connection and prevent direct a <-> c reconnection.
+      (getIt<ConnectionFactory>() as TestConnectionFactory)
+          .failConnection('c', 'a')
+          .failConnection('a', 'c');
       testConnections['a']!.forEach((e) {
          if (e.getOtherEnd()?.id == 'c') {
           e.signalClose();
