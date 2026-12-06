@@ -522,7 +522,11 @@ class PeerWrapper {
             _sendNegotiatorPayload(wrapper.negotiator, proto, WebRtcNegotiationProto_Type.ANSWER);
           });
           wrapper.negotiator.onIceRestartCompleted((WebRtcDanceProto proto) {
-            _sendNegotiatorPayload(wrapper.negotiator, proto, WebRtcNegotiationProto_Type.CANDIDATES);
+            final WebRtcNegotiationProto_Type restartType =
+                _network.isCommander()
+                    ? WebRtcNegotiationProto_Type.CANDIDATES
+                    : WebRtcNegotiationProto_Type.ICE_RESTART_OFFER;
+            _sendNegotiatorPayload(wrapper.negotiator, proto, restartType);
           });
           _connectionFactory.createInboundConnection(wrapper, wrapper.negotiator, proto);
           connections[src] = wrapper;
@@ -543,6 +547,7 @@ class PeerWrapper {
           log.warning("Received ICE restart offer from unknown connection '$src'! Connections: ${connections.keys}");
           return;
         }
+        connection.markSignalingActivity();
         connection.handleIceRestartOffer(proto, (WebRtcDanceProto answer) {
           _sendNegotiatorPayload(
               connection.negotiator, answer, WebRtcNegotiationProto_Type.ICE_RESTART_ANSWER);
@@ -554,6 +559,7 @@ class PeerWrapper {
           log.warning("Received ICE restart answer from unknown connection '$src'! Connections: ${connections.keys}");
           return;
         }
+        connection.markSignalingActivity();
         connection.handleIceRestartAnswer(proto);
         break;
       case WebRtcNegotiationProto_Type.CANDIDATES:
@@ -562,6 +568,7 @@ class PeerWrapper {
           log.warning("Received candidates from unknown connection '$src'! Connections: ${connections.keys}");
           return;
         }
+        connection.markSignalingActivity();
         for (String candidate in proto.candidates) {
           RTCIceCandidateInit init = new RTCIceCandidateInit(candidate:candidate, sdpMLineIndex:0);
           connection.rtcConnection()?.addIceCandidate(init);

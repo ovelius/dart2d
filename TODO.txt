@@ -2,13 +2,16 @@ Safary iOS sounds are flaky?
 Full game restart flow.
 Exit menu from game.
 BlueBottle Pooper
-Fix ice restart in 1-1 with additional join during restart.
 Recap death action with score (also final score?)+ share
 Join by URL 
 Exit game button 
 Test disconnect 6 players 
 Test running continuously with random disconnect?
 Powersave detect?
-Endless sharks
 Minimum free standing terrain
 In game chat.
+
+
+test\commander_election_test.dart: Commander election and split-brain resolution tests B keeps C in GameState while A bridges A-C, A forwards GameState to C, C heals C->B, and B prunes C once A also loses C [E]
+  Expected: false
+    Actual: <true>

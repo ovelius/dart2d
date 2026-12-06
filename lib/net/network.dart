@@ -808,7 +808,17 @@ class Network {
    */
   bool hasNetworkProblem() {
     if (isCommander()) {
-      return false;
+      final List<ConnectionWrapper> validClients = safeActiveConnections()
+          .values
+          .where((ConnectionWrapper c) => c.isValidGameConnection())
+          .toList();
+      if (validClients.isEmpty) {
+        return false;
+      }
+      // In a 2-player match (or when all clients stall), freeze until at
+      // least one valid client is healthy again.
+      return validClients
+          .every((ConnectionWrapper c) => c.isProblematicFramesBehind());
     }
     final ConnectionWrapper? serverConnection = getServerConnection();
     if (serverConnection == null) {
@@ -840,8 +850,9 @@ class Network {
     if (isCommander()) {
       _stableCommanderId = null;
       _stableCommanderDurationSeconds = 0.0;
-      if (!gameState.isAtMaxPlayers() && !peer.connectedToServer()) {
-        log.info("Became commander with open slots; reconnecting to signaling server.");
+      if ((!gameState.isAtMaxPlayers() || hasNetworkProblem()) &&
+          !peer.connectedToServer()) {
+        log.info("Commander needs signaling server; reconnecting.");
         peer.reconnect();
       }
       return;
@@ -867,6 +878,10 @@ class Network {
         hasNetworkProblem()) {
       _stableCommanderId = commanderId.isEmpty ? null : commanderId;
       _stableCommanderDurationSeconds = 0.0;
+      if (hasNetworkProblem() && !peer.connectedToServer()) {
+        log.info("Commander stalled; reconnecting to signaling server for ICE restart.");
+        peer.reconnect();
+      }
       return;
     }
 
@@ -974,6 +989,17 @@ class Network {
       ConnectionWrapper? serverConnection = getServerConnection();
       if (serverConnection != null) {
         commanderFramesBehind = serverConnection.recipientFramesBehind();
+        if (safeActiveConnections().length == 1 &&
+            serverConnection.isValidGameConnection() &&
+            !serverConnection.twoPeerIceRestartAttempted &&
+            commanderFramesBehind >=
+                serverConnection.twoPeerIceRestartThreshold()) {
+          if (!peer.connectedToServer()) {
+            peer.reconnect();
+          }
+          serverConnection.markTwoPeerIceRestartAttempted();
+          serverConnection.restartIceWithTurn();
+        }
       }
     }
     _updateSignalingServerConnection(duration);

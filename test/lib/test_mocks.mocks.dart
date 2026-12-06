@@ -2984,6 +2984,15 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
           as String);
 
   @override
+  bool get twoPeerIceRestartAttempted =>
+      (super.noSuchMethod(
+            Invocation.getter(#twoPeerIceRestartAttempted),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   _i15.Negotiator get negotiator =>
       (super.noSuchMethod(
             Invocation.getter(#negotiator),
@@ -3050,6 +3059,18 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   );
 
   @override
+  void markTwoPeerIceRestartAttempted() => super.noSuchMethod(
+    Invocation.method(#markTwoPeerIceRestartAttempted, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void markSignalingActivity() => super.noSuchMethod(
+    Invocation.method(#markSignalingActivity, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   int currentKeyFrame() =>
       (super.noSuchMethod(
             Invocation.method(#currentKeyFrame, []),
@@ -3071,6 +3092,15 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   int problematicFramesBehindThreshold() =>
       (super.noSuchMethod(
             Invocation.method(#problematicFramesBehindThreshold, []),
+            returnValue: 0,
+            returnValueForMissingStub: 0,
+          )
+          as int);
+
+  @override
+  int twoPeerIceRestartThreshold() =>
+      (super.noSuchMethod(
+            Invocation.method(#twoPeerIceRestartThreshold, []),
             returnValue: 0,
             returnValueForMissingStub: 0,
           )

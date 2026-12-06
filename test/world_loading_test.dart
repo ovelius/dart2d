@@ -937,6 +937,88 @@ void main() {
     expect(worldB.network().peer.hasConnectionTo('a'), isTrue);
   });
 
+  test('connectToAllPeersInGameState with third peer requires bridge to reach actingCommanderId', () async {
+    expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("Received offer from peer that has connection?");
+    WormWorld worldA = await createTestWorld('a');
+    WormWorld bridgeB = await createTestWorld('b');
+    WormWorld clientC = await createTestWorld('c');
+    worldA.startAsServer('nameA');
+    bridgeB.connectTo('a', 'nameB');
+    clientC.connectTo('a', 'nameC');
+    for (int i = 0; i < 12; i++) {
+      worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      bridgeB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      clientC.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+
+    // Drop C <-> A while C <-> B remains active (B outranks C so C stays non-commander).
+    clientC.network().peer.connections['a']!.close('transient drop');
+    clientC.network().peer.removeClosedConnection('a');
+    worldA.network().peer.connections['c']?.close('transient drop');
+    worldA.network().peer.removeClosedConnection('c');
+    clientC.network().peer.reconnect();
+    clientC.network().gameState.gameStateProto.actingCommanderId = 'a';
+
+    // When bridge B does NOT report connection to A, C does not retry A.
+    clientC.network().gameState.playerInfoByConnectionId('b')!.connectionInfo.clear();
+    clientC.connectToAllPeersInGameState();
+    expect(clientC.network().peer.hasHadConnectionTo('a'), isTrue);
+    expect(clientC.network().peer.hasConnectionTo('a'), isFalse);
+
+    // Once bridge B reports an active connection to A, C resets and reconnects.
+    clientC.network().gameState.playerInfoByConnectionId('b')!.connectionInfo.add(
+        ConnectionInfoProto()..id = 'a');
+    clientC.connectToAllPeersInGameState();
+    expect(clientC.network().peer.hasHadConnectionTo('a'), isFalse);
+    expect(clientC.network().peer.hasConnectionTo('a'), isTrue);
+  });
+
+  test('connectToAllPeersInGameState auto-heals dropped client-to-client connections up to retry cap', () async {
+    expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("Received offer from peer that has connection?");
+    WormWorld worldA = await createTestWorld('a');
+    WormWorld clientB = await createTestWorld('b');
+    WormWorld clientC = await createTestWorld('c');
+    worldA.startAsServer('nameA');
+    clientB.connectTo('a', 'nameB');
+    clientC.connectTo('a', 'nameC');
+    for (int i = 0; i < 12; i++) {
+      worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      clientB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      clientC.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+    expect(clientB.network().peer.hasConnectionTo('c'), isTrue);
+
+    // Ensure commander A reports C as connected in B's GameState.
+    clientB.network().gameState.playerInfoByConnectionId('a')!.connectionInfo.add(
+        ConnectionInfoProto()..id = 'c');
+
+    // Attempt 1 & 2: dropping B <-> C auto-heals via connectToAllPeersInGameState.
+    for (int attempt = 0; attempt < 2; attempt++) {
+      clientB.network().peer.connections['c']!.close('transient drop');
+      clientB.network().peer.removeClosedConnection('c');
+      clientC.network().peer.connections['b']?.close('transient drop');
+      clientC.network().peer.removeClosedConnection('b');
+      expect(clientB.network().peer.hasHadConnectionTo('c'), isTrue);
+      expect(clientB.network().peer.hasConnectionTo('c'), isFalse);
+
+      clientB.connectToAllPeersInGameState();
+      expect(clientB.network().peer.hasHadConnectionTo('c'), isFalse);
+      expect(clientB.network().peer.hasConnectionTo('c'), isTrue);
+    }
+
+    // Attempt 3: cap (_MAX_PEER_AUTO_HEAL_ATTEMPTS = 2) stops further retries.
+    clientB.network().peer.connections['c']!.close('persistent block');
+    clientB.network().peer.removeClosedConnection('c');
+    clientC.network().peer.connections['b']?.close('persistent block');
+    clientC.network().peer.removeClosedConnection('b');
+
+    clientB.connectToAllPeersInGameState();
+    expect(clientB.network().peer.hasHadConnectionTo('c'), isTrue);
+    expect(clientB.network().peer.hasConnectionTo('c'), isFalse);
+  });
+
   test('Seed + 300-op modification log transfers on generated world and falls back to PNG past 300 ops', () async {
     final WormWorld worldA = await createTestWorld('sa');
     final String mapKey = encodeGeneratedMapName(WorldThemeId.ocean, 42);

@@ -1034,6 +1034,9 @@ class WormWorld extends World {
    *
    * We also ensure the sprites in the world have consistent owners.
    */
+  static const int _MAX_PEER_AUTO_HEAL_ATTEMPTS = 2;
+  final Map<String, int> _peerAutoHealAttempts = <String, int>{};
+
   void connectToAllPeersInGameState() {
     final bool committedToJoin = loader.completed() ||
         (loader.playerWorldSelector.playerSelected() &&
@@ -1051,17 +1054,16 @@ class WormWorld extends World {
         commanderId != selfId &&
         !_network.peer.hasConnectionTo(commanderId)) {
       if (_network.peer.hasHadConnectionTo(commanderId)) {
-        // Only reset and retry commander if it is indeed our former commander
-        // and another connected peer (bridge) still reaches it.
+        // Reset and retry commander when it is our former commander and either
+        // we have no other peers (2-player drop) or a bridge peer still reaches it.
         final bool isFormerCommander =
             commanderId == _network.formerCommanderId;
-        final bool bridgeReachesCommander = _network
-            .safeActiveConnections()
-            .values
-            .any((c) =>
-                c.isValidGameConnection() &&
-                _network.gameState.isConnected(c.id, commanderId));
-        if (!isFormerCommander || !bridgeReachesCommander) {
+        final activeConns = _network.safeActiveConnections().values;
+        final bool bridgeReachesCommander = activeConns.any((c) =>
+            c.isValidGameConnection() &&
+            _network.gameState.isConnected(c.id, commanderId));
+        if (!isFormerCommander ||
+            (activeConns.isNotEmpty && !bridgeReachesCommander)) {
           return;
         }
         _network.peer.resetClosedConnection(commanderId);
@@ -1077,6 +1079,25 @@ class WormWorld extends World {
         // Make sure the ownerId is consistent with the connectionId.
         sprite.ownerId = info.connectionId;
         sprite.info = info;
+      }
+      if (_network.peer.hasConnectionTo(info.connectionId) &&
+          _network.peer.connections[info.connectionId]?.isActiveConnection() ==
+              true) {
+        _peerAutoHealAttempts.remove(info.connectionId);
+      } else if (!_network.peer.hasConnectionTo(info.connectionId) &&
+          _network.peer.hasHadConnectionTo(info.connectionId) &&
+          info.connectionId != commanderId &&
+          selfId != null &&
+          info.connectionId != selfId &&
+          selfId.compareTo(info.connectionId) < 0 &&
+          (_network.isCommander() ||
+              _network.gameState.isConnected(commanderId, info.connectionId) ||
+              _network.gameState.isConnected(info.connectionId, commanderId))) {
+        final int attempts = _peerAutoHealAttempts[info.connectionId] ?? 0;
+        if (attempts < _MAX_PEER_AUTO_HEAL_ATTEMPTS) {
+          _peerAutoHealAttempts[info.connectionId] = attempts + 1;
+          _network.peer.resetClosedConnection(info.connectionId);
+        }
       }
       if (!_network.peer.hasConnectionTo(info.connectionId) && !_network.peer.hasHadConnectionTo(info.connectionId)) {
         // Decide if I'm responsible for the connection.

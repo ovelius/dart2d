@@ -315,6 +315,44 @@ void _drawHeaderPowerupIcon(CanvasRenderingContext2D ctx, double cx, double cy) 
   ctx.restore();
 }
 
+void _drawReconnectSpinnerIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
+  final double angle =
+      (DateTime.now().millisecondsSinceEpoch / 1000.0) * 4.5 % (pi * 2);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+
+  // Subtle dark backing ring for contrast.
+  ctx.strokeStyle = "rgba(22, 27, 36, 0.85)".toJS;
+  ctx.lineWidth = 4.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(0.0, 0.0, 8.0, 0.0, pi * 1.45);
+  ctx.stroke();
+
+  // Bright gold spinner arc.
+  ctx.strokeStyle = "#ffe04d".toJS;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(0.0, 0.0, 8.0, 0.0, pi * 1.45);
+  ctx.stroke();
+
+  // Arrow head at the leading tip of the arc.
+  final double tipAngle = pi * 1.45;
+  final double tipX = cos(tipAngle) * 8.0;
+  final double tipY = sin(tipAngle) * 8.0;
+  ctx.translate(tipX, tipY);
+  ctx.rotate(tipAngle + pi * 0.5);
+  ctx.fillStyle = "#ffe04d".toJS;
+  ctx.beginPath();
+  ctx.moveTo(4.2, 0.0);
+  ctx.lineTo(-2.4, -3.4);
+  ctx.lineTo(-2.4, 3.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 class _ScoreRowData {
   final PlayerInfoProto info;
   final Sprite? sprite;
@@ -322,6 +360,7 @@ class _ScoreRowData {
   final String scoreText;
   final String deathsText;
   final String pingText;
+  final bool isReconnecting;
   final int? favWeaponIconIndex;
   final String damageText;
   final String powerupsText;
@@ -337,6 +376,7 @@ class _ScoreRowData {
     required this.scoreText,
     required this.deathsText,
     required this.pingText,
+    required this.isReconnecting,
     required this.favWeaponIconIndex,
     required this.damageText,
     required this.powerupsText,
@@ -473,13 +513,10 @@ void drawPlayerStats(
     final String nameText = info.name;
     final String scoreText = "${info.score}";
     final String deathsText = "${info.deaths}";
-    final String pingText;
-    if (netIssue && isCommander) {
-      Random r = Random();
-      pingText = "${r.nextBool() ? "?" : "!"}${r.nextBool() ? "?" : "!"}${r.nextBool() ? "?" : "!"} ms";
-    } else {
-      pingText = "$latency ms";
-    }
+    final bool isLaggingPeer =
+        connections[info.connectionId]?.isProblematicFramesBehind() == true;
+    final bool isReconnecting = netIssue && (isCommander || isLaggingPeer);
+    final String pingText = isReconnecting ? "" : "$latency ms";
     final int? favModIdx = showMatchSummary ? info.favoriteModIndex : null;
     final int? favWeaponIconIndex =
         favModIdx != null ? modWeaponIconIndex(favModIdx) : null;
@@ -516,6 +553,7 @@ void drawPlayerStats(
       scoreText: scoreText,
       deathsText: deathsText,
       pingText: pingText,
+      isReconnecting: isReconnecting,
       favWeaponIconIndex: favWeaponIconIndex,
       damageText: damageText,
       powerupsText: powerupsText,
@@ -653,9 +691,13 @@ void drawPlayerStats(
     _drawCartoonText(context, row.deathsText, colDeathsCenterX - deathsW / 2, textBaselineY,
         fill: row.isLocalPlayer ? "#ffb3b3" : "#ff9494", strokeWidth: 3.5);
 
-    final double pingW = context.measureText(row.pingText).width.toDouble();
-    _drawCartoonText(context, row.pingText, colPingCenterX - pingW / 2, textBaselineY,
-        fill: rowColor, strokeWidth: 3.5);
+    if (row.isReconnecting) {
+      _drawReconnectSpinnerIcon(context, colPingCenterX, rowCenterY);
+    } else {
+      final double pingW = context.measureText(row.pingText).width.toDouble();
+      _drawCartoonText(context, row.pingText, colPingCenterX - pingW / 2, textBaselineY,
+          fill: rowColor, strokeWidth: 3.5);
+    }
 
     if (showMatchSummary) {
       if (row.favWeaponIconIndex != null) {

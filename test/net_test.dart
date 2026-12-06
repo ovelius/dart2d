@@ -2870,5 +2870,102 @@ void main() {
       expect(conn.isClosedConnection(), isFalse);
       expect(conn.closed, isFalse);
     });
+
+    test('Two-peer stall freezes both sides, reconnects signaling, triggers TURN ICE restart at 2x lag, draws spinner, and resumes if new client joins', () async {
+      expectWarningContaining("Duplicate handshake received");
+      expectWarningContaining("Received offer from peer that has connection?");
+      WormWorld commander = await createTestWorld('a');
+      WormWorld client = await createTestWorld('b');
+      commander.startAsServer('nameA');
+      client.connectTo('a', 'nameB');
+      for (int i = 0; i < 12; i++) {
+        commander.frameDraw(KEY_FRAME_DEFAULT / 5);
+        client.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Disconnect client from signaling as happens after 10s of stable play.
+      client.network().peer.disconnect();
+      expect(client.network().peer.connectedToServer(), isFalse);
+
+      final ConnectionWrapper connToCommander =
+          client.network().peer.connections['a']!;
+      final ConnectionWrapper connToClient =
+          commander.network().peer.connections['b']!;
+
+      // Buffer packets between A and B so neither side receives acks/frames.
+      testConnections['a']?.forEach((e) => e.buffer = true);
+      testConnections['b']?.forEach((e) => e.buffer = true);
+
+      // Advance both sides' frame counters without exchanging packets for 1.5s -> both freeze.
+      final int freezeFrames = connToCommander.problematicFramesBehindThreshold();
+      for (int i = 0; i < freezeFrames; i++) {
+        client.network().frame(0.10, []);
+        commander.network().peer.tickConnections(0.10, []);
+      }
+      expect(client.network().hasNetworkProblem(), isTrue);
+      expect(commander.network().hasNetworkProblem(), isTrue);
+      expect(client.network().peer.connectedToServer(), isTrue);
+      expect(connToCommander.twoPeerIceRestartAttempted, isFalse);
+
+      // Verify scoreboard with spinner reconnect icon renders cleanly on both sides.
+      final HTMLCanvasElement canvas = HTMLCanvasElement()
+        ..width = 800
+        ..height = 600;
+      drawPlayerStats(canvas.context2D, client, 800, 600, client.spriteIndex,
+          client.imageIndex(), true, false);
+      drawPlayerStats(canvas.context2D, commander, 800, 600,
+          commander.spriteIndex, commander.imageIndex(), true, false);
+
+      // Advance past 2 * PROBLEMATIC_LAG_SECONDS (~3s) -> client triggers TURN ICE restart.
+      final int restartFrames = connToCommander.twoPeerIceRestartThreshold();
+      for (int i = freezeFrames; i <= restartFrames; i++) {
+        client.network().frame(0.10, []);
+      }
+      expect(connToCommander.twoPeerIceRestartAttempted, isTrue);
+      expect(connToCommander.usesTurn, isTrue);
+
+      // Signaling activity bumps receive timestamps so connection stays alive.
+      connToClient.markSignalingActivity();
+      expect(connToClient.lastDataReceived().inMilliseconds, lessThan(500));
+
+      // Unbuffer packets before adding a new client C.
+      testConnections['a']?.forEach((e) => e.buffer = false);
+      testConnections['b']?.forEach((e) => e.buffer = false);
+
+      // If a new healthy client C joins commander, commander resumes immediately.
+      WormWorld clientC = await createTestWorld('c');
+      clientC.connectTo('a', 'nameC');
+      for (int i = 0; i < 6; i++) {
+        commander.frameDraw(KEY_FRAME_DEFAULT / 5);
+        clientC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+      expect(commander.network().hasNetworkProblem(), isFalse);
+    });
+
+    test('Two-peer failed ICE restart drops connection and splits into two independent commanders', () async {
+      expectWarningContaining("Duplicate handshake received");
+      expectWarningContaining("closed due to inactivity");
+      expectWarningContaining("not responsive, dropping");
+      WormWorld commander = await createTestWorld('a');
+      WormWorld client = await createTestWorld('b');
+      commander.startAsServer('nameA');
+      client.connectTo('a', 'nameB');
+      for (int i = 0; i < 12; i++) {
+        commander.frameDraw(KEY_FRAME_DEFAULT / 5);
+        client.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      expect(commander.network().isCommander(), isTrue);
+      expect(client.network().isCommander(), isFalse);
+
+      // Simulate ICE restart failing and connection closing on inactivity/timeout.
+      client.network().peer.connections['a']!.close('Not responding');
+      client.network().peer.removeClosedConnection('a');
+      commander.network().peer.connections['b']?.close('Not responding');
+      commander.network().peer.removeClosedConnection('b');
+
+      expect(commander.network().isCommander(), isTrue);
+      expect(client.network().isCommander(), isTrue);
+    });
   });
 }

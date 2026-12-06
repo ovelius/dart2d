@@ -588,4 +588,42 @@ void main() {
     verify(mockHudMessages.display("Alice disconnected")).called(1);
     verifyNever(mockHudMessages.display(argThat(contains("Connection to a closed"))));
   });
+
+  test('markSignalingActivity_keepsConnectionAliveDuringIceRestart', () {
+    expectWarningContaining("closed due to inactivity");
+    connection.open();
+
+    // Advance 4 seconds (within 5s inactivity limit), then bump via signaling.
+    fakeClock.testTime = fakeClock.testTime.add(Duration(seconds: 4));
+    connection.markSignalingActivity();
+    expect(connection.lastDataReceived(), equals(Duration.zero));
+
+    // Advance another 4 seconds (8s total since last data, 4s since signaling):
+    // still alive because signaling bumped _lastDataReceiveTime & lastReceiveTime.
+    fakeClock.testTime = fakeClock.testTime.add(Duration(seconds: 4));
+    connection.sendData(GameStateUpdates()..frame = 1);
+    expect(connection.isClosedConnection(), isFalse);
+
+    // Without further signaling or data, 6 more seconds triggers inactivity close.
+    fakeClock.testTime = fakeClock.testTime.add(Duration(seconds: 6));
+    connection.sendData(GameStateUpdates()..frame = 2..keyFrame = 1);
+    expect(connection.isClosedConnection(), isTrue);
+  });
+
+  test('twoPeerIceRestartThreshold_doublesLagThresholdAndResetsOnReceive', () {
+    expect(
+      connection.twoPeerIceRestartThreshold(),
+      equals(connection.problematicFramesBehindThreshold() * 2),
+    );
+    expect(connection.twoPeerIceRestartAttempted, isFalse);
+
+    connection.markTwoPeerIceRestartAttempted();
+    expect(connection.twoPeerIceRestartAttempted, isTrue);
+
+    final PacketWrapper p = PacketWrapper((GameStateUpdates()
+      ..frame = 1
+      ..lastFrameSeen = 0).writeToBuffer());
+    connection.receiveData(p);
+    expect(connection.twoPeerIceRestartAttempted, isFalse);
+  });
 }

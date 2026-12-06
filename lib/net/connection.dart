@@ -80,6 +80,19 @@ class ConnectionWrapper {
   bool _initialPongReceived = false;
 
   bool _handshakeReceived = false;
+  bool _twoPeerIceRestartAttempted = false;
+  bool get twoPeerIceRestartAttempted => _twoPeerIceRestartAttempted;
+  void markTwoPeerIceRestartAttempted() {
+    _twoPeerIceRestartAttempted = true;
+  }
+
+  /// Bumps receive timestamps when signaling messages arrive for this
+  /// connection so active ICE-restart negotiation does not hit receive timeouts.
+  void markSignalingActivity() {
+    final DateTime now = _clock.now();
+    _lastDataReceiveTime = now;
+    _connectionStats.lastReceiveTime = now;
+  }
 
   // Keeping track of remote side frames, latest frame we've seen.
   int lastSeenRemoteFrame = 0;
@@ -126,6 +139,7 @@ class ConnectionWrapper {
   int recipientFramesBehind() => (_connectionFrameHandler.currentFrame() - lastDeliveredFrame);
   int problematicFramesBehindThreshold() =>
       max(1, (_connectionFrameHandler.currentFrameRate() * PROBLEMATIC_LAG_SECONDS).round());
+  int twoPeerIceRestartThreshold() => problematicFramesBehindThreshold() * 2;
   bool isProblematicFramesBehind() =>
       recipientFramesBehind() >= problematicFramesBehindThreshold();
 
@@ -313,6 +327,7 @@ class ConnectionWrapper {
     DateTime now = _clock.now();
     _lastDataReceiveTime = now;
     _connectionStats.lastReceiveTime = now;
+    _twoPeerIceRestartAttempted = false;
     Uint8List list = rawData.asUint8List();
     _connectionStats.rxBytes += list.length;
     GameStateUpdates dataMap = GameStateUpdates.fromBuffer(list);
@@ -407,18 +422,20 @@ class ConnectionWrapper {
 
   void restartIceWithTurn() {
     negotiator.restartingIce();
-    _rtcConnection!.setConfiguration(
-        getRtcConfigurationWithTurn(relayOnly: forceTurnRelayOnly));
-    // This is a legacy ICE restart flow.
-    RTCOfferOptions options = RTCOfferOptions(iceRestart: true);
-    _rtcConnection!.createOffer(options).toDart.then((desc) {
-      RTCLocalSessionDescriptionInit localInit =
-      RTCLocalSessionDescriptionInit();
-      localInit.sdp = desc!.sdp;
-      localInit.type = desc.type;
-      _rtcConnection!.setLocalDescription(localInit);
-      negotiator.sdpReceived(desc.sdp, desc.type);
-    });
+    if (_rtcConnection != null) {
+      _rtcConnection!.setConfiguration(
+          getRtcConfigurationWithTurn(relayOnly: forceTurnRelayOnly));
+      // This is a legacy ICE restart flow.
+      RTCOfferOptions options = RTCOfferOptions(iceRestart: true);
+      _rtcConnection!.createOffer(options).toDart.then((desc) {
+        RTCLocalSessionDescriptionInit localInit =
+        RTCLocalSessionDescriptionInit();
+        localInit.sdp = desc!.sdp;
+        localInit.type = desc.type;
+        _rtcConnection!.setLocalDescription(localInit);
+        negotiator.sdpReceived(desc.sdp, desc.type);
+      });
+    }
     _usesTurn = true;
   }
 
