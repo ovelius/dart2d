@@ -1699,6 +1699,70 @@ class GameStateProto extends $pb.GeneratedMessage {
   void clearSandboxMode() => clearField(8);
 }
 
+class StatCountProto extends $pb.GeneratedMessage {
+  factory StatCountProto({
+    $core.int? key,
+    $core.int? count,
+  }) {
+    final $result = create();
+    if (key != null) {
+      $result.key = key;
+    }
+    if (count != null) {
+      $result.count = count;
+    }
+    return $result;
+  }
+  StatCountProto._() : super();
+  factory StatCountProto.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory StatCountProto.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'StatCountProto', package: const $pb.PackageName(_omitMessageNames ? '' : 'dart2d_proto'), createEmptyInstance: create)
+    ..a<$core.int>(1, _omitFieldNames ? '' : 'key', $pb.PbFieldType.O3)
+    ..a<$core.int>(2, _omitFieldNames ? '' : 'count', $pb.PbFieldType.O3)
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  StatCountProto clone() => StatCountProto()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  StatCountProto copyWith(void Function(StatCountProto) updates) => super.copyWith((message) => updates(message as StatCountProto)) as StatCountProto;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static StatCountProto create() => StatCountProto._();
+  StatCountProto createEmptyInstance() => create();
+  static $pb.PbList<StatCountProto> createRepeated() => $pb.PbList<StatCountProto>();
+  @$core.pragma('dart2js:noInline')
+  static StatCountProto getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StatCountProto>(create);
+  static StatCountProto? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get key => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set key($core.int v) { $_setSignedInt32(0, v); }
+  @$pb.TagNumber(1)
+  $core.bool hasKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKey() => clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get count => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set count($core.int v) { $_setSignedInt32(1, v); }
+  @$pb.TagNumber(2)
+  $core.bool hasCount() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCount() => clearField(2);
+}
+
 class PlayerInfoProto extends $pb.GeneratedMessage {
   factory PlayerInfoProto({
     $core.String? name,
@@ -1711,6 +1775,9 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     KeyStateProto? remoteKeyState,
     $core.bool? inGame,
     $core.Iterable<ConnectionInfoProto>? connectionInfo,
+    $core.Iterable<StatCountProto>? powerupsPickedUp,
+    $core.int? totalDamageDealt,
+    $core.Iterable<StatCountProto>? killsByMod,
   }) {
     final $result = create();
     if (name != null) {
@@ -1743,6 +1810,15 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     if (connectionInfo != null) {
       $result.connectionInfo.addAll(connectionInfo);
     }
+    if (powerupsPickedUp != null) {
+      $result.powerupsPickedUp.addAll(powerupsPickedUp);
+    }
+    if (totalDamageDealt != null) {
+      $result.totalDamageDealt = totalDamageDealt;
+    }
+    if (killsByMod != null) {
+      $result.killsByMod.addAll(killsByMod);
+    }
     return $result;
   }
   PlayerInfoProto._() : super();
@@ -1760,6 +1836,9 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     ..aOM<KeyStateProto>(8, _omitFieldNames ? '' : 'remoteKeyState', subBuilder: KeyStateProto.create)
     ..aOB(9, _omitFieldNames ? '' : 'inGame')
     ..pc<ConnectionInfoProto>(10, _omitFieldNames ? '' : 'connectionInfo', $pb.PbFieldType.PM, subBuilder: ConnectionInfoProto.create)
+    ..pc<StatCountProto>(11, _omitFieldNames ? '' : 'powerupsPickedUp', $pb.PbFieldType.PM, subBuilder: StatCountProto.create)
+    ..a<$core.int>(12, _omitFieldNames ? '' : 'totalDamageDealt', $pb.PbFieldType.O3)
+    ..pc<StatCountProto>(13, _omitFieldNames ? '' : 'killsByMod', $pb.PbFieldType.PM, subBuilder: StatCountProto.create)
     ..hasRequiredFields = false
   ;
 
@@ -1879,6 +1958,24 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
   /// What connections this player has.
   @$pb.TagNumber(10)
   $core.List<ConnectionInfoProto> get connectionInfo => $_getList(9);
+
+  /// Powerups picked up by PowerUpType name.
+  @$pb.TagNumber(11)
+  $core.List<StatCountProto> get powerupsPickedUp => $_getList(10);
+
+  /// Total damage dealt to other players.
+  @$pb.TagNumber(12)
+  $core.int get totalDamageDealt => $_getIZ(11);
+  @$pb.TagNumber(12)
+  set totalDamageDealt($core.int v) { $_setSignedInt32(11, v); }
+  @$pb.TagNumber(12)
+  $core.bool hasTotalDamageDealt() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearTotalDamageDealt() => clearField(12);
+
+  /// Number of kills per Mod name.
+  @$pb.TagNumber(13)
+  $core.List<StatCountProto> get killsByMod => $_getList(12);
 }
 
 class ParticleEffects extends $pb.GeneratedMessage {

@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/res/sounds.dart';
@@ -360,6 +361,8 @@ class Powerup extends MovingSprite {
         dynamic action = _ACTIONS[_type];
         action(this, other);
         if (remove) {
+          other.info.recordPowerupPickup(_type.index);
+          other.world.network().gameState.markAsUrgent();
           other.world.playSoundAtSprite(this, Sound.POWERUP);
           _showPickupNameNotice(other);
         }

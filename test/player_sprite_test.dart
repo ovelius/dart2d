@@ -1,9 +1,11 @@
 import 'dart:math';
+import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/weapons/abstractweapon.dart';
 import 'package:test/test.dart';
 import 'package:web/helpers.dart';
+import 'lib/test_env.dart';
 import 'lib/test_lib.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
@@ -406,5 +408,115 @@ void main() {
         mockCommanderWormWorld, commanderSprite, 12, commanderSprite.gun);
     expect(snail.radius, equals(SnailProjectile.TRAIL_CARVE_RADIUS));
     expect(SnailProjectile.TRAIL_CARVE_RADIUS, lessThan(15.0));
+  });
+
+  test("PlayerInfoProto tracks powerups picked up by type, total damage dealt to others, and kills per Mod", () async {
+    final attacker = commanderSprite;
+    final victimInfo = PlayerInfoProto()
+      ..name = 'victim'
+      ..connectionId = 'b'
+      ..spriteId = 2000
+      ..inGame = true;
+    final victim = LocalPlayerSprite(
+      mockCommanderWormWorld,
+      mockImageIndex,
+      null,
+      victimInfo,
+      Vec2(50.0, 10.0),
+      2,
+    )..networkId = 2000;
+    final attackerInfo = attacker.info;
+    attacker.networkId = 1000;
+    when(mockCommanderWormWorld.config()).thenReturn(ConfigParams({}));
+    when(mockCommanderWormWorld.gaReporter()).thenReturn(FakeGaReporter());
+    final gs = mockCommanderNetwork.gameState;
+    when(gs.playerInfoBySpriteId(1000)).thenReturn(attackerInfo);
+    when(gs.maybePlayerInfoBySpriteId(1000)).thenReturn(attackerInfo);
+
+    attacker.info.inGame = true;
+    victim.info.inGame = true;
+    when(mockImageIndex.getImageIdByName("health02.png")).thenReturn(3);
+    when(mockImageIndex.getImageIdByName("shieldi02.png")).thenReturn(3);
+    // 1. Powerup pickups record counts per PowerUpType.
+    attacker.health = 50;
+    attacker.shieldPoints = 0;
+    final healthPowerup = Powerup(Vec2(10.0, 10.0), PowerUpType.HEALTH, mockImageIndex);
+    healthPowerup.collide(attacker, null, null);
+    final shieldPowerup = Powerup(Vec2(10.0, 10.0), PowerUpType.SHIELD, mockImageIndex);
+    shieldPowerup.collide(attacker, null, null);
+    expect(attackerInfo.totalPowerupsPickedUp, equals(2));
+    expect(attackerInfo.powerupCountFor(PowerUpType.HEALTH.index), equals(1));
+    expect(attackerInfo.powerupCountFor(PowerUpType.SHIELD.index), equals(1));
+
+    // 2. Self-damage does not increment totalDamageDealt.
+    attacker.takeDamage(15, attacker, Mod.ZOOKA);
+    expect(attackerInfo.totalDamageDealt, equals(0));
+
+    // 3. Damage and kill against another player increment totalDamageDealt and killsByMod.
+    victim.health = 100;
+    victim.shieldPoints = 0;
+    victim.takeDamage(40, attacker, Mod.ZOOKA);
+    expect(attackerInfo.totalDamageDealt, equals(40));
+    expect(attackerInfo.killsForMod(Mod.ZOOKA.index), equals(0));
+
+    victim.takeDamage(80, attacker, Mod.SNAIL); // 60 HP remaining -> +60 dealt
+    expect(attackerInfo.totalDamageDealt, equals(100));
+    expect(attackerInfo.killsForMod(Mod.SNAIL.index), equals(1));
+    expect(attackerInfo.totalKillsByMod, equals(1));
+
+    // 4. Protobuf round-trip preserves all stats.
+    final decoded = PlayerInfoProto.fromBuffer(attackerInfo.writeToBuffer());
+    expect(decoded.totalPowerupsPickedUp, equals(2));
+    expect(decoded.powerupCountFor(PowerUpType.HEALTH.index), equals(1));
+    expect(decoded.totalDamageDealt, equals(100));
+    expect(decoded.killsForMod(Mod.SNAIL.index), equals(1));
+  });
+
+  test("PlayerInfoProto accumulates shield damage, repeated powerups, and multiple Mods separately", () {
+    final attacker = commanderSprite;
+    final attackerInfo = attacker.info;
+    attackerInfo.inGame = true;
+    attacker.networkId = 1000;
+    when(mockCommanderWormWorld.config()).thenReturn(ConfigParams({}));
+    when(mockCommanderWormWorld.gaReporter()).thenReturn(FakeGaReporter());
+    final gs = mockCommanderNetwork.gameState;
+    when(gs.playerInfoBySpriteId(1000)).thenReturn(attackerInfo);
+    when(gs.maybePlayerInfoBySpriteId(1000)).thenReturn(attackerInfo);
+    when(mockImageIndex.getImageIdByName("health02.png")).thenReturn(3);
+
+    final victimInfo = PlayerInfoProto()
+      ..name = 'victim2'
+      ..connectionId = 'c'
+      ..spriteId = 3000
+      ..inGame = true;
+    final victim = LocalPlayerSprite(
+      mockCommanderWormWorld,
+      mockImageIndex,
+      null,
+      victimInfo,
+      Vec2(60.0, 10.0),
+      2,
+    )..networkId = 3000;
+
+    // Repeated pickups of same type accumulate under the same StatCountProto key.
+    attacker.health = 40;
+    Powerup(Vec2(10.0, 10.0), PowerUpType.HEALTH, mockImageIndex)
+        .collide(attacker, null, null);
+    attacker.health = 40;
+    Powerup(Vec2(10.0, 10.0), PowerUpType.HEALTH, mockImageIndex)
+        .collide(attacker, null, null);
+    expect(attackerInfo.powerupsPickedUp, hasLength(1));
+    expect(attackerInfo.powerupCountFor(PowerUpType.HEALTH.index), equals(2));
+    expect(attackerInfo.totalPowerupsPickedUp, equals(2));
+
+    // Damage absorbed by shield still counts toward totalDamageDealt.
+    victim.health = 50;
+    victim.shieldPoints = 30;
+    victim.takeDamage(45, attacker, Mod.ZOOKA); // 30 shield + 15 HP = 45 dealt
+    expect(attackerInfo.totalDamageDealt, equals(45));
+    victim.takeDamage(100, attacker, Mod.ZOOKA); // 35 HP remaining -> +35 dealt
+    expect(attackerInfo.totalDamageDealt, equals(80));
+    expect(attackerInfo.killsForMod(Mod.ZOOKA.index), equals(1));
+    expect(attackerInfo.killsForMod(Mod.BANANA.index), equals(0));
   });
 }

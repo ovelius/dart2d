@@ -207,6 +207,11 @@ message GameStateProto {
   optional bool sandbox_mode = 8;
 }
 
+message StatCountProto {
+  optional int32 key = 1;
+  optional int32 count = 2;
+}
+
 message PlayerInfoProto {
   // User visible name.
   optional string name = 1;
@@ -228,6 +233,12 @@ message PlayerInfoProto {
   optional bool in_game = 9;
   // What connections this player has.
   repeated ConnectionInfoProto connection_info = 10;
+  // Powerups picked up by PowerUpType name.
+  repeated StatCountProto powerups_picked_up = 11;
+  // Total damage dealt to other players.
+  optional int32 total_damage_dealt = 12;
+  // Number of kills per Mod name.
+  repeated StatCountProto kills_by_mod = 13;
 }
 
 message ParticleEffects {

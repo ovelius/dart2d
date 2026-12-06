@@ -307,3 +307,57 @@ class LeakyBucket {
     return true;
   }
 }
+
+void _incrementStatCount(List<StatCountProto> entries, int key,
+    [int delta = 1]) {
+  for (final StatCountProto entry in entries) {
+    if (entry.key == key) {
+      entry.count = entry.count + delta;
+      return;
+    }
+  }
+  entries.add(StatCountProto()
+    ..key = key
+    ..count = delta);
+}
+
+int _statCountFor(List<StatCountProto> entries, int key) {
+  for (final StatCountProto entry in entries) {
+    if (entry.key == key) {
+      return entry.count;
+    }
+  }
+  return 0;
+}
+
+int _totalStatCount(List<StatCountProto> entries) {
+  int total = 0;
+  for (final StatCountProto entry in entries) {
+    total += entry.count;
+  }
+  return total;
+}
+
+extension PlayerInfoStatsExtension on PlayerInfoProto {
+  void recordPowerupPickup(int typeIndex) {
+    _incrementStatCount(powerupsPickedUp, typeIndex);
+  }
+
+  int powerupCountFor(int typeIndex) =>
+      _statCountFor(powerupsPickedUp, typeIndex);
+
+  int get totalPowerupsPickedUp => _totalStatCount(powerupsPickedUp);
+
+  void recordDamageDealt(int damage) {
+    if (damage <= 0) return;
+    totalDamageDealt = totalDamageDealt + damage;
+  }
+
+  void recordKillWithMod(int modIndex) {
+    _incrementStatCount(killsByMod, modIndex);
+  }
+
+  int killsForMod(int modIndex) => _statCountFor(killsByMod, modIndex);
+
+  int get totalKillsByMod => _totalStatCount(killsByMod);
+}

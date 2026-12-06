@@ -1,5 +1,6 @@
 import 'dart:js_interop';
 
+import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'dart:math';
 import 'package:dart2d/sprites/sprites.dart';
@@ -1286,6 +1287,7 @@ class LocalPlayerSprite extends MovingSprite {
 
   void takeDamage(int damage, LocalPlayerSprite inflictor, Mod mod) {
     if (world.network().isCommander()) {
+      final int prevPool = max(0, health) + max(0, _shieldPoints);
       if (_shieldPoints > 0) {
         _shieldSec = 0.8;
         _shieldPoints -= damage;
@@ -1296,6 +1298,19 @@ class LocalPlayerSprite extends MovingSprite {
         }
       } else {
         health -= damage;
+      }
+      final int dealtToOther = min(damage, prevPool);
+      if (dealtToOther > 0 &&
+          inflictor != this &&
+          inflictor.info.connectionId != info.connectionId) {
+        final PlayerInfoProto attackerInfo = (inflictor.networkId != null
+                ? world
+                    .network()
+                    .gameState
+                    .maybePlayerInfoBySpriteId(inflictor.networkId!)
+                : null) ??
+            inflictor.info;
+        attackerInfo.recordDamageDealt(dealtToOther);
       }
       if (health <= 0) {
         world.gaReporter().reportEvent("player_killed", "Frags");
@@ -1312,6 +1327,7 @@ class LocalPlayerSprite extends MovingSprite {
             .playerInfoBySpriteId(inflictor.networkId!);
         if (_killer != null && _killer != info) {
           _killer!.score++;
+          _killer!.recordKillWithMod(mod.index);
           world.gaReporter().reportEvent("player_frags", "Frags");
           world.checkWinner(killer!);
         }
