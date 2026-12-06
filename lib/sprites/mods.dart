@@ -191,3 +191,67 @@ String selfKillMessage(String player, Mod mod) {
   }
   return _genericSelfKillMessages[_modRandom.nextInt(_genericSelfKillMessages.length)](player);
 }
+
+const Map<Mod, String> _modDisplayNames = <Mod, String>{
+  Mod.ZOOKA: "Zooka",
+  Mod.DARTGUN: "Dart gun",
+  Mod.TV: "Jellybean Jet",
+  Mod.BANANA: "Banana pancake",
+  Mod.HYPER: "Snake pit",
+  Mod.COFFEE: "Dragon Breath",
+  Mod.LITTER: "Cat litter box",
+  Mod.KITTEN: "Runaway kitten",
+  Mod.SNAIL: "Snailgun",
+  Mod.BRICK: "Brick builder",
+  Mod.SHOTGUN: "Chicken shooter",
+  Mod.HEDGEHOG: "Spiky Hedgehog",
+  Mod.MOLE: "Turbo Mole",
+  Mod.BEEHIVE: "Angry Beehive",
+  Mod.PIGEON: "Pigeon Strike",
+  Mod.SHARK: "Mega Shark",
+  Mod.SKUNK: "Skunk cloud",
+  Mod.DROWNING: "Water",
+  Mod.LAVA: "Lava",
+  Mod.UNKNOWN: "Unknown",
+};
+
+/// Returns a human-readable display name for [mod].
+String modDisplayName(Mod mod) => _modDisplayNames[mod] ?? mod.name;
+
+/// Returns a human-readable display name for [modIndex], or `"Unknown"` if out
+/// of range.
+String modDisplayNameFromIndex(int modIndex) {
+  if (modIndex < 0 || modIndex >= Mod.values.length) {
+    return "Unknown";
+  }
+  return modDisplayName(Mod.values[modIndex]);
+}
+
+const Map<Mod, int> _modWeaponIconIndices = <Mod, int>{
+  Mod.SHOTGUN: 0,
+  Mod.DARTGUN: 1,
+  Mod.SNAIL: 3,
+  Mod.BANANA: 4,
+  Mod.LITTER: 5,
+  Mod.KITTEN: 5,
+  Mod.ZOOKA: 6,
+  Mod.HYPER: 7,
+  Mod.TV: 8,
+  Mod.BRICK: 9,
+  Mod.HEDGEHOG: 10,
+  Mod.MOLE: 11,
+  Mod.BEEHIVE: 12,
+  Mod.PIGEON: 13,
+  Mod.SKUNK: 14,
+  Mod.SHARK: 15,
+  Mod.COFFEE: 16,
+};
+
+/// Returns the weapon icon index for [modIndex], or `null` for non-weapon mods
+/// or out-of-range indices.
+int? modWeaponIconIndex(int modIndex) {
+  if (modIndex < 0 || modIndex >= Mod.values.length) {
+    return null;
+  }
+  return _modWeaponIconIndices[Mod.values[modIndex]];
+}

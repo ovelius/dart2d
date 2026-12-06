@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
+import 'package:dart2d/sprites/mods.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart' show Logger, Level, LogRecord;
@@ -360,4 +361,25 @@ extension PlayerInfoStatsExtension on PlayerInfoProto {
   int killsForMod(int modIndex) => _statCountFor(killsByMod, modIndex);
 
   int get totalKillsByMod => _totalStatCount(killsByMod);
+
+  /// Returns the `Mod.index` with the highest kill count, or `null` if no
+  /// kills have been recorded yet.
+  int? get favoriteModIndex {
+    int? bestKey;
+    int bestCount = 0;
+    for (final StatCountProto entry in killsByMod) {
+      if (entry.count > bestCount) {
+        bestCount = entry.count;
+        bestKey = entry.key;
+      }
+    }
+    return bestKey;
+  }
+
+  /// Display name of the player's most-used lethal weapon, or `"-"` if none.
+  String get favoriteWeaponName {
+    final int? modIdx = favoriteModIndex;
+    if (modIdx == null) return "-";
+    return modDisplayNameFromIndex(modIdx);
+  }
 }

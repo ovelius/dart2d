@@ -7,6 +7,7 @@ import 'package:dart2d/weapons/abstractweapon.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'dart:math';
 import 'package:dart2d/phys/vec2.dart';
+import 'package:dart2d/res/imageindex.dart';
 import 'package:web/web.dart';
 
 import '../net/state_updates.pb.dart';
@@ -1027,16 +1028,34 @@ class WeaponState {
   _drawIconImageAt(CanvasRenderingContext2D context,
       HTMLImageElement iconImages, int index, num x, num y,
       [int tileSize = ICON_TILE_SIZE]) {
+    drawWeaponIconAt(
+        context, world.imageIndex(), index, x, y, tileSize, iconImages);
+  }
+
+  /// Draws the weapon icon for [index] at ([x], [y]) with size [tileSize].
+  static void drawWeaponIconAt(
+    CanvasRenderingContext2D context,
+    ImageIndex imageIndex,
+    int index,
+    num x,
+    num y, [
+    int tileSize = ICON_TILE_SIZE,
+    HTMLImageElement? iconImages,
+  ]) {
     if (index == SHARK_ICON_INDEX) {
-      _drawSharkWeaponIcon(context, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      _drawSharkWeaponIcon(
+          context, imageIndex, x.toDouble(), y.toDouble(), tileSize.toDouble());
       return;
     }
     if (index == DRAGON_ICON_INDEX) {
-      _drawDragonWeaponIcon(context, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      _drawDragonWeaponIcon(
+          context, x.toDouble(), y.toDouble(), tileSize.toDouble());
       return;
     }
-    if ((index + 1) * 128 <= iconImages.width && iconImages.height >= 128) {
-      context.drawImage(iconImages,
+    final HTMLImageElement sheet =
+        iconImages ?? imageIndex.getImageByName("weapon_icons.png");
+    if ((index + 1) * 128 <= sheet.width && sheet.height >= 128) {
+      context.drawImage(sheet,
           index * 128, 0, 128, 128,
           x, y,
           tileSize, tileSize);
@@ -1050,8 +1069,8 @@ class WeaponState {
     }
   }
 
-  void _drawSharkWeaponIcon(
-      CanvasRenderingContext2D context, double x, double y, double size) {
+  static void _drawSharkWeaponIcon(CanvasRenderingContext2D context,
+      ImageIndex imgIdx, double x, double y, double size) {
     final double cx = x + size * 0.5;
     final double cy = y + size * 0.5;
     final double r = size * 0.44;
@@ -1068,7 +1087,6 @@ class WeaponState {
     context.fill();
     context.stroke();
 
-    final imgIdx = world.imageIndex();
     final int? sharkId = imgIdx.imageByName["shark.png"];
     if (sharkId != null && sharkId >= 0 && sharkId < imgIdx.images.length) {
       final HTMLImageElement sharkImg = imgIdx.getImageById(sharkId);
@@ -1092,7 +1110,7 @@ class WeaponState {
     context.restore();
   }
 
-  void _drawDragonWeaponIcon(
+  static void _drawDragonWeaponIcon(
       CanvasRenderingContext2D context, double x, double y, double size) {
     final double cx = x + size * 0.5;
     final double cy = y + size * 0.5;

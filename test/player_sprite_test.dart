@@ -519,4 +519,22 @@ void main() {
     expect(attackerInfo.killsForMod(Mod.ZOOKA.index), equals(1));
     expect(attackerInfo.killsForMod(Mod.BANANA.index), equals(0));
   });
+
+  test("PlayerInfoProto resolves favorite weapon name from killsByMod", () {
+    final info = PlayerInfoProto();
+    expect(info.favoriteModIndex, isNull);
+    expect(info.favoriteWeaponName, equals("-"));
+
+    info.recordKillWithMod(Mod.ZOOKA.index);
+    info.recordKillWithMod(Mod.SNAIL.index);
+    info.recordKillWithMod(Mod.SNAIL.index);
+
+    expect(info.favoriteModIndex, equals(Mod.SNAIL.index));
+    expect(info.favoriteWeaponName, equals("Snailgun"));
+    expect(modWeaponIconIndex(Mod.SNAIL.index), equals(3));
+    expect(modWeaponIconIndex(Mod.SHARK.index), equals(WeaponState.SHARK_ICON_INDEX));
+    expect(modWeaponIconIndex(Mod.COFFEE.index), equals(WeaponState.DRAGON_ICON_INDEX));
+    expect(modWeaponIconIndex(Mod.DROWNING.index), isNull);
+    expect(modDisplayNameFromIndex(-1), equals("Unknown"));
+  });
 }

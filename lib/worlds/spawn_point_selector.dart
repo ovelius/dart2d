@@ -59,6 +59,10 @@ class SpawnPointSelector {
   /// bonus to trailing players or players without prior powerup pickups.
   static const double POWERUP_BONUS_RADIUS = 360.0;
 
+  /// Minimum distance (in world pixels) from any powerup so players do not
+  /// spawn directly on top of a pickup without walking to it.
+  static const double MIN_POWERUP_SPAWN_DIST = 60.0;
+
   /// Score penalty applied when a candidate has no solid ground below it in a
   /// map with a lethal bottom hazard (water or lava).
   static const double FATAL_DROP_PENALTY = -1000.0;
@@ -96,42 +100,38 @@ class SpawnPointSelector {
     int leaderScore = 0;
     bool hasBottomHazard = false;
 
-    try {
-      final gs = world.network().getGameState();
-      for (final PlayerInfoProto p in gs.playerInfoList()) {
-        if (p.score > leaderScore) {
-          leaderScore = p.score;
-        }
+    final gs = world.network().getGameState();
+    for (final PlayerInfoProto p in gs.playerInfoList()) {
+      if (p.score > leaderScore) {
+        leaderScore = p.score;
       }
-      final ParsedGeneratedMap? activeMap =
-          parseGeneratedMapName(gs.gameStateProto.mapName) ??
-              parseGeneratedMapName(world.loader.selectedWorldName());
-      hasBottomHazard = activeMap?.theme.id == WorldThemeId.ocean ||
-          activeMap?.theme.id == WorldThemeId.volcano;
-    } catch (_) {}
+    }
+    final ParsedGeneratedMap? activeMap =
+        parseGeneratedMapName(gs.gameStateProto.mapName) ??
+            parseGeneratedMapName(world.loader.selectedWorldName());
+    hasBottomHazard = activeMap?.theme.id == WorldThemeId.ocean ||
+        activeMap?.theme.id == WorldThemeId.volcano;
 
-    try {
-      for (final int id in world.spriteIndex.spriteIds()) {
-        final Sprite? s = world.spriteIndex[id];
-        if (s == null || s.remove) continue;
-        if (s is LocalPlayerSprite) {
-          if (s.inGame() &&
-              (spawningPlayer == null ||
-                  s.info.connectionId != spawningPlayer.connectionId)) {
-            otherPlayers.add(s.centerPoint());
-          }
-        } else if (s is Powerup) {
-          powerups.add(SpawnPowerupTarget(
-            s.centerPoint(),
-            isMystery: s.type == PowerUpType.POWERUP,
-          ));
-        } else if (s is HedgehogMine ||
-            s is SkunkCapsuleProjectile ||
-            s is HunterSharkProjectile) {
-          hazards.add(s.centerPoint());
+    for (final int id in world.spriteIndex.spriteIds()) {
+      final Sprite? s = world.spriteIndex[id];
+      if (s == null || s.remove) continue;
+      if (s is LocalPlayerSprite) {
+        if (s.inGame() &&
+            (spawningPlayer == null ||
+                s.info.connectionId != spawningPlayer.connectionId)) {
+          otherPlayers.add(s.centerPoint());
         }
+      } else if (s is Powerup) {
+        powerups.add(SpawnPowerupTarget(
+          s.centerPoint(),
+          isMystery: s.type == PowerUpType.POWERUP,
+        ));
+      } else if (s is HedgehogMine ||
+          s is SkunkCapsuleProjectile ||
+          s is HunterSharkProjectile) {
+        hazards.add(s.centerPoint());
       }
-    } catch (_) {}
+    }
 
     return SpawnContext(
       otherPlayerPositions: otherPlayers,
@@ -244,7 +244,20 @@ class SpawnPointSelector {
       }
     }
 
-    // 3. Low-score players get a bonus for spawning near any powerup.
+    // 3. Penalize spawning directly on top of a powerup so the player must at
+    // least walk a little bit to pick it up.
+    if (context.powerups.isNotEmpty) {
+      double minAnyPowerupDist = double.infinity;
+      for (final SpawnPowerupTarget p in context.powerups) {
+        final double d = _distance(center, p.position);
+        if (d < minAnyPowerupDist) minAnyPowerupDist = d;
+      }
+      if (minAnyPowerupDist < MIN_POWERUP_SPAWN_DIST) {
+        score -= 240.0 * (1.0 - minAnyPowerupDist / MIN_POWERUP_SPAWN_DIST);
+      }
+    }
+
+    // 4. Low-score players get a bonus for spawning near (but not on) any powerup.
     final int deficit = max(0, context.leaderScore - context.playerScore);
     if (deficit > 0 && context.powerups.isNotEmpty) {
       double minPowerupDist = double.infinity;
@@ -252,13 +265,17 @@ class SpawnPointSelector {
         final double d = _distance(center, p.position);
         if (d < minPowerupDist) minPowerupDist = d;
       }
-      if (minPowerupDist < POWERUP_BONUS_RADIUS) {
+      if (minPowerupDist >= MIN_POWERUP_SPAWN_DIST &&
+          minPowerupDist < POWERUP_BONUS_RADIUS) {
         final double bonusScale = min(90.0, 35.0 + deficit * 15.0);
-        score += (1.0 - minPowerupDist / POWERUP_BONUS_RADIUS) * bonusScale;
+        final double t = (minPowerupDist - MIN_POWERUP_SPAWN_DIST) /
+            (POWERUP_BONUS_RADIUS - MIN_POWERUP_SPAWN_DIST);
+        score += (1.0 - t) * bonusScale;
       }
     }
 
-    // 4. Players who have never picked up a powerup get a bonus near mystery powerups.
+    // 5. Players who have never picked up a powerup get a bonus near (but not on)
+    // mystery powerups.
     if (context.totalPowerupsPickedUp == 0 && context.powerups.isNotEmpty) {
       double minMysteryDist = double.infinity;
       for (final SpawnPowerupTarget p in context.powerups) {
@@ -266,24 +283,31 @@ class SpawnPointSelector {
         final double d = _distance(center, p.position);
         if (d < minMysteryDist) minMysteryDist = d;
       }
-      if (minMysteryDist < POWERUP_BONUS_RADIUS) {
-        score += (1.0 - minMysteryDist / POWERUP_BONUS_RADIUS) * 85.0;
+      if (minMysteryDist >= MIN_POWERUP_SPAWN_DIST &&
+          minMysteryDist < POWERUP_BONUS_RADIUS) {
+        final double t = (minMysteryDist - MIN_POWERUP_SPAWN_DIST) /
+            (POWERUP_BONUS_RADIUS - MIN_POWERUP_SPAWN_DIST);
+        score += (1.0 - t) * 85.0;
       }
     }
 
     // 5. Big negative if dropping straight down leads into bottom water/lava.
+    // 6. Penalize spawning over empty air; fatal if bottom water/lava is active.
     final double? dropToGround = _dropDistanceToSolid(candidate, playerSize);
     if (dropToGround == null) {
       if (context.hasBottomHazard) {
         score += FATAL_DROP_PENALTY;
       } else {
+        // No solid terrain underneath: player falls all the way to the world floor.
         score -= 45.0;
       }
     } else if (dropToGround > 340.0) {
+      // Very long mid-air drop leaves the player exposed before landing.
       score -= 20.0;
     }
 
     // 6. Negative if the player has too little room to maneuver around the spawn.
+    // 7. Negative if the player has too little room to maneuver around the spawn.
     score += _maneuverRoomScore(candidate, playerSize);
 
     return score;

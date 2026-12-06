@@ -1,9 +1,11 @@
 import 'dart:js_interop';
 
+import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/util.dart';
+import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:logging/logging.dart' show Logger, Level, LogRecord;
 import 'package:dart2d/net/connection.dart';
 import 'package:web/web.dart';
@@ -237,6 +239,82 @@ void _drawHeaderPingIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
   ctx.restore();
 }
 
+void _drawHeaderFavWeaponIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
+  ctx.save();
+  ctx.strokeStyle = "#79c0ff".toJS;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 6.2, 0, pi * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - 8.5, cy);
+  ctx.lineTo(cx - 3.5, cy);
+  ctx.moveTo(cx + 3.5, cy);
+  ctx.lineTo(cx + 8.5, cy);
+  ctx.moveTo(cx, cy - 8.5);
+  ctx.lineTo(cx, cy - 3.5);
+  ctx.moveTo(cx, cy + 3.5);
+  ctx.lineTo(cx, cy + 8.5);
+  ctx.stroke();
+  ctx.fillStyle = "#ffe04d".toJS;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 1.8, 0, pi * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+void _drawHeaderDamageIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
+  ctx.save();
+  ctx.fillStyle = "#ffa657".toJS;
+  ctx.strokeStyle = "#2b1600".toJS;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  const int spikes = 7;
+  for (int i = 0; i < spikes * 2; i++) {
+    final double r = i.isEven ? 8.2 : 4.2;
+    final double angle = -pi / 2 + i * pi / spikes;
+    final double px = cx + cos(angle) * r;
+    final double py = cy + sin(angle) * r;
+    if (i == 0) {
+      ctx.moveTo(px, py);
+    } else {
+      ctx.lineTo(px, py);
+    }
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#ffe04d".toJS;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 2.5, 0, pi * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+void _drawHeaderPowerupIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
+  ctx.save();
+  ctx.fillStyle = "#d2a8ff".toJS;
+  ctx.strokeStyle = "#1f1235".toJS;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(cx - 6.5, cy - 6.5, 13.0, 13.0, 3.0.toJS);
+  ctx.fill();
+  ctx.stroke();
+
+  // Lightning bolt inside crate.
+  ctx.fillStyle = "#ffe04d".toJS;
+  ctx.beginPath();
+  ctx.moveTo(cx + 1.0, cy - 4.5);
+  ctx.lineTo(cx - 3.0, cy + 0.5);
+  ctx.lineTo(cx + 0.2, cy + 0.5);
+  ctx.lineTo(cx - 1.2, cy + 4.5);
+  ctx.lineTo(cx + 3.2, cy - 0.5);
+  ctx.lineTo(cx, cy - 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 class _ScoreRowData {
   final PlayerInfoProto info;
   final Sprite? sprite;
@@ -244,6 +322,9 @@ class _ScoreRowData {
   final String scoreText;
   final String deathsText;
   final String pingText;
+  final int? favWeaponIconIndex;
+  final String damageText;
+  final String powerupsText;
   final double iconW;
   final double rowH;
   final bool isLocalPlayer;
@@ -256,6 +337,9 @@ class _ScoreRowData {
     required this.scoreText,
     required this.deathsText,
     required this.pingText,
+    required this.favWeaponIconIndex,
+    required this.damageText,
+    required this.powerupsText,
     required this.iconW,
     required this.rowH,
     required this.isLocalPlayer,
@@ -337,7 +421,9 @@ void drawPlayerStats(
     SpriteIndex spriteIndex,
     ImageIndex imageIndex,
     bool netIssue,
-    bool blackText) {
+    bool blackText, {
+    bool showMatchSummary = false,
+}) {
   GameState gameState = world.network().gameState;
   List<PlayerInfoProto> infoList = world.network().gameState.playerInfoList();
   Map<String, ConnectionWrapper> connections = world.network().safeActiveConnections();
@@ -370,6 +456,9 @@ void drawPlayerStats(
   double maxScoreColW = 36.0;
   double maxDeathsColW = 36.0;
   double maxPingColW = 54.0;
+  const double favWeaponColW = 36.0;
+  double maxDamageColW = 40.0;
+  double maxPowerupsColW = 36.0;
   double totalRowsH = 0.0;
 
   final List<_ScoreRowData> rows = [];
@@ -391,6 +480,12 @@ void drawPlayerStats(
     } else {
       pingText = "$latency ms";
     }
+    final int? favModIdx = showMatchSummary ? info.favoriteModIndex : null;
+    final int? favWeaponIconIndex =
+        favModIdx != null ? modWeaponIconIndex(favModIdx) : null;
+    final String damageText = showMatchSummary ? "${info.totalDamageDealt}" : "";
+    final String powerupsText =
+        showMatchSummary ? "${info.totalPowerupsPickedUp}" : "";
     final double iconW = sprite != null ? sprite.size.x * spriteScale : defaultIconW;
     final double rowH = (sprite != null ? sprite.size.y * spriteScale : defaultRowH) + rowPadY * 2;
     const double commanderBadgeSpace = 20.0;
@@ -406,6 +501,12 @@ void drawPlayerStats(
     if (scoreW > maxScoreColW) maxScoreColW = scoreW;
     if (deathsW > maxDeathsColW) maxDeathsColW = deathsW;
     if (pingW > maxPingColW) maxPingColW = pingW;
+    if (showMatchSummary) {
+      final double dmgW = context.measureText(damageText).width.toDouble();
+      final double pwrW = context.measureText(powerupsText).width.toDouble();
+      if (dmgW > maxDamageColW) maxDamageColW = dmgW;
+      if (pwrW > maxPowerupsColW) maxPowerupsColW = pwrW;
+    }
     totalRowsH += rowH;
 
     rows.add(_ScoreRowData(
@@ -415,6 +516,9 @@ void drawPlayerStats(
       scoreText: scoreText,
       deathsText: deathsText,
       pingText: pingText,
+      favWeaponIconIndex: favWeaponIconIndex,
+      damageText: damageText,
+      powerupsText: powerupsText,
       iconW: iconW,
       rowH: rowH,
       isLocalPlayer: localPeerId != null && info.connectionId == localPeerId,
@@ -422,12 +526,22 @@ void drawPlayerStats(
     ));
   }
 
+  final double extraSummaryW = showMatchSummary
+      ? (colGap + favWeaponColW + colGap + maxDamageColW + colGap + maxPowerupsColW)
+      : 0.0;
   final double tableW =
-      maxPlayerColW + colGap + maxScoreColW + colGap + maxDeathsColW + colGap + maxPingColW;
+      maxPlayerColW + colGap + maxScoreColW + colGap + maxDeathsColW + colGap + maxPingColW + extraSummaryW;
   final double cardW = tableW + padX * 2;
   final double cardH = headerH + 8.0 + totalRowsH + padY * 2;
   final double cardX = width / 2.0 - cardW / 2.0;
   final double cardY = height / 2.0 - cardH / 2.0;
+
+  if (cardW > width - 16.0 && width > 32) {
+    final double fitScale = (width - 16.0) / cardW;
+    context.translate(width / 2.0, height / 2.0);
+    context.scale(fitScale, fitScale);
+    context.translate(-width / 2.0, -height / 2.0);
+  }
 
   // Drop shadow + cartoon scoreboard card.
   context.fillStyle = "rgba(12, 16, 24, 0.5)".toJS;
@@ -450,6 +564,12 @@ void drawPlayerStats(
       colPlayerX + maxPlayerColW + colGap + maxScoreColW + colGap + maxDeathsColW / 2;
   final double colPingCenterX =
       colPlayerX + maxPlayerColW + colGap + maxScoreColW + colGap + maxDeathsColW + colGap + maxPingColW / 2;
+  final double colFavWeaponCenterX =
+      colPingCenterX + maxPingColW / 2 + colGap + favWeaponColW / 2;
+  final double colDamageCenterX =
+      colFavWeaponCenterX + favWeaponColW / 2 + colGap + maxDamageColW / 2;
+  final double colPowerupsCenterX =
+      colDamageCenterX + maxDamageColW / 2 + colGap + maxPowerupsColW / 2;
 
   // Header icons.
   final double headerCenterY = cardY + padY + headerH / 2 - 2.0;
@@ -457,6 +577,11 @@ void drawPlayerStats(
   _drawHeaderStarIcon(context, colScoreCenterX, headerCenterY);
   _drawHeaderDeathIcon(context, colDeathsCenterX, headerCenterY);
   _drawHeaderPingIcon(context, colPingCenterX, headerCenterY);
+  if (showMatchSummary) {
+    _drawHeaderFavWeaponIcon(context, colFavWeaponCenterX, headerCenterY);
+    _drawHeaderDamageIcon(context, colDamageCenterX, headerCenterY);
+    _drawHeaderPowerupIcon(context, colPowerupsCenterX, headerCenterY);
+  }
 
   // Header divider line.
   final double dividerY = cardY + padY + headerH;
@@ -532,6 +657,32 @@ void drawPlayerStats(
     _drawCartoonText(context, row.pingText, colPingCenterX - pingW / 2, textBaselineY,
         fill: rowColor, strokeWidth: 3.5);
 
+    if (showMatchSummary) {
+      if (row.favWeaponIconIndex != null) {
+        final int favIconSize = min(26, (row.rowH - 4).round());
+        WeaponState.drawWeaponIconAt(
+          context,
+          imageIndex,
+          row.favWeaponIconIndex!,
+          colFavWeaponCenterX - favIconSize / 2,
+          rowCenterY - favIconSize / 2,
+          favIconSize,
+        );
+      } else {
+        final double dashW = context.measureText("-").width.toDouble();
+        _drawCartoonText(context, "-", colFavWeaponCenterX - dashW / 2, textBaselineY,
+            fill: "#8b949e", strokeWidth: 3.5);
+      }
+
+      final double dmgW = context.measureText(row.damageText).width.toDouble();
+      _drawCartoonText(context, row.damageText, colDamageCenterX - dmgW / 2, textBaselineY,
+          fill: "#ffb86c", strokeWidth: 3.5);
+
+      final double pwrW = context.measureText(row.powerupsText).width.toDouble();
+      _drawCartoonText(context, row.powerupsText, colPowerupsCenterX - pwrW / 2, textBaselineY,
+          fill: "#e0b8ff", strokeWidth: 3.5);
+    }
+
     rowTopY += row.rowH;
   }
   context.restore();
@@ -552,7 +703,9 @@ void drawWinView(CanvasRenderingContext2D context,
   context.save();
   context.fillStyle = "rgb(0, 0, 0, 0.65)".toJS;
   context.fillRect(0, 0, width, height);
-  drawPlayerStats(context, world, width, height, spriteIndex, imageIndex, false, false);
+  drawPlayerStats(
+      context, world, width, height, spriteIndex, imageIndex, false, false,
+      showMatchSummary: true);
   GameState gameState = world.network().getGameState();
   PlayerInfoProto? winner = gameState.playerInfoByConnectionId(gameState.gameStateProto.winnerPlayerId);
   if (winner == null) {

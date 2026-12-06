@@ -81,7 +81,7 @@ void main() {
         totalPowerupsPickedUp: 2,
       );
       final double trailingNear =
-          selector.gradeCandidate(Vec2(120.0, 220.0), playerSize, trailingCtx);
+          selector.gradeCandidate(Vec2(220.0, 220.0), playerSize, trailingCtx);
       final double trailingFar =
           selector.gradeCandidate(Vec2(680.0, 220.0), playerSize, trailingCtx);
       expect(trailingNear, greaterThan(trailingFar));
@@ -94,7 +94,7 @@ void main() {
         totalPowerupsPickedUp: 2,
       );
       final double leaderNear =
-          selector.gradeCandidate(Vec2(120.0, 220.0), playerSize, leaderCtx);
+          selector.gradeCandidate(Vec2(220.0, 220.0), playerSize, leaderCtx);
       final double leaderFar =
           selector.gradeCandidate(Vec2(680.0, 220.0), playerSize, leaderCtx);
       expect(leaderNear, closeTo(leaderFar, 1e-6));
@@ -114,7 +114,7 @@ void main() {
         totalPowerupsPickedUp: 0,
       );
       final double noviceNear =
-          selector.gradeCandidate(Vec2(130.0, 220.0), playerSize, noviceCtx);
+          selector.gradeCandidate(Vec2(220.0, 220.0), playerSize, noviceCtx);
       final double noviceFar =
           selector.gradeCandidate(Vec2(680.0, 220.0), playerSize, noviceCtx);
       expect(noviceNear, greaterThan(noviceFar + 50.0));
@@ -126,10 +126,30 @@ void main() {
         totalPowerupsPickedUp: 1,
       );
       final double expNear = selector.gradeCandidate(
-          Vec2(130.0, 220.0), playerSize, experiencedCtx);
+          Vec2(220.0, 220.0), playerSize, experiencedCtx);
       final double expFar = selector.gradeCandidate(
           Vec2(680.0, 220.0), playerSize, experiencedCtx);
       expect(expNear, closeTo(expFar, 1e-6));
+    });
+
+    test('penalizes spawning directly on top of a powerup', () {
+      byteWorld.fillRectAt(Vec2(0.0, 300.0), Vec2(800.0, 100.0), '#444444');
+      final SpawnPointSelector selector = SpawnPointSelector(byteWorld);
+      final SpawnContext ctx = SpawnContext(
+        powerups: [
+          SpawnPowerupTarget(Vec2(150.0, 260.0), isMystery: true),
+        ],
+        playerScore: 0,
+        leaderScore: 3,
+        totalPowerupsPickedUp: 0,
+      );
+
+      final double onPowerup =
+          selector.gradeCandidate(Vec2(140.0, 250.0), playerSize, ctx);
+      final double shortWalk =
+          selector.gradeCandidate(Vec2(220.0, 220.0), playerSize, ctx);
+
+      expect(onPowerup, lessThan(shortWalk - 150.0));
     });
 
     test('heavily penalizes spawns that fall straight into bottom water or lava', () {
