@@ -167,7 +167,7 @@ class WorldListener {
         existingSprite.ownerId = connection.id;
       } else {
         position = findPlayerSpawnPoint(
-            _world, LocalPlayerSprite.DEFAULT_PLAYER_SIZE);
+            _world, LocalPlayerSprite.DEFAULT_PLAYER_SIZE, existingInfo);
         LocalPlayerSprite sprite = new LocalPlayerSprite(
             _world, _world.imageIndex(), _mobileControls, existingInfo, position, spriteIndex);
         _world.adjustPlayerSprite(sprite, spriteIndex);
@@ -213,8 +213,8 @@ class WorldListener {
       ..spriteId = spriteId;
     _network.gameState.addPlayerInfo(info);
 
-    Vec2 position =
-        findPlayerSpawnPoint(_world, LocalPlayerSprite.DEFAULT_PLAYER_SIZE);
+    Vec2 position = findPlayerSpawnPoint(
+        _world, LocalPlayerSprite.DEFAULT_PLAYER_SIZE, info);
 
     LocalPlayerSprite sprite = new LocalPlayerSprite(_world, _world.imageIndex(), _mobileControls, info, position, spriteIndex);
     _world.adjustPlayerSprite(sprite, spriteIndex);

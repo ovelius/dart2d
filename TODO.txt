@@ -11,7 +11,6 @@ Test running continuously with random disconnect?
 Powersave detect?
 Endless sharks
 Stuck connecting to game screen
-Spawn points - pick five.
 Minimum free standing terrain
 Don't wait for connection if player sprites loaded, continue loadingbar with player sprites visible.
 In game chat.

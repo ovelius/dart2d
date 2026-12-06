@@ -594,8 +594,12 @@ void drawWinView(CanvasRenderingContext2D context,
 }
 
 /// Selects a spawn position for a player sprite of [playerSize] in [world].
-Vec2 findPlayerSpawnPoint(WormWorld world, [Vec2? playerSize]) {
-  return SpawnPointSelector.findForWorld(world, playerSize);
+Vec2 findPlayerSpawnPoint(
+  WormWorld world, [
+  Vec2? playerSize,
+  PlayerInfoProto? spawningPlayer,
+]) {
+  return SpawnPointSelector.findForWorld(world, playerSize, spawningPlayer);
 }
 
 void drawKilledView(CanvasRenderingContext2D context,

@@ -962,7 +962,7 @@ class LocalPlayerSprite extends MovingSprite {
     if (_ownedByThisWorld()) {
       if (!inGame() && spawnIn < RESPAWN_TIME / 2) {
         if (_updatePosition) {
-          position = findPlayerSpawnPoint(world, size);
+          position = findPlayerSpawnPoint(world, size, info);
           _updatePosition = false;
         }
       } else {
