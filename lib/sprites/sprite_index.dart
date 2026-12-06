@@ -41,6 +41,7 @@ enum SpriteConstructor {
   SKUNK_CAPSULE,
   WHALE,
   SPACE_ROCK,
+  BLUEBOTTLE,
 }
 
 /**
@@ -148,6 +149,9 @@ class SpriteIndex {
     SpriteConstructor.SPACE_ROCK:
         (WormWorld world, int spriteId, String connectionId) =>
             new SpaceRockSprite(world, 0.0, 0.0),
+    SpriteConstructor.BLUEBOTTLE:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new BluebottleProjectile.remote(world),
   };
 
   static MovingSprite? fromWorldByIndex(WormWorld world, int spriteId,

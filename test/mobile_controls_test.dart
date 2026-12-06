@@ -114,8 +114,10 @@ void main() {
             controls.buttonLocation(MobileControls.WEAPON_SELECT_BUTTON);
         final Point<int> firePos =
             controls.buttonLocation(MobileControls.FIRE_BUTTON);
-        expect(weaponPos.x, greaterThan(res.x * 0.70));
+        expect(weaponPos.x, greaterThan(res.x * 0.50));
         expect(weaponPos.y, greaterThan(res.y * 0.35));
+        expect(weaponPos.x, lessThan(firePos.x),
+            reason: 'WEAPON button should be to the left of FIRE button');
         expect((weaponPos.x - firePos.x).abs(),
             lessThanOrEqualTo(controls.buttonRadius * 3));
 

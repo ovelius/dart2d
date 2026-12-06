@@ -22,6 +22,7 @@ enum Mod {
   PIGEON,
   SHARK,
   SKUNK,
+  BLUEBOTTLE,
   DROWNING,
   LAVA,
   UNKNOWN,
@@ -123,6 +124,11 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killer's toxic Skunk cloud knocked $killed out cold!",
     (killed, killer) => "$killed couldn't hold their breath in $killer's stink zone!",
   ],
+  Mod.BLUEBOTTLE: [
+    (killed, killer) => "$killed got splashed by $killer's BlueBottle Popper!",
+    (killed, killer) => "$killer popped a jellyfish right in $killed's face!",
+    (killed, killer) => "$killed got stung by $killer's floating bluebottle!",
+  ],
   Mod.DROWNING: [
     (killed, killer) => "$killed got knocked into the deep blue by $killer!",
     (killed, killer) => "$killer sent $killed sleeping with the fishes!",
@@ -152,6 +158,7 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.PIGEON: (p) => "$p stood right under their own Pigeon Strike!",
   Mod.SHARK: (p) => "$p got mistaken for bait by their own Mega Shark!",
   Mod.SKUNK: (p) => "$p forgot a gas mask for their own Skunk cloud!",
+  Mod.BLUEBOTTLE: (p) => "$p popped their own BlueBottle Popper!",
   Mod.DROWNING: (p) => _drowningSelfMessages[_modRandom.nextInt(_drowningSelfMessages.length)](p),
   Mod.LAVA: (p) => _lavaSelfMessages[_modRandom.nextInt(_lavaSelfMessages.length)](p),
 };
@@ -210,6 +217,7 @@ const Map<Mod, String> _modDisplayNames = <Mod, String>{
   Mod.PIGEON: "Pigeon Strike",
   Mod.SHARK: "Mega Shark",
   Mod.SKUNK: "Skunk cloud",
+  Mod.BLUEBOTTLE: "BlueBottle Popper",
   Mod.DROWNING: "Water",
   Mod.LAVA: "Lava",
   Mod.UNKNOWN: "Unknown",
@@ -245,6 +253,7 @@ const Map<Mod, int> _modWeaponIconIndices = <Mod, int>{
   Mod.SKUNK: 14,
   Mod.SHARK: 15,
   Mod.COFFEE: 16,
+  Mod.BLUEBOTTLE: 17,
 };
 
 /// Returns the weapon icon index for [modIndex], or `null` for non-weapon mods

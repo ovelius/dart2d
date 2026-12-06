@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
+import 'package:dart2d/phys/phys.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/sprites/sprites.dart';
@@ -1378,6 +1379,147 @@ void main() {
         ..height = 600;
       drawPlayerStats(
           scratch.context2D, worldA, 800, 600, worldA.spriteIndex, worldA.imageIndex(), false, false);
+    });
+
+    test('BlueBottle Popper unlocks from mystery powerup with 2 shots and renders icon', () async {
+      final WormWorld world = await createTestWorld('bb1');
+      world.startAsServer('name1');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+      final WeaponState ws = world.playerSprite!.weaponState!;
+
+      final int bbIdx =
+          ws.weapons.indexWhere((Weapon w) => w.name == 'BlueBottle Popper');
+      expect(bbIdx, greaterThanOrEqualTo(0));
+      final Weapon bb = ws.weapons[bbIdx];
+      expect(bb.isMysteryWeapon, isTrue);
+      expect(bb.shotsPerClip, equals(2));
+      expect(bb.iconIndex, equals(WeaponState.BLUEBOTTLE_ICON_INDEX));
+
+      ws.triggerMysteryRoulette(forcedWeaponIndex: bbIdx);
+      for (int i = 0; i < 12; i++) {
+        ws.think(0.2);
+      }
+      expect(bb.unlocked, isTrue);
+      expect(bb.shotsLeft, equals(2));
+
+      final HTMLCanvasElement scratch = HTMLCanvasElement()
+        ..width = 128
+        ..height = 128;
+      WeaponState.drawWeaponIconAt(
+          scratch.context2D, world.imageIndex(), WeaponState.BLUEBOTTLE_ICON_INDEX, 0, 0);
+    });
+
+    test('BluebottleProjectile moves fast, slows to float, and bounces off walls without exploding', () async {
+      final WormWorld world = await createTestWorld('bb2');
+      world.startAsServer('name1');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+      final LocalPlayerSprite owner = world.playerSprite!;
+      owner.gun.angle = 0.0;
+
+      final BluebottleProjectile bb =
+          BluebottleProjectile.createWithOwner(world, owner, owner.gun);
+      world.addSprite(bb);
+      expect(bb.velocity.x, closeTo(BluebottleProjectile.INITIAL_SPEED, 1.0));
+      expect(bb.gravityAffect, equals(0.0));
+      expect(bb.explodeAfter, equals(BluebottleProjectile.MAX_LIFETIME_SECONDS));
+
+      // Decelerates over time down to gentle floating drift speed.
+      for (int i = 0; i < 25; i++) {
+        bb.frame(0.1, i);
+      }
+      expect(bb.velocity.sum(),
+          closeTo(BluebottleProjectile.FLOAT_DRIFT_SPEED, 1.5));
+      expect(bb.velocity.y, closeTo(0.0, 0.001));
+      expect(bb.remove, isFalse);
+
+      // Wall collision bounces velocity back without exploding.
+      final double vxBefore = bb.velocity.x;
+      expect(vxBefore, greaterThan(0.0));
+      bb.collide(null, world.byteWorld, MovingSprite.DIR_RIGHT);
+      expect(bb.velocity.x, closeTo(-vxBefore * bb.bounche, 0.01));
+      expect(bb.remove, isFalse);
+    });
+
+    test('Any player can shoot BluebottleProjectile to explode in jellyfish water splash damage', () async {
+      final WormWorld worldA = await createTestWorld('bb3a');
+      worldA.startAsServer('owner');
+      for (int i = 0; i < 40; i++) {
+        worldA.frameDraw(0.05);
+      }
+
+      final LocalPlayerSprite owner = worldA.playerSprite!;
+      final BluebottleProjectile bb =
+          BluebottleProjectile.createWithOwner(worldA, owner, owner.gun);
+      bb.position = new Vec2(200.0, 200.0);
+      bb.velocity = new Vec2(10.0, 0.0);
+      worldA.addSprite(bb);
+
+      // Owner's own projectile (and any other player's) can hit it via friendlyFireCanHit.
+      final WorldDamageProjectile ownerBullet =
+          new WorldDamageProjectile(worldA, 200.0, 200.0, 0, worldA.imageIndex())
+            ..owner = owner;
+      expect(ownerBullet.shouldDamageTarget(bb), isTrue);
+      expect(bb.takesDamage(Mod.DARTGUN), isTrue);
+
+      // Place a player within splash radius and detonate via takeDamage.
+      owner.setCenter(bb.centerPoint().add(new Vec2(12.0, 0.0)));
+      final int healthBefore = owner.health;
+
+      final HTMLCanvasElement scratch = HTMLCanvasElement()
+        ..width = 400
+        ..height = 400;
+      bb.draw(scratch.context2D, false);
+
+      bb.takeDamage(1, owner, Mod.DARTGUN);
+      worldA.frameDraw(0.02);
+
+      expect(bb.remove, isTrue);
+      expect(owner.health, lessThan(healthBefore));
+      expect(owner.health, equals(healthBefore - BluebottleProjectile.WATER_DAMAGE));
+      final List<Sprite> spawned = worldA.spriteIndex
+          .spriteIds()
+          .map((int id) => worldA.spriteIndex[id]!)
+          .toList();
+      final List<BluebottleWaterDroplet> droplets =
+          spawned.whereType<BluebottleWaterDroplet>().toList();
+      final List<BluebottleWaterSplashWave> waves =
+          spawned.whereType<BluebottleWaterSplashWave>().toList();
+      expect(droplets.length, equals(BluebottleProjectile.DROPLET_COUNT));
+      expect(waves.length, equals(1));
+
+      // Verify splash wave and droplets render cleanly without errors.
+      waves.first.draw(scratch.context2D, false);
+      droplets.first.draw(scratch.context2D, false);
+    });
+
+    test('Global explosion damage falloff deals at least 1/3 damage at half radius', () async {
+      final WormWorld world = await createTestWorld('fall1');
+      world.startAsServer('name1');
+      world.frameDraw(0.6);
+      final LocalPlayerSprite target = world.playerSprite!;
+      const double radius = 120.0;
+      const int maxDamage = 60;
+
+      // Center hit -> full damage.
+      target.setCenter(new Vec2(200.0, 200.0));
+      expect(
+          velocityForSingleSprite(target, new Vec2(200.0, 200.0), radius, maxDamage),
+          equals(maxDamage));
+
+      // Halfway to edge (distance from surface == radius / 2) -> >= 1/3 damage.
+      final double halfOffset = radius / 2.0 + target.getRadius();
+      final int halfDamage = velocityForSingleSprite(
+          target, new Vec2(200.0 + halfOffset, 200.0), radius, maxDamage);
+      expect(halfDamage, greaterThanOrEqualTo((maxDamage / 3).ceil()));
+
+      // Outside radius -> 0 damage.
+      final double outsideOffset = radius + target.getRadius() + 5.0;
+      expect(
+          velocityForSingleSprite(
+              target, new Vec2(200.0 + outsideOffset, 200.0), radius, maxDamage),
+          equals(0));
     });
   });
 }

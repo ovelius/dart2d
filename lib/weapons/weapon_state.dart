@@ -49,6 +49,7 @@ class WeaponState {
   static const int WHEEL_SIZE = 172;
   static const int SHARK_ICON_INDEX = 15;
   static const int DRAGON_ICON_INDEX = 16;
+  static const int BLUEBOTTLE_ICON_INDEX = 17;
   static const double SHARK_MYSTERY_WEIGHT = 0.35;
   static const int SHARK_MAX_DEFICIT_SCORE = 4;
   static const double SHARK_MAX_DEFICIT_PROB = 0.50;
@@ -153,7 +154,7 @@ class WeaponState {
   Weapon getSelectedWeapon() => weapons[selectedWeaponIndex];
 
   List<Weapon> weapons = [
-    new Weapon("Banana pancake", 4, 4, 5.0, 1.0, (WeaponState weaponState) {
+    new Weapon("Banana pancake", 4, 3, 5.0, 1.0, (WeaponState weaponState) {
       WorldDamageProjectile sprite = new BananaCake.createWithOwner(weaponState.world,  weaponState.owner, 50, weaponState.owner.gun);
       sprite.explodeAfter = 4.0;
       sprite.owner = weaponState.owner;
@@ -214,6 +215,7 @@ class WeaponState {
     new Weapon("Snailgun", 3, 3, 1.0, 0.6, (WeaponState weaponState) {
       SnailProjectile sprite = new SnailProjectile.createWithOwner(
           weaponState.world, weaponState.owner, 12, weaponState.owner.gun);
+      sprite.spawn_sound = Sound.SNAILGUN_FIRE;
 
       Vec2 offset = Vec2(-sprite.size.x * cos(sprite.angle),
           -sprite.size.y * sin(sprite.angle)).multiply(0.35);
@@ -228,7 +230,7 @@ class WeaponState {
     new Weapon("Cat litter box", 5, 2, 5.0, 1.0, (WeaponState weaponState) {
       CatLitterBox sprite = new CatLitterBox.createWithOwner(
           weaponState.world, weaponState.owner, 100, weaponState.owner.gun);
-      sprite.spawn_sound = Sound.SWOSH;
+      sprite.spawn_sound = Sound.LITTER_TOSS;
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true),
     /*
@@ -266,7 +268,7 @@ class WeaponState {
     new Weapon("Snake pit", 7, 5, 2.5, 1.20, (WeaponState weaponState) {
       WorldDamageProjectile sprite = new Hyper.createWithOwner(weaponState.world, weaponState.owner, 30, weaponState.owner.gun);
       sprite.radius = Hyper.DEFAULT_BLAST_RADIUS;
-      sprite.spawn_sound = Sound.HYPER;
+      sprite.spawn_sound = Sound.SNAKE_HISS;
       sprite.owner = weaponState.owner;
       sprite.gravityAffect = 0.00;
       weaponState.world.addSprite(sprite);
@@ -306,6 +308,13 @@ class WeaponState {
       SkunkCapsuleProjectile sprite = SkunkCapsuleProjectile.createWithOwner(
           weaponState.world, weaponState.owner, weaponState.owner.gun);
       sprite.spawn_sound = Sound.SWOSH;
+      weaponState.world.addSprite(sprite);
+    }, isMysteryWeapon: true),
+    new Weapon("BlueBottle Popper", BLUEBOTTLE_ICON_INDEX, 2, 2.0, 0.9,
+        (WeaponState weaponState) {
+      BluebottleProjectile sprite = BluebottleProjectile.createWithOwner(
+          weaponState.world, weaponState.owner, weaponState.owner.gun);
+      sprite.spawn_sound = Sound.BLUEBOTTLE_FIRE;
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true),
   ];
@@ -836,6 +845,9 @@ class WeaponState {
     _selectWeaponIndex(
         pos < 0 ? avail.first : avail[(pos + 1) % avail.length]);
     changeTime = SHOW_WEAPON_NAME_TIME;
+    if (world.playerSprite == owner) {
+      world.playSound(Sound.WEAPON_SWITCH, volume: 0.45, multiPlay: true);
+    }
   }
 
   prevWeapon() {
@@ -844,6 +856,9 @@ class WeaponState {
     final int pos = avail.indexOf(selectedWeaponIndex);
     _selectWeaponIndex(pos <= 0 ? avail.last : avail[pos - 1]);
     changeTime = SHOW_WEAPON_NAME_TIME;
+    if (world.playerSprite == owner) {
+      world.playSound(Sound.WEAPON_SWITCH, volume: 0.45, multiPlay: true);
+    }
   }
 
   fire() {
@@ -1052,6 +1067,11 @@ class WeaponState {
           context, x.toDouble(), y.toDouble(), tileSize.toDouble());
       return;
     }
+    if (index == BLUEBOTTLE_ICON_INDEX) {
+      _drawBluebottleWeaponIcon(
+          context, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      return;
+    }
     final HTMLImageElement sheet =
         iconImages ?? imageIndex.getImageByName("weapon_icons.png");
     if ((index + 1) * 128 <= sheet.width && sheet.height >= 128) {
@@ -1205,6 +1225,110 @@ class WeaponState {
     context.fillStyle = "#111827".toJS;
     context.beginPath();
     context.arc(-8.5, -7, 1.1, 0, pi * 2.0);
+    context.fill();
+
+    context.restore();
+  }
+
+  static void _drawBluebottleWeaponIcon(
+      CanvasRenderingContext2D context, double x, double y, double size) {
+    final double cx = x + size * 0.5;
+    final double cy = y + size * 0.5;
+    final double r = size * 0.44;
+    context.save();
+    final CanvasGradient bg =
+        context.createRadialGradient(cx, cy - r * 0.2, 2.0, cx, cy, r);
+    bg.addColorStop(0.0, "#38bdf8");
+    bg.addColorStop(0.55, "#1d4ed8");
+    bg.addColorStop(1.0, "#0f172a");
+    context.fillStyle = bg;
+    context.strokeStyle = "#7dd3fc".toJS;
+    context.lineWidth = max(1.5, size * 0.045);
+    context.beginPath();
+    context.arc(cx, cy, r, 0.0, pi * 2.0);
+    context.fill();
+    context.stroke();
+
+    context.beginPath();
+    context.arc(cx, cy, r * 0.94, 0.0, pi * 2.0);
+    context.clip();
+
+    context.translate(cx, cy);
+    final double s = size / 64.0;
+    context.scale(s, s);
+
+    // Trailing blue-violet tentacles with dark contrast outlines.
+    context.lineCap = "round";
+    for (int i = -2; i <= 2; i++) {
+      final double bx = i * 5.2;
+      context.strokeStyle = "#081229".toJS;
+      context.lineWidth = i == 0 ? 4.0 : 3.2;
+      context.beginPath();
+      context.moveTo(bx, 2);
+      context.quadraticCurveTo(bx + (i.isEven ? 3 : -3), 12, bx + i * 1.2, 22);
+      context.stroke();
+
+      context.strokeStyle = i.isEven ? "#38bdf8".toJS : "#c084fc".toJS;
+      context.lineWidth = i == 0 ? 2.2 : 1.6;
+      context.beginPath();
+      context.moveTo(bx, 2);
+      context.quadraticCurveTo(bx + (i.isEven ? 3 : -3), 12, bx + i * 1.2, 22);
+      context.stroke();
+    }
+
+    // Translucent high-contrast bluebottle dome.
+    final CanvasGradient bellGrad =
+        context.createRadialGradient(-4, -10, 2, 0, -4, 18);
+    bellGrad.addColorStop(0.0, "#a5f3fc");
+    bellGrad.addColorStop(0.5, "#0ea5e9");
+    bellGrad.addColorStop(1.0, "#1e3a8a");
+    context.fillStyle = bellGrad;
+    context.strokeStyle = "#081229".toJS;
+    context.lineWidth = 2.2;
+    context.beginPath();
+    context.arc(0, -3, 15, pi, 0.0, false);
+    context.quadraticCurveTo(15, 5, 10, 5);
+    context.quadraticCurveTo(5, 2, 0, 5);
+    context.quadraticCurveTo(-5, 2, -10, 5);
+    context.quadraticCurveTo(-15, 5, -15, -3);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    // Top sail crest with dark outline.
+    context.fillStyle = "#c026d3".toJS;
+    context.strokeStyle = "#081229".toJS;
+    context.lineWidth = 1.8;
+    context.beginPath();
+    context.ellipse(0, -17, 9, 4.0, -0.1, 0, pi * 2.0);
+    context.fill();
+    context.stroke();
+
+    // Crisp cartoon eyes matching the BluebottleProjectile.
+    for (final double ex in <double>[-4.6, 4.6]) {
+      context.fillStyle = "#ffffff".toJS;
+      context.strokeStyle = "#081229".toJS;
+      context.lineWidth = 1.4;
+      context.beginPath();
+      context.ellipse(ex, -4.2, 2.7, 3.3, 0.0, 0, pi * 2.0);
+      context.fill();
+      context.stroke();
+
+      context.fillStyle = "#081229".toJS;
+      context.beginPath();
+      context.arc(ex + 0.4, -3.9, 1.4, 0, pi * 2.0);
+      context.fill();
+
+      context.fillStyle = "#ffffff".toJS;
+      context.beginPath();
+      context.arc(ex - 0.3, -4.9, 0.65, 0, pi * 2.0);
+      context.fill();
+    }
+
+    // Glossy highlight bubble.
+    context.fillStyle = "rgba(255, 255, 255, 0.9)".toJS;
+    context.beginPath();
+    context.ellipse(-6.5, -11.0, 3.4, 1.7, -0.45, 0, pi * 2.0);
     context.fill();
 
     context.restore();

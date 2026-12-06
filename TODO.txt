@@ -1,12 +1,9 @@
-Safary iOS sounds are flaky?
+Safary iOS sounds are flaky? Many sounds missing.
 Full game restart flow.
 Exit menu from game.
-BlueBottle Pooper
 Recap death action with score (also final score?)+ share
 Join by URL 
 Exit game button 
-Test disconnect 6 players 
-Test running continuously with random disconnect?
 Powersave detect?
 Minimum free standing terrain
 In game chat.
@@ -15,3 +12,6 @@ In game chat.
 test\commander_election_test.dart: Commander election and split-brain resolution tests B keeps C in GameState while A bridges A-C, A forwards GameState to C, C heals C->B, and B prunes C once A also loses C [E]
   Expected: false
     Actual: <true>
+	
+	
+index.html

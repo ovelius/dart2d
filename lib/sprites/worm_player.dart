@@ -1049,8 +1049,10 @@ class LocalPlayerSprite extends MovingSprite {
                   world.network().getGameState().gameStateProto.mapName) ??
               parseGeneratedMapName(world.loader.selectedWorldName());
       if (activeMap?.theme.id == WorldThemeId.ocean) {
+        world.playSoundAtSprite(this, Sound.WATER_POP, multiPlay: true);
         takeDamage(health + _shieldPoints + 100, this, Mod.DROWNING);
       } else if (activeMap?.theme.id == WorldThemeId.volcano) {
+        world.playSoundAtSprite(this, Sound.LAVA_SIZZLE, multiPlay: true);
         takeDamage(health + _shieldPoints + 100, this, Mod.LAVA);
       }
     }

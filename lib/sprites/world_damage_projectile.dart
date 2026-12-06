@@ -869,6 +869,7 @@ class CatLitterBox extends WorldDamageProjectile {
   @override
   explode() {
     if (remove) return;
+    world.playSoundAtSprite(this, Sound.CAT_MEOW_BURST, multiPlay: true);
     world.explosionAtSprite(
         sprite: this,
         velocity: velocity.multiply(0.2),
@@ -1636,7 +1637,7 @@ class Hyper extends WorldDamageProjectile {
     _collectDamageSprites();
     if (_nextSound < 0) {
       _nextSound += SOUND_LOOP;
-      world.playSoundAtSprite(this, Sound.BUZZ, playSpriteId: true);
+      world.playSoundAtSprite(this, Sound.SNAKE_CLOUD_LOOP, playSpriteId: true);
     }
     if (owner != null) {
       for (LocalPlayerSprite damageSprite in _spritesInDamageArea) {

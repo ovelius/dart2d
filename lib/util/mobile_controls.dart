@@ -112,20 +112,20 @@ class MobileControls {
     final int edgeMargin = max(14, (_buttonRadius * 0.38).round());
     final int gridStep = (_buttonRadius * 2.34).round();
 
-    final int rightColX = max(_buttonRadius + edgeMargin,
-        width - edgeMargin - _buttonRadius);
-    final int leftColX = max(fireRadius + edgeMargin, rightColX - gridStep);
+    final int rightColX = max(fireRadius + edgeMargin,
+        width - edgeMargin - fireRadius);
+    final int leftColX = max(_buttonRadius + edgeMargin, rightColX - gridStep);
     final int bottomRowY = max(fireRadius + edgeMargin,
         height - edgeMargin - fireRadius);
     final int topRowY = max(_buttonRadius + edgeMargin, bottomRowY - gridStep);
 
     // Clean, aligned 2x2 bottom-right thumb grid:
-    //   [ROPE]   [JUMP]
-    //   [FIRE]  [WEAPON]
+    //   [ROPE]    [JUMP]
+    //   [WEAPON]  [FIRE]
     final Point<int> ropePos = Point<int>(leftColX, topRowY);
     final Point<int> jumpPos = Point<int>(rightColX, topRowY);
-    final Point<int> firePos = Point<int>(leftColX, bottomRowY);
-    final Point<int> weaponPos = Point<int>(rightColX, bottomRowY);
+    final Point<int> weaponPos = Point<int>(leftColX, bottomRowY);
+    final Point<int> firePos = Point<int>(rightColX, bottomRowY);
 
     // Top-center sound mute/unmute & scoreboard pills (non-overlapping pair).
     final int soundY = (edgeMargin + _soundButtonRadius)

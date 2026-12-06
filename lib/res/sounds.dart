@@ -56,7 +56,21 @@ enum Sound {
   ROULETTE_WIN("roulette_win.wav"),
   EXTRA_BINGO("extra_bingo.wav"),
   SUPER_BINGO("super_bingo.wav"),
-  FART("fart.wav");
+  FART("fart.wav"),
+  BLUEBOTTLE_FIRE("bluebottle_fire.wav"),
+  BLUEBOTTLE_BOUNCE("bluebottle_bounce.wav"),
+  WATER_POP("water_pop.wav"),
+  SHARK_BITE("shark_bite.wav"),
+  SHARK_SUNGLASSES("shark_sunglasses.wav"),
+  PIGEON_COO("pigeon_coo.wav"),
+  MOLE_DIG("mole_dig.wav"),
+  LAVA_SIZZLE("lava_sizzle.wav"),
+  WEAPON_SWITCH("weapon_switch.wav"),
+  SNAILGUN_FIRE("snailgun_fire.wav"),
+  LITTER_TOSS("litter_toss.wav"),
+  CAT_MEOW_BURST("cat_meow_burst.wav"),
+  SNAKE_HISS("snake_hiss.wav"),
+  SNAKE_CLOUD_LOOP("snake_cloud_loop.wav");
 
   const Sound(this.url);
 

@@ -51,11 +51,11 @@ bool collision(MovingSprite sprite1, MovingSprite sprite2, double duration) {
   return false;
 }
 
-const DISTANCE_DAMAGE_FACTOR = 5.0;
+const double EXPLOSION_FALLOFF_EXPONENT = 1.25;
 
 int velocityForSingleSprite(
   MovingSprite sprite, Vec2 location, double radius, int radiusDamage) {
-  if (radiusDamage <= 0) {
+  if (radiusDamage <= 0 || radius <= 0.0) {
     return 0;
   }
   Vec2 angle = sprite.centerPoint() - location;
@@ -64,8 +64,10 @@ int velocityForSingleSprite(
     distance = 0.0;
   }
   if (distance < radius) {
-    double distanceDamage = radiusDamage / (distance / DISTANCE_DAMAGE_FACTOR);
-    int damage = min(radiusDamage, distanceDamage).toInt();
+    final double normalizedDistance = (distance / radius).clamp(0.0, 1.0);
+    final double falloff =
+        pow(1.0 - normalizedDistance, EXPLOSION_FALLOFF_EXPONENT).toDouble();
+    int damage = min(radiusDamage, (radiusDamage * falloff).round());
     sprite.velocity += angle.multiply(damage.toDouble());
     return damage;
   }
