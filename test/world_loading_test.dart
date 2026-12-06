@@ -999,4 +999,132 @@ void main() {
     expect(worldB.byteWorld.hasExceededSeedLogCap, isTrue);
     expect(worldB.byteWorld.exportSeedLogPayload(mapKey), isNull);
   });
+
+  test('Client recovers when commander has stale handshake with missing playerInfo', () async {
+    expectWarningContaining("Duplicate handshake received");
+    final WormWorld commander = await createTestWorld("a");
+    commander.startAsServer("a");
+    frameDraws(commander);
+
+    final WormWorld client = await createTestWorld(
+      "b",
+      signalPeerOpen: false,
+      setPlayer: true,
+      setPlayerImage: true,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    await signalOpen(client, ["a"]);
+    frameDraws(client, 4);
+
+    // Put commander's connection to client into stale-valid state before client
+    // is in GameState, and ensure client starts un-handshaked.
+    final ConnectionWrapper connToClient =
+        commander.network().peer.connections["b"]!;
+    final ConnectionWrapper connToCommander =
+        client.network().peer.connections["a"]!;
+    connToClient.setHandshakeReceived();
+    connToCommander.resetHandshakeReceived();
+
+    for (int i = 0; i < 12; i++) {
+      commander.frameDraw(KEY_FRAME_DEFAULT / 5);
+      client.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+
+    expect(connToCommander.isValidGameConnection(), isTrue);
+    expect(client.playerSprite, isNotNull);
+    expect(commander.network().getGameState().playerInfoByConnectionId("b"), isNotNull);
+  });
+
+  test('Client recovers when commander has existing inGame playerInfo and client lost handshake', () async {
+    expectWarningContaining("Duplicate handshake received");
+    final WormWorld commander = await createTestWorld("a");
+    commander.startAsServer("a");
+    frameDraws(commander);
+
+    final WormWorld client = await createTestWorld(
+      "b",
+      signalPeerOpen: false,
+      setPlayer: true,
+      setPlayerImage: true,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactory2 =
+        getIt<ImageFactory>() as FakeImageFactory;
+    await signalOpen(client, ["a"]);
+    frameDraws(client, 4);
+    await imageFactory2.completeAllImages();
+    for (int i = 0; i < 60 && !client.loader.completed(); i++) {
+      commander.frameDraw(KEY_FRAME_DEFAULT / 5);
+      client.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+    expect(client.loader.completed(), isTrue);
+
+    // Simulate asymmetric rematch reset: commander still has b inGame, while
+    // client lost its local sprite + handshake and re-enters CONNECTING_TO_GAME.
+    final ConnectionWrapper connToCommander =
+        client.network().peer.connections["a"]!;
+    client.spriteIndex.clear();
+    client.playerSprite = null;
+    connToCommander.resetHandshakeReceived();
+    connToCommander.connectToGame("PlayerB", 0);
+
+    for (int i = 0; i < 12; i++) {
+      commander.frameDraw(KEY_FRAME_DEFAULT / 5);
+      client.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+
+    expect(connToCommander.isValidGameConnection(), isTrue);
+    expect(client.playerSprite, isNotNull);
+  });
+
+  test('Joining client accepts CommanderGameReply despite stale actingCommanderId and keeps handshake on GameState sync', () async {
+    expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("Not parsing gamestate from");
+    final WormWorld commander = await createTestWorld("a");
+    commander.startAsServer("a");
+    frameDraws(commander);
+
+    final WormWorld client = await createTestWorld(
+      "b",
+      signalPeerOpen: false,
+      setPlayer: true,
+      setPlayerImage: true,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    await signalOpen(client, ["a"]);
+    frameDraws(client, 4);
+
+    // Simulate stale actingCommanderId pointing to the joining client while loader is not completed.
+    client.network().getGameState().gameStateProto.actingCommanderId = "b";
+
+    final ConnectionWrapper connToCommander =
+        client.network().peer.connections["a"]!;
+    connToCommander.connectToGame("PlayerB", 0);
+
+    for (int i = 0; i < 12; i++) {
+      commander.frameDraw(KEY_FRAME_DEFAULT / 5);
+      client.frameDraw(KEY_FRAME_DEFAULT / 5);
+    }
+
+    expect(connToCommander.isValidGameConnection(), isTrue);
+    expect(client.playerSprite, isNotNull);
+
+    // Incoming GameState where client is already in playerInfo must not wipe handshake
+    // even if local playerSprite is temporarily null.
+    client.playerSprite = null;
+    commander.network().getGameState().markAsUrgent();
+    commander.frameDraw(KEY_FRAME_DEFAULT);
+    client.frameDraw(KEY_FRAME_DEFAULT);
+
+    expect(connToCommander.isValidGameConnection(), isTrue);
+  });
 }

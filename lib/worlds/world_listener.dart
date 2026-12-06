@@ -108,7 +108,7 @@ class WorldListener {
           return;
         default:
       }
-      if (_network.isCommander()) {
+      if (_network.isCommander() && _world.loader.completed()) {
         log.info("Ignoring stale server reply from ${connection.id} while commander.");
         return;
       }
@@ -152,9 +152,13 @@ class WorldListener {
     }
     final PlayerInfoProto? existingInfo =
         _gameState.playerInfoByConnectionId(connection.id);
-    if (existingInfo != null && !existingInfo.inGame) {
-      // Joining client was already registered in GameState by a previous
-      // commander before command transferred, but still needs CommanderGameReply.
+    if (existingInfo != null) {
+      if (existingInfo.inGame && connection.isValidGameConnection()) {
+        log.warning(
+            "Duplicate handshake received from ${connection}; resending reply.");
+      }
+      // Joining/reconnecting client is already in GameState (e.g. after command
+      // transfer or an asymmetric rematch reset), so resend CommanderGameReply.
       final int spriteId = existingInfo.spriteId;
       final int spriteIndex = spec.playerImageId;
       existingInfo.name = spec.name;
@@ -184,8 +188,9 @@ class WorldListener {
       return;
     }
     if (connection.isValidGameConnection()) {
-      log.warning("Duplicate handshake received from ${connection}!");
-      return;
+      log.warning(
+          "Duplicate handshake received from ${connection} with missing playerInfo; resetting stale handshake.");
+      connection.resetHandshakeReceived();
     }
     if (_gameState.isAtMaxPlayers()) {
       reply.challengeReply = CommanderGameReply_ChallengeReply.REJECT_FULL;

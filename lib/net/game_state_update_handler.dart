@@ -275,7 +275,9 @@ class GameStateUpdateHandler {
         } catch (_) {}
         if (hasLocalSprite && _network.gameState.isInGame(_network.peer.id!)) {
           serverConn.setHandshakeReceived();
-        } else if (!hasLocalSprite) {
+        } else if (!hasLocalSprite &&
+            _network.gameState.playerInfoByConnectionId(_network.peer.id!) ==
+                null) {
           serverConn.resetHandshakeReceived();
         }
       }
