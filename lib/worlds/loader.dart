@@ -18,29 +18,71 @@ import 'package:logging/logging.dart' show Logger, Level, LogRecord;
 import 'loader_animation.dart';
 import 'player_world_selector.dart';
 
+/// Loading stages gating entry into gameplay in [WormWorld].
+///
+/// Note: Sound effects are intentionally NOT part of [LoaderState]; they are
+/// loaded lazily in the background by `WormWorld._tickBackgroundSounds` only
+/// after [Loader.completed] is true, so audio never blocks entering a match.
 enum LoaderState {
+  /// Fatal initialization or signaling error; waiting for user retry/reload.
   ERROR,
+
+  /// Waiting for the local Peer/WebRTC client to open a connection to the
+  /// signaling server.
   WEB_RTC_INIT,
+
+  /// Connected to the signaling server; waiting for the initial list of
+  /// online peer IDs.
   WAITING_FOR_PEER_DATA,
+
+  /// Attempting to establish a WebRTC data channel (direct ICE or TURN relay)
+  /// with at least one online peer before falling back to server asset loads.
   CONNECTING_TO_PEER,
-  // Loading images from server..
+
+  /// Downloading remaining game/sprite PNG assets from the HTTP server.
   LOADING_SERVER,
+
+  /// Downloading remaining game/sprite PNG assets P2P from connected peers
+  /// (falls back to [LOADING_SERVER] if transfer speed is too slow).
   LOADING_OTHER_CLIENT,
 
+  /// Probing connected peers (`GameState` / pings) to discover whether an
+  /// active match and acting commander already exist to join.
   FINDING_SERVER,
+
+  /// Waiting for the acting commander to accept our `connectToGame` handshake
+  /// (or reject if the match is full/already ended).
   CONNECTING_TO_GAME,
+
+  /// Waiting for the player to enter a display name (`localStorage['playerName']`).
   WAITING_FOR_NAME,
+
+  /// Waiting for the player to pick their fighter (`localStorage['playerSprite']`)
+  /// while WebRTC/peer/image loading continues in the background banner below.
   PLAYER_SELECT,
+
+  /// No active match found; waiting for the host player to pick a map.
   WORLD_SELECT,
+
+  /// Waiting for the host's selected map image or procedural seed to load.
   WORLD_LOADING,
 
+  /// Downloading the active world map/gamestate snapshot from the commander.
   LOADING_GAMESTATE,
-  LOADING_ENTERING_GAME, // Waiting to enter game.
 
-  // End states.
-  COMPUTING_BYTE_WORLD, // World is being computed.
-  LOADING_AS_CLIENT_COMPLETED, // Client ready start game.
-  LOADED_AS_SERVER, // Server ready to start game.
+  /// Waiting for the commander to confirm our `sendClientEnter` so
+  /// `PlayerInfoProto.inGame` becomes true.
+  LOADING_ENTERING_GAME,
+
+  /// Stepping [ByteWorld] terrain/bedrock collision grid computation across
+  /// frames until `byteWorldReady()` is true.
+  COMPUTING_BYTE_WORLD,
+
+  /// Joiner has loaded the world and been marked `inGame`; ready to start loop.
+  LOADING_AS_CLIENT_COMPLETED,
+
+  /// Host has loaded and computed the selected world; ready to start server loop.
+  LOADED_AS_SERVER,
 }
 
 // What is a reasonable transfer speed when loading from other clients?
@@ -74,6 +116,7 @@ class Loader {
   final List<Object> bufferedByteWorldOps = [];
   List<dynamic>? _pendingSeedLogOps;
   bool _loadedViaSeedLog = false;
+  bool _startedServerImageLoad = false;
 
   // How many samples we have that indicates a slow data transfer.
   int _slowDownloadRateSamples = 0;
@@ -167,6 +210,11 @@ class Loader {
       _tickImagesLoad(duration);
       return;
     }
+    if (!_imageIndex.playerResourcesLoaded() &&
+        !_imageIndex.imagesIndexed() &&
+        !_localStorage.containsKey('playerSprite')) {
+      _imageIndex.loadCachedImages();
+    }
     if (_imageIndex.playerResourcesLoaded() && !_localStorage.containsKey('playerSprite')) {
       final bool entering = _currentState != LoaderState.PLAYER_SELECT;
       if (entering) {
@@ -187,10 +235,37 @@ class Loader {
         bgMessage = _currentMessage;
         bgProgress = _computeLoadingProgress();
         bgError = _currentState == LoaderState.ERROR;
+        _playerWorldSelector.stillFindingGame = !bgError;
       } else {
         _backgroundLoadState = null;
-        // As soon as all images are loaded, start probing peers for active games.
-        _network.findActiveGameConnection();
+        if (_peerWrapper.getLastError() != null) {
+          bgMessage = "ERROR: ${_peerWrapper.getLastError()}";
+          bgError = true;
+          _playerWorldSelector.stillFindingGame = false;
+        } else if (!_network.findActiveGameConnection()) {
+          // Keep showing the bottom loader banner while probing peers for a game
+          // instead of briefly flashing "CREATE NEW GAME".
+          _playerWorldSelector.stillFindingGame = true;
+          if (!_peerWrapper.connectedToServer()) {
+            bgMessage = "Connecting to signaling server...";
+          } else if (!_peerWrapper.hasReceivedActiveIds()) {
+            bgMessage = "Connected! Checking who is online...";
+          } else {
+            int connectionCount = 0;
+            int connectionPongCount = 0;
+            for (ConnectionWrapper connection
+                in _network.safeActiveConnections().values) {
+              if (connection.initialPongReceived()) {
+                connectionPongCount++;
+              }
+              connectionCount++;
+            }
+            bgMessage =
+                "Finding game to join... $connectionPongCount/$connectionCount";
+          }
+        } else {
+          _playerWorldSelector.stillFindingGame = false;
+        }
       }
       if (entering) {
         setState(LoaderState.PLAYER_SELECT);
@@ -448,9 +523,11 @@ class Loader {
     // 1) Didn't find a client to load data from OR
     // 2) We're currently in the state of loading form other client.
     // But somehow the connection closed on us :(
-    if (!_imageIndex.imagesIndexed()
-        || _currentState == LoaderState.LOADING_OTHER_CLIENT) {
+    if (!_imageIndex.imagesIndexed() ||
+        _currentState == LoaderState.LOADING_OTHER_CLIENT ||
+        (!_startedServerImageLoad && !_imageIndex.finishedLoadingImages())) {
       // Load everythng from the server.
+      _startedServerImageLoad = true;
       _imageIndex.loadImagesFromServer();
     }
     setState(LoaderState.LOADING_SERVER,

@@ -298,5 +298,27 @@ void main() {
       await fakeImageFactory.completeAllImages();
       expect(index.loadedImages[imageId], isTrue);
     });
+
+    test('loadCachedImages restores cached player sprites without starting server fetches', () async {
+      index.verifyImageHashes = false;
+      final String nowMillis = DateTime.now().millisecondsSinceEpoch.toString();
+      for (final String name in PLAYER_SOURCES) {
+        localStorage['img$name'] = EMPTY_IMAGE_DATA_STRING;
+        localStorage['timg$name'] = nowMillis;
+      }
+
+      expect(index.imagesIndexed(), isFalse);
+      expect(index.playerResourcesLoaded(), isFalse);
+
+      index.loadCachedImages();
+      expect(index.imagesIndexed(), isTrue);
+
+      // Uncached non-player game images must NOT be started by loadCachedImages().
+      expect(index.imageIsLoading(index.getImageIdByName('weapon_icons.png')), isFalse);
+
+      await fakeImageFactory.completeAllImages();
+      expect(index.playerResourcesLoaded(), isTrue);
+      expect(index.finishedLoadingImages(), isFalse);
+    });
   });
 }

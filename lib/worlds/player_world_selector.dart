@@ -132,6 +132,11 @@ class PlayerWorldSelector {
   bool _forceCreateNewGame = false;
   bool _pushedWorldSelectHistory = false;
   bool get forceCreateNewGame => _forceCreateNewGame;
+
+  /// True while [Loader] is still probing signaling/peers for an active match
+  /// after images finish loading, hiding the "CREATE NEW GAME" button until
+  /// we know whether a joinable game exists.
+  bool stillFindingGame = false;
   HTMLDivElement? _nameOverlay = null;
   HTMLInputElement? _nameInput = null;
   HTMLButtonElement? _randomNameButton = null;
@@ -647,7 +652,7 @@ class PlayerWorldSelector {
         _commitPlayerSelection();
         _forceCreateNewGame = false;
         _network.world.connectToAllPeersInGameState();
-      } else if (_imageIndex.finishedLoadingImages()) {
+      } else if (_imageIndex.finishedLoadingImages() && !stillFindingGame) {
         createNewGameFromPlayerSelect();
       }
     } else if (_selectedWorldName == null) {
@@ -884,7 +889,7 @@ class PlayerWorldSelector {
   }
 
   void _drawPlayerSelectButtons(double fade) {
-    if (!_imageIndex.finishedLoadingImages()) {
+    if (!_imageIndex.finishedLoadingImages() || stillFindingGame) {
       _confirmButtonRect = null;
       _createNewGameButtonRect = null;
       return;

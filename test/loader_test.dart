@@ -376,11 +376,21 @@ void main() {
       tickAndAssertState(LoaderState.PLAYER_SELECT);
       verifyNever(mockNetwork.findActiveGameConnection());
 
-      // Once all images finish loading while still in PLAYER_SELECT, game probing starts.
+      // Once all images finish loading while still in PLAYER_SELECT, game probing starts
+      // and keeps stillFindingGame=true until findActiveGameConnection completes.
       when(mockImageIndex.finishedLoadingImages()).thenReturn(true);
       when(mockNetwork.findActiveGameConnection()).thenReturn(false);
+      when(mockNetwork.safeActiveConnections()).thenReturn({});
+      when(mockPeerWrapper.getLastError()).thenReturn(null);
+      when(mockPeerWrapper.connectedToServer()).thenReturn(true);
+      when(mockPeerWrapper.hasReceivedActiveIds()).thenReturn(true);
       tickAndAssertState(LoaderState.PLAYER_SELECT);
       verify(mockNetwork.findActiveGameConnection()).called(1);
+      verify(selector.stillFindingGame = true).called(2);
+
+      when(mockNetwork.findActiveGameConnection()).thenReturn(true);
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verify(selector.stillFindingGame = false).called(1);
 
       // Choosing "Create new game" skips remote game joining and opens WORLD_SELECT.
       localStorage['playerSprite'] = 'lion88.png';
@@ -414,6 +424,27 @@ void main() {
       when(mockPeerWrapper.connectionsExhausted()).thenReturn(true);
       tickAndAssertState(LoaderState.PLAYER_SELECT);
       verify(mockImageIndex.loadImagesFromServer()).called(1);
+    });
+
+    test('Cached player images trigger loadCachedImages immediately before signaling finishes', () {
+      localStorage['playerName'] = 'testPlayer';
+      localStorage.remove('playerSprite');
+      when(mockImageIndex.playerResourcesLoaded()).thenReturn(false);
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(false);
+      when(mockImageIndex.imagesIndexed()).thenReturn(false);
+      when(mockImageIndex.loadedImages).thenReturn({});
+      when(mockImageIndex.imagesLoadedString()).thenReturn('0/20');
+      when(mockPeerWrapper.connectedToServer()).thenReturn(false);
+      when(mockPeerWrapper.getLastError()).thenReturn(null);
+
+      // Before player images finish decoding, loadCachedImages() is triggered immediately.
+      tickAndAssertState(LoaderState.WEB_RTC_INIT);
+      verify(mockImageIndex.loadCachedImages()).called(1);
+
+      // Once cached player images finish decoding, Loader jumps straight to PLAYER_SELECT
+      // even though signaling is still not connected.
+      when(mockImageIndex.playerResourcesLoaded()).thenReturn(true);
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
     });
   });
 }

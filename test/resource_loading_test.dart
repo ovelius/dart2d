@@ -1,6 +1,7 @@
 library dart2d;
 
 import 'package:dart2d/res/imageindex.dart';
+import 'package:dart2d/res/sounds.dart';
 import 'package:test/test.dart';
 import 'lib/test_factories.dart';
 import 'lib/test_injector.dart';
@@ -123,6 +124,39 @@ void main() {
       }
       expect(loaderC.currentState(), equals(LoaderState.PLAYER_SELECT));
       expect(worldC.imageIndex().finishedLoadingImages(), isTrue);
+    });
+
+    test('Cached player images jump straight to PLAYER_SELECT before signaling and sounds never block', () async {
+      WormWorld world = await createTestWorld('fast',
+          signalPeerOpen: false,
+          completeLoader: false,
+          loadImages: false,
+          setPlayerImage: false,
+          selectMap: false,
+          initByteWorld: false);
+      TestLocalStorage storage = world.localStorage as TestLocalStorage;
+      for (String name in PLAYER_SOURCES) {
+        storage["img$name"] = EMPTY_IMAGE_DATA_STRING;
+        storage["timg$name"] =
+            new DateTime.now().millisecondsSinceEpoch.toString();
+      }
+      // Verify sounds are not loaded yet.
+      Sounds sounds = getIt<Sounds>();
+      expect(sounds.finishedLoadingSounds(), isFalse);
+
+      // Tick once before signaling opens -> cached player images restore immediately.
+      world.frameDraw();
+      FakeImageFactory fakeImageFactory =
+          world.imageIndex().imageFactory as FakeImageFactory;
+      await fakeImageFactory.completeAllImages();
+      world.frameDraw();
+
+      // Immediately in PLAYER_SELECT even though signaling is still disconnected
+      // and non-player game images + sounds have not finished loading!
+      expect(world.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(world.imageIndex().playerResourcesLoaded(), isTrue);
+      expect(world.imageIndex().finishedLoadingImages(), isFalse);
+      expect(sounds.finishedLoadingSounds(), isFalse);
     });
 
     test('Resource loading partial p2p', () async {

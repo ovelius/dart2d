@@ -494,6 +494,12 @@ class MockImageIndex extends _i1.Mock implements _i14.ImageIndex {
           as String);
 
   @override
+  void loadCachedImages() => super.noSuchMethod(
+    Invocation.method(#loadCachedImages, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   _i18.Future<dynamic> addSingleImage(
     String? imgName, [
     String? path = './img/',
@@ -5359,6 +5365,21 @@ class MockPlayerWorldSelector extends _i1.Mock
   @override
   set clearBackground(bool? _clearBackground) => super.noSuchMethod(
     Invocation.setter(#clearBackground, _clearBackground),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  bool get stillFindingGame =>
+      (super.noSuchMethod(
+            Invocation.getter(#stillFindingGame),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  set stillFindingGame(bool? _stillFindingGame) => super.noSuchMethod(
+    Invocation.setter(#stillFindingGame, _stillFindingGame),
     returnValueForMissingStub: null,
   );
 

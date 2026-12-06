@@ -782,7 +782,11 @@ class Network {
             return true;
           }
         }
-      } else if (peer.noMoreConnectionsAvailable()) {
+      } else if (peer.noMoreConnectionsAvailable() &&
+          // Don't conclude "no game found" while a peer DataChannel is still
+          // opening; otherwise PLAYER_SELECT briefly flashes "CREATE NEW GAME".
+          !peer.connections.values
+              .any((c) => !c.isClosedConnection() && !c.isActiveConnection())) {
         return true;
       } else {
         peer.autoConnectToPeers();

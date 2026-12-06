@@ -15,3 +15,4 @@ test\commander_election_test.dart: Commander election and split-brain resolution
 	
 	
 index.html
+remove the lens flare thing.

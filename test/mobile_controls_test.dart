@@ -596,20 +596,17 @@ void main() {
       final double canvasCenterX = getIt<WorldCanvas>().width * 0.5;
       final MobileControls joinerControls = getIt<MobileControls>();
 
-      // Before a joinable game is found, CREATE NEW GAME is centered and PLAY NOW! is hidden.
+      // Before signaling/peers finish probing, CREATE NEW GAME and PLAY NOW! are hidden
+      // while the loader probes for a game below the fighter grid.
       joiner.frameDraw(0.05);
       expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
       expect(selector.isPlayerConfirmEnabledForTest, isFalse);
       expect(selector.playButtonRectForTest, isNull);
-      expect(selector.playerConfirmSubtitleForTest, isNull);
-      expect(selector.createNewGameSubtitleForTest, isNull);
-      final Rectangle<double> soloCreateRect =
-          selector.createNewGameButtonRectForTest!;
-      expect(soloCreateRect.left + soloCreateRect.width * 0.5,
-          closeTo(canvasCenterX, 1.0));
+      expect(selector.createNewGameButtonRectForTest, isNull);
       expect(selector.playerSelected(), isFalse);
 
-      // Connect to peer 'a' (not a commander): CREATE NEW GAME stays centered.
+      // Connect to peer 'a' (not a commander): once probing completes with no game,
+      // CREATE NEW GAME is centered and PLAY NOW! remains hidden.
       await signalOpen(joiner, <String>['a']);
       for (int i = 0; i < 4; i++) {
         peerHost.frameDraw(0.05);
@@ -618,6 +615,11 @@ void main() {
       expect(selector.isPlayerConfirmEnabledForTest, isFalse);
       expect(selector.playButtonRectForTest, isNull);
       expect(selector.playerConfirmSubtitleForTest, isNull);
+      expect(selector.createNewGameSubtitleForTest, isNull);
+      final Rectangle<double> soloCreateRect =
+          selector.createNewGameButtonRectForTest!;
+      expect(soloCreateRect.left + soloCreateRect.width * 0.5,
+          closeTo(canvasCenterX, 1.0));
 
       // Once commander 'b' hosts an active game, PLAY NOW! is centered & larger while
       // CREATE NEW GAME becomes a smaller side option with "Coward!".
@@ -709,11 +711,34 @@ void main() {
       selector.maybeSelectPlayerOrMap();
       expect(selector.playerSelected(), isFalse);
 
-      // Once all images finish loading, action buttons appear.
+      // Once all images finish loading and signaling confirms no peers/games exist,
+      // action buttons appear.
       images.loadedImages[removedId] = savedImg;
       expect(images.finishedLoadingImages(), isTrue);
+      await signalOpen(joiner, <String>[]);
       joiner.frameDraw(0.05);
       expect(selector.createNewGameButtonRectForTest, isNotNull);
+    });
+
+    test('PlayerSelect hides Create New Game while a peer handshake is still opening', () async {
+      final WormWorld host = await createTestWorld('openHost');
+      host.startAsServer('host');
+
+      final WormWorld joiner = await createTestWorld(
+        'openJoiner',
+        signalPeerOpen: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final PlayerWorldSelector selector = joiner.loader.playerWorldSelector;
+      await signalOpen(joiner, <String>['openHost']);
+      // Before openHost responds with GameState or pong, CREATE NEW GAME must stay
+      // hidden (stillFindingGame=true) so it does not flash before PLAY NOW!.
+      joiner.frameDraw(0.01);
+      expect(selector.stillFindingGame, isTrue);
+      expect(selector.createNewGameButtonRectForTest, isNull);
     });
 
     test('Desktop (non-touch) renders mute button in game and toggles sound on click', () async {

@@ -249,6 +249,16 @@ class ImageIndex implements NetworkResourceStore {
     return data;
   }
 
+  /// Indexes images and immediately restores any non-expired entries from
+  /// `localStorage` so cached fighter avatars are available before WebRTC
+  /// signaling/peer discovery completes.
+  void loadCachedImages() {
+    if (!imagesIndexed()) {
+      _indexImages();
+    }
+    _loadFromCacheInLocalStorage();
+  }
+
   loadImagesFromServer() {
     log.info("Loading images from Server.");
     _indexImages();
