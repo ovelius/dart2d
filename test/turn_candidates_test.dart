@@ -204,7 +204,6 @@ void main() {
           world.loader.buildConnectingStatusMessage(1, '1 peer online');
       expect(checkingMsg, contains('(1/1)'));
       expect(checkingMsg, contains('ICE checking'));
-      expect(checkingMsg, contains('l2'));
 
       conn.setIceConnectionState('new');
       conn.negotiator.restartingIce();

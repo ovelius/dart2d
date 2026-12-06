@@ -31,10 +31,15 @@ class LocalPlayerSprite extends MovingSprite {
   static int MAX_HEALTH = 100;
   static int MAX_SHIELD = 200;
   static const double RESPAWN_TIME = 5.0;
+  static const double JOIN_SCORE_SCREEN_HOLD_SECONDS = 1.0;
+  static const double JOIN_SCORE_SCREEN_FADE_SECONDS = 0.5;
+  static const double JOIN_SCORE_SCREEN_SECONDS =
+      JOIN_SCORE_SCREEN_HOLD_SECONDS + JOIN_SCORE_SCREEN_FADE_SECONDS;
   static const double SPAWN_EFFECT_DURATION = 0.65;
   static const double AIM_SPEED = 2.8;
   static const MAX_SPEED = 500.0;
   double _platformCarryX = 0.0;
+  double joinScoreScreenRemaining = 0.0;
 
   static Map<String, int> _default_controls = {
     "Left": KeyCodeDart.A,
@@ -1009,6 +1014,9 @@ class LocalPlayerSprite extends MovingSprite {
     if (_floatingNoticeRemaining > 0.0) {
       _floatingNoticeRemaining =
           max(0.0, _floatingNoticeRemaining - duration);
+    }
+    if (joinScoreScreenRemaining > 0.0) {
+      joinScoreScreenRemaining = max(0.0, joinScoreScreenRemaining - duration);
     }
     final bool immobilized = !inGame() || isImmobilizedByShark();
     if (immobilized) {

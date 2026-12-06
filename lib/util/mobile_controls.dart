@@ -106,46 +106,26 @@ class MobileControls {
   void _layoutButtons() {
     final int shortSide = min(width, height);
     _buttonRadius = (shortSide * 0.095).round().clamp(30, 48);
-    final int fireRadius = (_buttonRadius * 1.08).round().clamp(32, 52);
+    final int fireRadius = (_buttonRadius * 1.06).round().clamp(32, 50);
     _soundButtonRadius = (_buttonRadius * 0.68).round().clamp(22, 32);
 
     final int edgeMargin = max(14, (_buttonRadius * 0.38).round());
-    final double step = _buttonRadius * 2.38;
+    final int gridStep = (_buttonRadius * 2.34).round();
 
-    final int rightEdgeX = max(_buttonRadius + edgeMargin,
+    final int rightColX = max(_buttonRadius + edgeMargin,
         width - edgeMargin - _buttonRadius);
-    final int bottomEdgeY = max(fireRadius + edgeMargin,
+    final int leftColX = max(fireRadius + edgeMargin, rightColX - gridStep);
+    final int bottomRowY = max(fireRadius + edgeMargin,
         height - edgeMargin - fireRadius);
+    final int topRowY = max(_buttonRadius + edgeMargin, bottomRowY - gridStep);
 
-    // Ergonomic bottom-right thumb arc:
-    // - FIRE (1): comfortable primary bottom-inner thumb resting spot
-    // - JUMP (0): outer-right arc button
-    // - ROPE (2): upper-inner arc button above FIRE
-    final Point<int> jumpPos = Point<int>(
-      rightEdgeX,
-      (bottomEdgeY - step * 0.78).round().clamp(
-          _buttonRadius + edgeMargin, height - _buttonRadius - edgeMargin),
-    );
-    final Point<int> firePos = Point<int>(
-      (rightEdgeX - step * 0.96).round().clamp(
-          fireRadius + edgeMargin, width - fireRadius - edgeMargin),
-      bottomEdgeY,
-    );
-    final Point<int> ropePos = Point<int>(
-      (rightEdgeX - step * 0.96).round().clamp(
-          _buttonRadius + edgeMargin, width - _buttonRadius - edgeMargin),
-      (bottomEdgeY - step * 1.16).round().clamp(
-          _buttonRadius + edgeMargin, height - _buttonRadius - edgeMargin),
-    );
-
-    // Top-right weapon badge / wheel trigger (away from left-thumb movement
-    // zone and top-left HUD message banners).
-    final int weaponPad = max(_buttonRadius, 36) + edgeMargin;
-    final Point<int> weaponPos = Point<int>(
-      (width - weaponPad).clamp(weaponPad, max(weaponPad, width - weaponPad)),
-      weaponPad.clamp(
-          _buttonRadius + 8, max(_buttonRadius + 8, height - _buttonRadius - 8)),
-    );
+    // Clean, aligned 2x2 bottom-right thumb grid:
+    //   [ROPE]   [JUMP]
+    //   [FIRE]  [WEAPON]
+    final Point<int> ropePos = Point<int>(leftColX, topRowY);
+    final Point<int> jumpPos = Point<int>(rightColX, topRowY);
+    final Point<int> firePos = Point<int>(leftColX, bottomRowY);
+    final Point<int> weaponPos = Point<int>(rightColX, bottomRowY);
 
     // Top-center sound mute/unmute & scoreboard pills (non-overlapping pair).
     final int soundY = (edgeMargin + _soundButtonRadius)
@@ -175,7 +155,7 @@ class MobileControls {
       _buttonRadius,
       fireRadius,
       _buttonRadius,
-      max(_buttonRadius, 38),
+      _buttonRadius,
       _soundButtonRadius,
       _soundButtonRadius,
       debugRadius,

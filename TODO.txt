@@ -1,7 +1,6 @@
-5) Safary iOS sounds are flaky?
-7) Full game restart flow.
-8) anonymous login flow signInAnonymously() to restrict firebase accesss.
-9) Exit menu from game.
+Safary iOS sounds are flaky?
+Full game restart flow.
+Exit menu from game.
 BlueBottle Pooper
 Fix ice restart in 1-1 with additional join during restart.
 Recap death action with score (also final score?)+ share
@@ -13,7 +12,6 @@ Powersave detect?
 Endless sharks
 Stuck connecting to game screen
 Spawn points - pick five.
-Move change weapon button
-Fps counter permanent
 Minimum free standing terrain
 Don't wait for connection if player sprites loaded, continue loadingbar with player sprites visible.
+In game chat.

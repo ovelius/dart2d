@@ -4213,6 +4213,22 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
           as _i2.Logger);
 
   @override
+  double get joinScoreScreenRemaining =>
+      (super.noSuchMethod(
+            Invocation.getter(#joinScoreScreenRemaining),
+            returnValue: 0.0,
+            returnValueForMissingStub: 0.0,
+          )
+          as double);
+
+  @override
+  set joinScoreScreenRemaining(double? _joinScoreScreenRemaining) =>
+      super.noSuchMethod(
+        Invocation.setter(#joinScoreScreenRemaining, _joinScoreScreenRemaining),
+        returnValueForMissingStub: null,
+      );
+
+  @override
   _i4.WormWorld get world =>
       (super.noSuchMethod(
             Invocation.getter(#world),

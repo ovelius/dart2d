@@ -1661,6 +1661,20 @@ class LoaderAnimation {
     ctx.restore();
   }
 
+  void drawStatusBanner(
+    CanvasRenderingContext2D ctx,
+    double w,
+    double h,
+    String message, {
+    double? progress,
+    bool isError = false,
+    double? bannerY,
+  }) {
+    final double scale = min(w / 1280.0, h / 720.0).clamp(0.48, 1.35);
+    _drawStatusBanner(ctx, w, h, scale, message, progress, isError,
+        bannerYOverride: bannerY);
+  }
+
   void _drawStatusBanner(
     CanvasRenderingContext2D ctx,
     double w,
@@ -1668,12 +1682,13 @@ class LoaderAnimation {
     double scale,
     String message,
     double? progress,
-    bool isError,
-  ) {
+    bool isError, {
+    double? bannerYOverride,
+  }) {
     final double fontSize = (20.0 * scale).clamp(14.0, 24.0);
     final double tipFontSize = (14.0 * scale).clamp(11.5, 16.5);
     final double centerX = w * 0.5;
-    final double bannerY = h * 0.70;
+    final double bannerY = bannerYOverride ?? h * 0.70;
 
     ctx.save();
     ctx.font =

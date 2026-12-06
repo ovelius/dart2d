@@ -353,6 +353,17 @@ void main() {
       // Error state renders cleanly.
       anim.draw(canvas.context2D, canvas.width, canvas.height,
           message: 'ERROR: Connection failed', sharkImage: shark, isError: true);
+
+      // Standalone status banner at custom bottom Y (used below fighters during PLAYER_SELECT).
+      anim.drawStatusBanner(canvas.context2D, canvas.width.toDouble(),
+          canvas.height.toDouble(), 'Loading images from server 4/20',
+          progress: 0.2, bannerY: canvas.height - 48.0);
+      anim.drawStatusBanner(canvas.context2D, canvas.width.toDouble(),
+          canvas.height.toDouble(), 'Connecting to signaling server...',
+          bannerY: canvas.height - 48.0);
+      anim.drawStatusBanner(canvas.context2D, canvas.width.toDouble(),
+          canvas.height.toDouble(), 'ERROR: Connection failed',
+          isError: true, bannerY: canvas.height - 48.0);
     });
 
     test('Player select pings for games once images finish and honors forceCreateNewGame', () {
@@ -376,6 +387,33 @@ void main() {
       when(selector.forceCreateNewGame).thenReturn(true);
       when(selector.selectedWorldName).thenReturn(null);
       tickAndAssertState(LoaderState.WORLD_SELECT);
+    });
+
+    test('Player select advances background connection and server loading while images are incomplete', () {
+      localStorage.remove('playerSprite');
+      localStorage['playerName'] = 'playerA';
+      when(mockImageIndex.playerResourcesLoaded()).thenReturn(true);
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(false);
+      when(mockImageIndex.imagesIndexed()).thenReturn(false);
+      when(mockImageIndex.loadedImages).thenReturn({});
+      when(mockImageIndex.imagesLoadedString()).thenReturn('0/20');
+      when(mockPeerWrapper.connectedToServer()).thenReturn(false);
+      when(mockPeerWrapper.getLastError()).thenReturn(null);
+      when(mockPeerWrapper.hasReceivedActiveIds()).thenReturn(false);
+      when(mockPeerWrapper.connectionsExhausted()).thenReturn(false);
+      when(mockNetwork.hasOpenConnection()).thenReturn(false);
+
+      // Still connecting to signaling server while user is already in PLAYER_SELECT.
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verifyNever(mockImageIndex.loadImagesFromServer());
+
+      // Once signaling/peers finish with no peers to download from, server image
+      // loading starts automatically in the background while staying in PLAYER_SELECT.
+      when(mockPeerWrapper.connectedToServer()).thenReturn(true);
+      when(mockPeerWrapper.hasReceivedActiveIds()).thenReturn(true);
+      when(mockPeerWrapper.connectionsExhausted()).thenReturn(true);
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verify(mockImageIndex.loadImagesFromServer()).called(1);
     });
   });
 }

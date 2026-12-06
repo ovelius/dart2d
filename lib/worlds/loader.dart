@@ -79,6 +79,7 @@ class Loader {
   int _slowDownloadRateSamples = 0;
 
   LoaderState _currentState = LoaderState.WEB_RTC_INIT;
+  LoaderState? _backgroundLoadState;
   bool _completed = false;
   double _nextClientConnectSendTime = 0.0;
   String? _activeJoinCommanderId = null;
@@ -168,21 +169,50 @@ class Loader {
     }
     if (_imageIndex.playerResourcesLoaded() && !_localStorage.containsKey('playerSprite')) {
       final bool entering = _currentState != LoaderState.PLAYER_SELECT;
-      setState(LoaderState.PLAYER_SELECT);
       if (entering) {
         _selectorCenterpieceFade = 1.0;
         _playerWorldSelector.startFadeIn();
+        _backgroundLoadState = _currentState;
       }
+      String? bgMessage;
+      double? bgProgress;
+      bool bgError = false;
       if (!_imageIndex.finishedLoadingImages()) {
-        // Continue loading other resources while waiting for playerSelect.
-        _tickImagesLoad(duration);
+        // Continue advancing connection & image loading while user picks a fighter.
+        if (_backgroundLoadState != null) {
+          _currentState = _backgroundLoadState!;
+        }
+        _advanceConnectionStage(duration);
+        _backgroundLoadState = _currentState;
+        bgMessage = _currentMessage;
+        bgProgress = _computeLoadingProgress();
+        bgError = _currentState == LoaderState.ERROR;
       } else {
+        _backgroundLoadState = null;
         // As soon as all images are loaded, start probing peers for active games.
         _network.findActiveGameConnection();
       }
+      if (entering) {
+        setState(LoaderState.PLAYER_SELECT);
+      } else {
+        _currentState = LoaderState.PLAYER_SELECT;
+        _currentMessage = _STATE_DESCRIPTIONS[LoaderState.PLAYER_SELECT]!;
+      }
       _drawSelectorWithBackdrop(duration);
+      if (bgMessage != null && bgMessage.isNotEmpty) {
+        _animation.drawStatusBanner(
+          _context,
+          _width.toDouble(),
+          _height.toDouble(),
+          bgMessage,
+          progress: bgProgress,
+          isError: bgError,
+          bannerY: _height - max(48.0, _height * 0.10),
+        );
+      }
       return;
     }
+    _backgroundLoadState = null;
     if (!_imageIndex.finishedLoadingImages()) {
       _selectorCenterpieceFade = 0.0;
       _advanceConnectionStage(duration);

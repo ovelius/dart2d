@@ -112,8 +112,12 @@ void main() {
         }
         final Point<int> weaponPos =
             controls.buttonLocation(MobileControls.WEAPON_SELECT_BUTTON);
+        final Point<int> firePos =
+            controls.buttonLocation(MobileControls.FIRE_BUTTON);
         expect(weaponPos.x, greaterThan(res.x * 0.70));
-        expect(weaponPos.y, lessThan(res.y * 0.40));
+        expect(weaponPos.y, greaterThan(res.y * 0.35));
+        expect((weaponPos.x - firePos.x).abs(),
+            lessThanOrEqualTo(controls.buttonRadius * 3));
 
         final Point<int> soundPos =
             controls.buttonLocation(MobileControls.SOUND_BUTTON);
@@ -673,6 +677,41 @@ void main() {
       expect(selector.playerSelected(), isFalse);
       joiner.frameDraw(0.05);
       expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+    });
+
+    test('PlayerSelect_HidesStartJoinButtonsWhileImagesStillLoading_AndRevealsOnFinish',
+        () async {
+      final WormWorld joiner = await createTestWorld(
+        'd',
+        signalPeerOpen: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final PlayerWorldSelector selector = joiner.loader.playerWorldSelector;
+      final images = joiner.imageIndex();
+
+      // Simulate a non-player image still loading while player sprites are ready.
+      final int removedId = images.loadedImages.keys.last;
+      final savedImg = images.loadedImages.remove(removedId)!;
+      expect(images.playerResourcesLoaded(), isTrue);
+      expect(images.finishedLoadingImages(), isFalse);
+
+      joiner.frameDraw(0.05);
+      expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(selector.playButtonRectForTest, isNull);
+      expect(selector.createNewGameButtonRectForTest, isNull);
+
+      // Confirming before images finish loading does not advance out of PLAYER_SELECT.
+      selector.maybeSelectPlayerOrMap();
+      expect(selector.playerSelected(), isFalse);
+
+      // Once all images finish loading, action buttons appear.
+      images.loadedImages[removedId] = savedImg;
+      expect(images.finishedLoadingImages(), isTrue);
+      joiner.frameDraw(0.05);
+      expect(selector.createNewGameButtonRectForTest, isNotNull);
     });
   });
 }

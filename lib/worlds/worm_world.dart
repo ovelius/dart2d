@@ -820,6 +820,8 @@ class WormWorld extends World {
         position,
         0);
     playerSprite!.networkId = spriteId;
+    playerSprite!.joinScoreScreenRemaining =
+        LocalPlayerSprite.JOIN_SCORE_SCREEN_SECONDS;
     _adjustPlayerSprite();
     addSprite(playerSprite!);
   }
@@ -1203,6 +1205,19 @@ class WormWorld extends World {
   }
 
   void drawFpsCounters() {
+    // Always draw a discrete FPS readout in the top-left corner.
+    _canvas.save();
+    _canvas.font = '600 11px monospace';
+    _canvas.textAlign = 'left';
+    _canvas.textBaseline = 'top';
+    _canvas.strokeStyle = 'rgba(0, 0, 0, 0.45)'.toJS;
+    _canvas.lineWidth = 2.0;
+    _canvas.fillStyle = 'rgba(255, 255, 255, 0.58)'.toJS;
+    final String discreteFps = '${_drawFps.fps().round()} fps';
+    _canvas.strokeText(discreteFps, 8, 6);
+    _canvas.fillText(discreteFps, 8, 6);
+    _canvas.restore();
+
     if (localKeyState.debug) {
       final font = _canvas.font;
       final List<String> lines = [

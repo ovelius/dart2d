@@ -596,6 +596,24 @@ void drawKilledView(CanvasRenderingContext2D context,
     int width, int height,
     LocalPlayerSprite player, SpriteIndex spriteIndex, ImageIndex imageIndex) {
 
+  if (player.info.deaths == 0 && player.killer == null) {
+    // Starting a new game: never show the scorescreen.
+    // Joining an existing game: show for 1.0s then fade out over 0.5s.
+    if (player.joinScoreScreenRemaining <= 0.0) {
+      return;
+    }
+    final double fadeAlpha = (player.joinScoreScreenRemaining /
+            LocalPlayerSprite.JOIN_SCORE_SCREEN_FADE_SECONDS)
+        .clamp(0.0, 1.0);
+    context.save();
+    context.globalAlpha = fadeAlpha;
+    context.fillStyle = "rgb(0, 0, 0, 0.65)".toJS;
+    context.fillRect(0, 0, width, height);
+    drawPlayerStats(context, world, width, height, spriteIndex, imageIndex, false, false);
+    context.restore();
+    return;
+  }
+
   if (player.inGame()) {
     return;
   }

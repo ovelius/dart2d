@@ -138,6 +138,7 @@
   <script src="https://apis.google.com/js/client.js"></script>
   <script src="https://apis.google.com/js/platform.js"></script>
   <script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-database-compat.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -186,30 +187,54 @@
   <script type="text/javascript">
 
 
+    var _firebaseAuthPromise = null;
+
+    function ensureFirebaseAuth() {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      if (firebase.auth().currentUser) {
+        return Promise.resolve(firebase.auth().currentUser);
+      }
+      if (!_firebaseAuthPromise) {
+        _firebaseAuthPromise = firebase.auth().signInAnonymously().catch(function (err) {
+          // A user is required to allow acces to the messaging database. 
+          // No secrets here though.
+          _firebaseAuthPromise = null;
+          console.error('Firebase anonymous sign-in failed:', err);
+          throw err;
+        });
+      }
+      return _firebaseAuthPromise;
+    }
+
     function sendSignalingMessage(src, dst, type, payload) {
-      firebase.database().ref('/messages/' + dst).child(src).set({
-        src: src,
-        dst: dst,
-        type: type,
-        payload: payload,
+      ensureFirebaseAuth().then(function () {
+        firebase.database().ref('/messages/' + dst).child(src).set({
+          src: src,
+          dst: dst,
+          type: type,
+          payload: payload,
+        });
       });
     }
 
     function setFireBaseConnection(online) {
-      if (online) {
-        firebase.database().goOnline();
-      } else {
-        firebase.database().goOffline();
-      }
+      ensureFirebaseAuth().then(function () {
+        if (online) {
+          firebase.database().goOnline();
+        } else {
+          firebase.database().goOffline();
+        }
+      });
     }
 
     var _statusRef = null;
     var _statusAddedListener = null;
+    var _peerListenerEnabled = false;
 
     function setFirebasePeerListener(enabled, peerAddedCallback) {
-      if (!firebase.apps.length) {
-        return;
-      }
+      _peerListenerEnabled = !!enabled;
       if (!enabled) {
         if (_statusRef && _statusAddedListener) {
           _statusRef.off('child_added', _statusAddedListener);
@@ -220,49 +245,53 @@
       if (_statusAddedListener) {
         return;
       }
-      _statusRef = firebase.database().ref('/status/');
-      _statusAddedListener = (snapshot) => {
-        if (snapshot && snapshot.key) {
-          peerAddedCallback(snapshot.key);
+      ensureFirebaseAuth().then(function () {
+        if (!_peerListenerEnabled || _statusAddedListener) {
+          return;
         }
-      };
-      _statusRef.on('child_added', _statusAddedListener);
+        _statusRef = firebase.database().ref('/status/');
+        _statusAddedListener = (snapshot) => {
+          if (snapshot && snapshot.key) {
+            peerAddedCallback(snapshot.key);
+          }
+        };
+        _statusRef.on('child_added', _statusAddedListener);
+      });
     }
 
     function openFirebaseChannel(selfId, existingPeersCallback, messageCallback) {
-      if (!firebase.apps.length) {
-        firebase.initializeApp(firebaseConfig);
-      }
-      var isOnlineForDatabase = {
-        state: 'online',
-        last_changed: firebase.database.ServerValue.TIMESTAMP,
-      };
-      var userStatusDatabaseRef = firebase.database().ref('/status/' + selfId);
-      var userMessagesDatabaseRef = firebase.database().ref('/messages/' + selfId);
-      firebase.database().ref('.info/connected').on('value', function (snapshot) {
-        // If we're not currently connected, don't do anything.
-        if (snapshot.val() == false) {
-          return;
+      ensureFirebaseAuth().then(function () {
+        var isOnlineForDatabase = {
+          state: 'online',
+          last_changed: firebase.database.ServerValue.TIMESTAMP,
         };
-        userStatusDatabaseRef.onDisconnect().remove().then(function () {
-          userStatusDatabaseRef.set(isOnlineForDatabase);
+        var userStatusDatabaseRef = firebase.database().ref('/status/' + selfId);
+        var userMessagesDatabaseRef = firebase.database().ref('/messages/' + selfId);
+        firebase.database().ref('.info/connected').on('value', function (snapshot) {
+          // If we're not currently connected, don't do anything.
+          if (snapshot.val() == false) {
+            return;
+          };
+          userStatusDatabaseRef.onDisconnect().remove().then(function () {
+            userStatusDatabaseRef.set(isOnlineForDatabase);
+          });
+          userMessagesDatabaseRef.onDisconnect().remove();
         });
-        userMessagesDatabaseRef.onDisconnect().remove();
-      });
 
-      userMessagesDatabaseRef.on('child_added', (data) => {
-        messageCallback(JSON.stringify(data.val()));
-        data.ref.remove();
-      });
-
-      firebase.database().ref('/status/').once('value', (snapshot) => {
-        activePeers = [];
-        snapshot.forEach((childSnapshot) => {
-          var childKey = childSnapshot.key;
-          var childData = childSnapshot.val();
-          activePeers.push({ id: childSnapshot.key });
+        userMessagesDatabaseRef.on('child_added', (data) => {
+          messageCallback(JSON.stringify(data.val()));
+          data.ref.remove();
         });
-        existingPeersCallback(JSON.stringify(activePeers));
+
+        firebase.database().ref('/status/').once('value', (snapshot) => {
+          activePeers = [];
+          snapshot.forEach((childSnapshot) => {
+            var childKey = childSnapshot.key;
+            var childData = childSnapshot.val();
+            activePeers.push({ id: childSnapshot.key });
+          });
+          existingPeersCallback(JSON.stringify(activePeers));
+        });
       });
     }
 

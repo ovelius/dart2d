@@ -884,6 +884,11 @@ class PlayerWorldSelector {
   }
 
   void _drawPlayerSelectButtons(double fade) {
+    if (!_imageIndex.finishedLoadingImages()) {
+      _confirmButtonRect = null;
+      _createNewGameButtonRect = null;
+      return;
+    }
     final bool canJoin = _canJoinGameFromPlayerSelect();
     const String createLabel = "CREATE NEW GAME";
     final double bottomPad = max(10.0, _height * 0.03);
