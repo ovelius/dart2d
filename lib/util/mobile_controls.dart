@@ -205,12 +205,42 @@ class MobileControls {
     return _hitTestButton(x, y) != -1;
   }
 
+  bool _isInGame() {
+    if (_botNameIfEnabled.isNotEmpty) {
+      return false;
+    }
+    try {
+      final PlayerInfoProto? selfInfo = _selfPlayerInfoProvider.getSelfInfo();
+      return selfInfo != null && selfInfo.inGame;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool isSoundButtonHit(int x, int y) {
+    if (!_isInGame() || SOUND_BUTTON >= _buttons.length) {
+      return false;
+    }
+    final Point<int> btn = _buttons[SOUND_BUTTON];
+    final double hitR = _buttonRadii[SOUND_BUTTON] * 1.15;
+    final double dx = (x - btn.x).toDouble();
+    final double dy = (y - btn.y).toDouble();
+    return dx * dx + dy * dy <= hitR * hitR;
+  }
+
+  /// Toggles mute when the user clicks the sound button on desktop.
+  bool handleSoundButtonClick(int x, int y) {
+    if (!isSoundButtonHit(x, y)) {
+      return false;
+    }
+    sounds.soundEnabled = !sounds.soundEnabled;
+    log.info("Sound enabled ${sounds.soundEnabled}");
+    return true;
+  }
+
   draw(double duration) {
     if (_botNameIfEnabled.isNotEmpty) {
       _bot.tick(duration);
-      return;
-    }
-    if (!_isTouchSupported) {
       return;
     }
     try {
@@ -230,6 +260,13 @@ class MobileControls {
       if (_touchIdToButtonDown.isNotEmpty) {
         releaseAllTouches();
       }
+      return;
+    }
+
+    if (!_isTouchSupported) {
+      _canvas.save();
+      _drawSoundButton();
+      _canvas.restore();
       return;
     }
 

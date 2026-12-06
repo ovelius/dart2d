@@ -2416,6 +2416,15 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   );
 
   @override
+  ({double pan, double volume}) positionalAudioParams(_i8.Vec2? location) =>
+      (super.noSuchMethod(
+            Invocation.method(#positionalAudioParams, [location]),
+            returnValue: (pan: 0.0, volume: 0.0),
+            returnValueForMissingStub: (pan: 0.0, volume: 0.0),
+          )
+          as ({double pan, double volume}));
+
+  @override
   void playSoundAtPosition(
     _i8.Vec2? location,
     _i20.Sound? sound, {

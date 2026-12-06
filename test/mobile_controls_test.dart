@@ -715,5 +715,30 @@ void main() {
       joiner.frameDraw(0.05);
       expect(selector.createNewGameButtonRectForTest, isNotNull);
     });
+
+    test('Desktop (non-touch) renders mute button in game and toggles sound on click', () async {
+      final WormWorld world = await createTestWorld('desk1');
+      world.startAsServer('desktopPlayer');
+      for (int i = 0; i < 6; i++) {
+        world.frameDraw(0.2);
+      }
+
+      final MobileControls controls = getIt<MobileControls>();
+      controls.setTouchSupported(false);
+      expect(controls.isTouchSupported, isFalse);
+
+      // Should draw the mute button cleanly without throwing.
+      controls.draw(0.016);
+
+      final Point<int> soundPos =
+          controls.buttonLocation(MobileControls.SOUND_BUTTON);
+      expect(controls.sounds.soundEnabled, isTrue);
+      expect(controls.handleSoundButtonClick(soundPos.x, soundPos.y), isTrue);
+      expect(controls.sounds.soundEnabled, isFalse);
+      expect(controls.handleSoundButtonClick(soundPos.x, soundPos.y), isTrue);
+      expect(controls.sounds.soundEnabled, isTrue);
+      expect(controls.handleSoundButtonClick(0, 0), isFalse);
+      expect(controls.isTouchSupported, isFalse);
+    });
   });
 }

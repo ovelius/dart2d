@@ -153,18 +153,21 @@ class Sounds implements NetworkResourceStore {
   }
 
   Future playSound(Sound sound,
-      {double volume = 1.0, bool multiPlay = false, String? playId = null}) {
+      {double volume = 1.0,
+      bool multiPlay = false,
+      String? playId = null,
+      double pan = 0.0}) {
     if (!soundEnabled) return Future.value(null);
 
     final AudioBuffer? buffer = _audioBuffers[sound.url];
     final AudioContext? ctx = buffer != null ? _ensureAudioContext() : null;
     if (buffer != null && ctx != null) {
       _playWebAudioBuffer(sound, buffer, ctx,
-          volume: volume, multiPlay: multiPlay, playId: playId);
+          volume: volume, multiPlay: multiPlay, playId: playId, pan: pan);
       return Future.value(null);
     }
 
-    HTMLAudioElement? audioElement = _getSound(sound, multiPlay);
+    HTMLAudioElement? audioElement = _getSound(sound, multiPlay || playId != null);
     if (audioElement != null) {
       if (playId != null) {
         stopPlayId(playId);
@@ -182,9 +185,10 @@ class Sounds implements NetworkResourceStore {
     required double volume,
     required bool multiPlay,
     required String? playId,
+    double pan = 0.0,
   }) {
     unlockAudio();
-    if (!multiPlay) {
+    if (!multiPlay && playId == null) {
       final AudioBufferSourceNode? prev = _singleChannelSources.remove(sound.url);
       if (prev != null) {
         try {
@@ -200,8 +204,16 @@ class Sounds implements NetworkResourceStore {
     final GainNode gain = ctx.createGain();
     gain.gain.value = volume.clamp(0.0, 1.0);
     source.connect(gain);
-    gain.connect(ctx.destination);
-    if (!multiPlay) {
+    final double clampedPan = pan.clamp(-1.0, 1.0);
+    if (clampedPan.abs() > 0.01) {
+      final StereoPannerNode panner = ctx.createStereoPanner();
+      panner.pan.value = clampedPan;
+      gain.connect(panner);
+      panner.connect(ctx.destination);
+    } else {
+      gain.connect(ctx.destination);
+    }
+    if (!multiPlay && playId == null) {
       _singleChannelSources[sound.url] = source;
     }
     if (playId != null) {

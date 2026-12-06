@@ -1521,5 +1521,35 @@ void main() {
               target, new Vec2(200.0 + outsideOffset, 200.0), radius, maxDamage),
           equals(0));
     });
+
+    test('Positional audio uses centerPoint, smooth rolloff, stereo pan, and camera fallback', () async {
+      final WormWorld world = await createTestWorld('pos1');
+      world.startAsServer('name1');
+      world.frameDraw(0.6);
+      final LocalPlayerSprite player = world.playerSprite!;
+      final Vec2 listener = player.centerPoint();
+
+      // Within full-volume core -> volume 1.0, centered pan 0.0.
+      final near = world.positionalAudioParams(listener.add(new Vec2(50.0, 0.0)));
+      expect(near.volume, equals(1.0));
+      expect(near.pan, greaterThan(0.0));
+
+      // Left vs right stereo panning.
+      final left = world.positionalAudioParams(listener.add(new Vec2(-400.0, 0.0)));
+      final right = world.positionalAudioParams(listener.add(new Vec2(400.0, 0.0)));
+      expect(left.pan, lessThan(0.0));
+      expect(right.pan, greaterThan(0.0));
+      expect(left.volume, greaterThan(0.4));
+
+      // Beyond max hearing radius -> 0.0 volume.
+      final far = world.positionalAudioParams(
+          listener.add(new Vec2(WormWorld.SOUND_MAX_HEARING_RADIUS + 50.0, 0.0)));
+      expect(far.volume, equals(0.0));
+
+      // Dead / spectating fallback (playerSprite == null) still hears from camera center.
+      world.playerSprite = null;
+      final spectatorNear = world.positionalAudioParams(listener);
+      expect(spectatorNear.volume, greaterThan(0.0));
+    });
   });
 }

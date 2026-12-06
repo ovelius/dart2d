@@ -173,6 +173,10 @@ void init() {
           controls.touchDown(-99, pt.x, pt.y);
           controls.touchUp(-99);
           controls.setTouchSupported(wasTouch);
+        } else {
+          final MouseEvent m = ev as MouseEvent;
+          final Point<int> pt = clientCoordsToCanvasPoint(m.clientX, m.clientY);
+          controls.handleSoundButtonClick(pt.x, pt.y);
         }
       }).toJS);
   window.addEventListener(

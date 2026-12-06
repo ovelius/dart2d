@@ -784,25 +784,57 @@ class WormWorld extends World {
     return true;
   }
 
+  static const double SOUND_FULL_VOLUME_RADIUS = 150.0;
+  static const double SOUND_MAX_HEARING_RADIUS = 1400.0;
+
   void playSound(Sound sound,{double volume = 1.0, bool multiPlay = false, String? playId = null}) {
     _sounds.playSound(sound, volume:volume, multiPlay:multiPlay, playId:playId);
   }
 
   void playSoundAtSprite(Sprite sprite, Sound sound, {multiPlay = false, playSpriteId = false}) {
+    final String? playId = playSpriteId
+        ? (sprite.networkId != null
+            ? 'sprite:${sprite.networkId}'
+            : 'identity:${identityHashCode(sprite)}')
+        : null;
     playSoundAtPosition(
-        sprite.position,
+        sprite.centerPoint(),
         sound,
-        multiPlay: multiPlay,
-        playId: playSpriteId ? sprite.networkId.toString() : null);
+        multiPlay: multiPlay || playSpriteId,
+        playId: playId);
+  }
+
+  ({double volume, double pan}) positionalAudioParams(Vec2 location) {
+    final Vec2? listener = playerSprite != null
+        ? playerSprite!.centerPoint()
+        : (byteWorld.byteWorldReady() || _cameraCenter.x != 0.0 || _cameraCenter.y != 0.0
+            ? _cameraCenter
+            : null);
+    if (listener == null) {
+      return (volume: 0.0, pan: 0.0);
+    }
+    final double distance = (location.subtract(listener)).sum();
+    double volume;
+    if (distance <= SOUND_FULL_VOLUME_RADIUS) {
+      volume = 1.0;
+    } else if (distance >= SOUND_MAX_HEARING_RADIUS) {
+      volume = 0.0;
+    } else {
+      final double t = ((distance - SOUND_FULL_VOLUME_RADIUS) /
+              (SOUND_MAX_HEARING_RADIUS - SOUND_FULL_VOLUME_RADIUS))
+          .clamp(0.0, 1.0);
+      volume = (1.0 - t) * (1.0 - t * 0.45);
+    }
+    final double halfW = max(1.0, (_width > 0 ? _width : 800) * 0.5 / _cameraZoom);
+    final double pan = ((location.x - listener.x) / halfW).clamp(-0.85, 0.85);
+    return (volume: volume, pan: pan);
   }
 
   void playSoundAtPosition(Vec2 location, Sound sound, {bool multiPlay = false, String? playId = null}) {
-    if (playerSprite != null) {
-      double distance = (location.subtract(playerSprite!.position)).sum();
-      double volume = 1.0 - (distance / 1000.0);
-      if (volume > 0.01) {
-        playSound(sound, volume: volume, multiPlay: multiPlay, playId: playId);
-      }
+    final ({double volume, double pan}) params = positionalAudioParams(location);
+    if (params.volume > 0.01) {
+      _sounds.playSound(sound,
+          volume: params.volume, multiPlay: multiPlay, playId: playId, pan: params.pan);
     }
   }
 
@@ -1202,7 +1234,7 @@ class WormWorld extends World {
 
   void addSprite(Sprite sprite) {
     if (sprite.spawn_sound != null) {
-      playSoundAtSprite(sprite, sprite.spawn_sound!);
+      playSoundAtSprite(sprite, sprite.spawn_sound!, multiPlay: true);
     }
     spriteIndex.addSprite(sprite);
   }

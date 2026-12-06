@@ -78,4 +78,21 @@ void main() {
     // Got paused.
     expect(fakeSoundFactory.getAudioElements(Sound.BUZZ)![0].paused, isTrue);
   });
+
+  test('distinctPlayIds_doNotCutEachOtherOff', () async {
+    sounds.preloadSounds();
+    await fakeSoundFactory.loadAllAudio();
+
+    await sounds.playSound(Sound.SNAKE_CLOUD_LOOP, playId: "sprite:1", pan: -0.5);
+    await sounds.playSound(Sound.SNAKE_CLOUD_LOOP, playId: "sprite:2", pan: 0.5);
+
+    final elements = fakeSoundFactory.getAudioElements(Sound.SNAKE_CLOUD_LOOP)!;
+    expect(elements.length, 2);
+    expect(elements[0].paused, isFalse);
+    expect(elements[1].paused, isFalse);
+
+    sounds.stopPlayId("sprite:1");
+    expect(elements[0].paused, isTrue);
+    expect(elements[1].paused, isFalse);
+  });
 }
