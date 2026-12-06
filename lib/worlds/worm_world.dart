@@ -838,7 +838,7 @@ class WormWorld extends World {
     network().gameState.updateWithLocalKeyState(info.connectionId, localKeyState);
     playerSprite = new LocalPlayerSprite(
         this, _imageIndex, _mobileControls, info,
-        byteWorld.randomNotSolidPoint(LocalPlayerSprite.DEFAULT_PLAYER_SIZE),
+        findPlayerSpawnPoint(this, LocalPlayerSprite.DEFAULT_PLAYER_SIZE),
         0);
     playerSprite!.networkId = id;
     playerSprite!.spawnIn = 1.0;

@@ -1,12 +1,14 @@
 import 'dart:js_interop';
 
 import 'package:dart2d/net/state_updates.pb.dart';
+import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:logging/logging.dart' show Logger, Level, LogRecord;
 import 'package:dart2d/net/connection.dart';
 import 'package:web/web.dart';
 import 'worm_world.dart';
+import 'spawn_point_selector.dart';
 import 'dart:math';
 import 'package:dart2d/res/imageindex.dart';
 
@@ -589,6 +591,11 @@ void drawWinView(CanvasRenderingContext2D context,
         killerSprite.size.x * 2, killerSprite.size.y * 2);
   }
   context.restore();
+}
+
+/// Selects a spawn position for a player sprite of [playerSize] in [world].
+Vec2 findPlayerSpawnPoint(WormWorld world, [Vec2? playerSize]) {
+  return SpawnPointSelector.findForWorld(world, playerSize);
 }
 
 void drawKilledView(CanvasRenderingContext2D context,

@@ -11,3 +11,4 @@ export 'worm_world.dart';
 export 'powerup_manager.dart';
 export 'world_themes.dart';
 export 'world_generator.dart';
+export 'spawn_point_selector.dart';

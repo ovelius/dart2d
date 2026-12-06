@@ -7,6 +7,7 @@ import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/util/gamestate.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/worlds/worm_world.dart';
+import 'package:dart2d/worlds/world_util.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/worlds/byteworld.dart';
 
@@ -165,8 +166,8 @@ class WorldListener {
         existingSprite.networkType = NetworkType.REMOTE_FORWARD;
         existingSprite.ownerId = connection.id;
       } else {
-        position =
-            _byteWorld.randomNotSolidPoint(LocalPlayerSprite.DEFAULT_PLAYER_SIZE);
+        position = findPlayerSpawnPoint(
+            _world, LocalPlayerSprite.DEFAULT_PLAYER_SIZE);
         LocalPlayerSprite sprite = new LocalPlayerSprite(
             _world, _world.imageIndex(), _mobileControls, existingInfo, position, spriteIndex);
         _world.adjustPlayerSprite(sprite, spriteIndex);
@@ -212,7 +213,8 @@ class WorldListener {
       ..spriteId = spriteId;
     _network.gameState.addPlayerInfo(info);
 
-    Vec2 position = _byteWorld.randomNotSolidPoint(LocalPlayerSprite.DEFAULT_PLAYER_SIZE);
+    Vec2 position =
+        findPlayerSpawnPoint(_world, LocalPlayerSprite.DEFAULT_PLAYER_SIZE);
 
     LocalPlayerSprite sprite = new LocalPlayerSprite(_world, _world.imageIndex(), _mobileControls, info, position, spriteIndex);
     _world.adjustPlayerSprite(sprite, spriteIndex);
