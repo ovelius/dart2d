@@ -413,7 +413,24 @@ void main() {
       expect(worldA.network().getGameState().isInGame("c"), isTrue);
       expect(worldC.network().getGameState().isInGame("c"), isTrue);
 
-      // Now if C truly leaves (A-C drops), commander prunes C once unreachable.
+      // Now if C truly leaves (both A-C and any healed B-C drop and can no
+      // longer reconnect), commander prunes C once unreachable from all peers.
+      final TestConnectionFactory connectionFactory =
+          getIt<ConnectionFactory>() as TestConnectionFactory;
+      connectionFactory
+          .failConnection('b', 'c', closeImmediately: true)
+          .failConnection('c', 'b', closeImmediately: true)
+          .failConnection('a', 'c', closeImmediately: true)
+          .failConnection('c', 'a', closeImmediately: true);
+      worldB.network().peer.connections['c']?.close('real disconnect');
+      worldB.network().peer.removeClosedConnection('c');
+      worldC.network().peer.connections['b']?.close('real disconnect');
+      worldC.network().peer.removeClosedConnection('b');
+      // Let B report its dropped C link to commander A before A-C drops.
+      for (int i = 0; i < 4; i++) {
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
       worldA.network().peer.connections['c']?.close('real disconnect');
       worldA.network().peer.removeClosedConnection('c');
 

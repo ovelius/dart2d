@@ -3697,24 +3697,22 @@ class DartImpactEffect extends MovingSprite {
       context.rotate(impactAngle + wobble);
       bool drewImg = false;
       if (dartImageId >= 0) {
-        try {
-          HTMLImageElement img = world.imageIndex().getImageById(dartImageId);
-          if (img.width > 0 && img.height > 0) {
-            // Draw dart anchored at its right-hand tip (x = 0).
-            context.drawImage(
-              img,
-              0,
-              0,
-              img.width,
-              img.height,
-              -dartSize.x,
-              -dartSize.y / 2.0,
-              dartSize.x,
-              dartSize.y,
-            );
-            drewImg = true;
-          }
-        } catch (_) {}
+        HTMLImageElement img = world.imageIndex().getImageById(dartImageId);
+        if (img.width > 0 && img.height > 0) {
+          // Draw dart anchored at its right-hand tip (x = 0).
+          context.drawImage(
+            img,
+            0,
+            0,
+            img.width,
+            img.height,
+            -dartSize.x,
+            -dartSize.y / 2.0,
+            dartSize.x,
+            dartSize.y,
+          );
+          drewImg = true;
+        }
       }
       if (!drewImg) {
         context.strokeStyle = "#d9dee6".toJS;

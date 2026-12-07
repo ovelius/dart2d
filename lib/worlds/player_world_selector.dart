@@ -199,10 +199,8 @@ class PlayerWorldSelector {
     _keyState.registerListener(KeyCodeDart.SPACE, maybeSelectPlayerOrMap);
     _keyState.registerListener(KeyCodeDart.ENTER, maybeSelectPlayerOrMap);
     _keyState.registerListener(KeyCodeDart.CTRL, maybeSelectPlayerOrMap);
-    try {
-      window.addEventListener(
-          'popstate', ((Event _) => _handleBrowserPopState()).toJS);
-    } catch (_) {}
+    window.addEventListener(
+        'popstate', ((Event _) => _handleBrowserPopState()).toJS);
     _mobileControls.listenForTouch((int x, int y) {
       // Ignore lobby selector touches once loading has completed or we are in-game!
       if (_network.safeLoaderCompleted()) {
@@ -611,9 +609,7 @@ class PlayerWorldSelector {
     _pushedWorldSelectHistory = false;
     reset();
     if (!fromPopState && hadHistoryEntry) {
-      try {
-        window.history.back();
-      } catch (_) {}
+      window.history.back();
     }
   }
 
@@ -630,10 +626,8 @@ class PlayerWorldSelector {
     _localStorage['playerSprite'] = spriteName;
     _gaReporter.reportEvent(spriteName, "PlayerSelect");
     if (!_pushedWorldSelectHistory && _botName.isEmpty) {
-      try {
-        window.history.pushState({'view': 'world_select'}.jsify(), '');
-        _pushedWorldSelectHistory = true;
-      } catch (_) {}
+      window.history.pushState({'view': 'world_select'}.jsify(), '');
+      _pushedWorldSelectHistory = true;
     }
   }
 
@@ -746,17 +740,15 @@ class PlayerWorldSelector {
   }
 
   void frame(double duration) {
-    try {
-      final HTMLCanvasElement c = _context.canvas;
-      if (c.width > 0 &&
-          c.height > 0 &&
-          (c.width != _width || c.height != _height)) {
-        _width = c.width;
-        _height = c.height;
-        _spritePositions = null;
-        _playerCardRects = null;
-      }
-    } catch (_) {}
+    final HTMLCanvasElement c = _context.canvas;
+    if (c.width > 0 &&
+        c.height > 0 &&
+        (c.width != _width || c.height != _height)) {
+      _width = c.width;
+      _height = c.height;
+      _spritePositions = null;
+      _playerCardRects = null;
+    }
     _animTime += duration.clamp(0.0, 0.1);
     final bool isPlayerSelect = !playerSelected();
     _syncNameBoxOverlay(

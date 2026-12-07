@@ -4,7 +4,6 @@ Recap death action with score (also final score?)+ share
 Exit game button 
 Powersave detect?
 Minimum free standing terrain - no terrain island below 10 pixels.
-In game chat.
 
 test\commander_election_test.dart: Commander election and split-brain resolution tests B keeps C in GameState while A bridges A-C, A forwards GameState to C, C heals C->B, and B prunes C once A also loses C [E]
   Expected: false
@@ -12,14 +11,21 @@ test\commander_election_test.dart: Commander election and split-brain resolution
 		
 index.html instead!
 
-
+emoji sending + in game chat.
 is the projectile a frame behind??
+Button down detect must trigger even if framerate is too low to register it
 
 --- Added from codebase review ---
 17: Copy / Share Invite Link button in lobby & HUD for #!game=<uuid>&peer=<id> (and clear #! hash on match end).
-18: Cold-cache first-time visitors: start loading PLAYER_SOURCES from server immediately without waiting for WEB_RTC_INIT -> CONNECTING_TO_PEER.
-19: Fix tool/generate_image_hashes.dart (broken import lib/worlds/world_data.dart & undefined WORLDS).
 20: Client-side camera shake when remote damage reduces local player health over network sync (currently fires on commander takeDamage & explosions).
 21: Dynamic WebAudio pan/volume updates for moving looping sprites (e.g. Snake cloud) instead of freezing pan/volume at sound start.
 22: Revisit TURN ICE restart on both ends (lib/net/connection.dart:694) and 6-player churn auto-heal.
 23: Clean up unused imports/fields (115 analyzer warnings/info notices across lib/ and test/).
+
+--- Biggest source code issues ---
+24: Split monolithic files by domain/feature:
+    - lib/worlds/world_generator.dart (13,265 lines) -> split per theme/biome & rendering helpers.
+    - lib/sprites/zoo_weapons.dart (4,002 lines) & lib/sprites/world_damage_projectile.dart (3,986 lines) -> split into one file per weapon/projectile family.
+    - lib/weapons/weapon_state.dart (2,696 lines) -> separate weapon registry, HUD/wheel UI, and procedural icon painters.
+25: Untangle WormWorld (1,389 lines) / Network (1,531 lines) / PlayerWorldSelector (1,490 lines) circular dependencies and separate rendering from simulation/networking.
+27: Separate Canvas2D rendering code from sprite physics/state classes (zoo_weapons, death_effect, loader_animation) for cleaner testing and LOD scaling.

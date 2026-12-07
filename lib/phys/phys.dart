@@ -52,6 +52,7 @@ bool collision(MovingSprite sprite1, MovingSprite sprite2, double duration) {
 }
 
 const double EXPLOSION_FALLOFF_EXPONENT = 1.25;
+const double EXPLOSION_VELOCITY_SCALE = 25.0;
 
 int velocityForSingleSprite(
   MovingSprite sprite, Vec2 location, double radius, int radiusDamage) {
@@ -68,7 +69,8 @@ int velocityForSingleSprite(
     final double falloff =
         pow(1.0 - normalizedDistance, EXPLOSION_FALLOFF_EXPONENT).toDouble();
     int damage = min(radiusDamage, (radiusDamage * falloff).round());
-    sprite.velocity += angle.multiply(damage.toDouble());
+    sprite.velocity +=
+        angle.normalize().multiply(damage.toDouble() * EXPLOSION_VELOCITY_SCALE);
     return damage;
   }
   return 0;

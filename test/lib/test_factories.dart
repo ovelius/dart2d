@@ -16,23 +16,30 @@ class TestConnectionFactory extends ConnectionFactory {
   bool expectPeerToExist = true;
   Map<String, Map<String, TestConnection>> connections = {};
   Map<String, List<String>> failConnectionsTo = {};
+  Map<String, Set<String>> _closeImmediatelyOnFail = {};
 
   void reset() {
     connections.clear();
     failConnectionsTo.clear();
+    _closeImmediatelyOnFail.clear();
     expectPeerToExist = true;
   }
 
-  TestConnectionFactory failConnection(String from, String to) {
+  TestConnectionFactory failConnection(String from, String to,
+      {bool closeImmediately = false}) {
     if (!failConnectionsTo.containsKey(from)) {
       failConnectionsTo[from] = [];
     }
     failConnectionsTo[from]?.add(to);
+    if (closeImmediately) {
+      _closeImmediatelyOnFail.putIfAbsent(from, () => <String>{}).add(to);
+    }
     return this;
   }
 
   resetFailingConnection() {
     failConnectionsTo.clear();
+    _closeImmediatelyOnFail.clear();
   }
 
   void signalErrorAllConnections(String to) {
@@ -68,6 +75,9 @@ class TestConnectionFactory extends ConnectionFactory {
     ourChannel.connections.add(c);
     if (failConnectionsTo.containsKey(ourPeerId) && failConnectionsTo[ourPeerId]!.contains(otherPeerId)) {
       print("DROPPING connection $ourPeerId -> $otherPeerId, configured to fail!");
+      if (_closeImmediatelyOnFail[ourPeerId]?.contains(otherPeerId) == true) {
+        wrapper.close("Configured to fail immediately");
+      }
       return;
     }
     // Signal open connection right away.

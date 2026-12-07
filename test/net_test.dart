@@ -1704,7 +1704,13 @@ void main() {
       expect(worldB, hasSpecifiedConnections(['a', 'c']).isValidGameConnections());
       expect(worldC, hasSpecifiedConnections(['a', 'b']).isValidGameConnections());
 
-      // Manually kill ONLY the direct client-to-client (b <-> c) transport mid-game.
+      // Manually kill ONLY the direct client-to-client (b <-> c) transport mid-game,
+      // and configure the test factory so subsequent auto-heal attempts also fail.
+      final TestConnectionFactory connectionFactory =
+          getIt<ConnectionFactory>() as TestConnectionFactory;
+      connectionFactory
+          .failConnection('b', 'c', closeImmediately: true)
+          .failConnection('c', 'b', closeImmediately: true);
       for (TestConnection c in testConnections['b']!) {
         if (c.getOtherEnd()?.id == 'c') {
           c.close();

@@ -522,9 +522,7 @@ class PeerWrapper {
             log.info(
                 "Glare tie-break: yielding unopened outbound connection to $src and accepting offer.");
             connections.remove(src);
-            try {
-              connection.rtcConnection()?.close();
-            } catch (_) {}
+            connection.rtcConnection()?.close();
             acceptOffer = true;
           } else if (!connection.wasOpen() && !connection.isActiveConnection()) {
             log.info(

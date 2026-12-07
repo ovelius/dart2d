@@ -146,9 +146,7 @@ class Sounds implements NetworkResourceStore {
   void unlockAudio() {
     final AudioContext? ctx = _ensureAudioContext();
     if (ctx != null && ctx.state != 'running') {
-      try {
-        ctx.resume();
-      } catch (_) {}
+      ctx.resume();
     }
   }
 
@@ -191,9 +189,7 @@ class Sounds implements NetworkResourceStore {
     if (!multiPlay && playId == null) {
       final AudioBufferSourceNode? prev = _singleChannelSources.remove(sound.url);
       if (prev != null) {
-        try {
-          prev.stop();
-        } catch (_) {}
+        prev.stop();
       }
     }
     if (playId != null) {
@@ -251,9 +247,7 @@ class Sounds implements NetworkResourceStore {
     final AudioBufferSourceNode? activeBufferSource =
         _uniqueBufferSources.remove(playId);
     if (activeBufferSource != null) {
-      try {
-        activeBufferSource.stop();
-      } catch (_) {}
+      activeBufferSource.stop();
     }
     HTMLAudioElement? existing = _uniquePlays[playId];
     if (existing != null) {

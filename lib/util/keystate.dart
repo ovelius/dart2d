@@ -65,9 +65,7 @@ class KeyState {
   void onKeyUp(int keyCode) {
     final bool wasDown = keysDown.remove(keyCode) != null;
     if (wasDown && !remoteState) {
-      try {
-        world.network().maybeSendLocalKeyStateUpdate();
-      } catch (_) {}
+      world.network().maybeSendLocalKeyStateUpdate();
     }
   }
 

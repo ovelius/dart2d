@@ -112,17 +112,13 @@ class WeaponState {
     if (_remoteSandboxActive) {
       return true;
     }
-    try {
-      if (world.network().getGameState().gameStateProto.sandboxMode) {
-        return true;
-      }
-    } catch (_) {}
-    try {
-      final dynamic cfg = world.config();
-      if (cfg != null) {
-        return cfg.getBool(ConfigParam.SANDBOX) == true;
-      }
-    } catch (_) {}
+    if (world.network().getGameState().gameStateProto.sandboxMode) {
+      return true;
+    }
+    final dynamic cfg = world.config();
+    if (cfg != null) {
+      return cfg.getBool(ConfigParam.SANDBOX) == true;
+    }
     return false;
   }
 
@@ -394,13 +390,11 @@ class WeaponState {
     final BingoTier rolledTier = rollBingoTier(bingoRollOverride);
     if (rolledTier == BingoTier.superBingo) {
       owner.applySuperBingoBonus();
-      try {
-        if (owner.drawWeaponHelpers()) {
-          world.playSound(Sound.SUPER_BINGO, volume: 0.98, multiPlay: true);
-        } else {
-          world.playSoundAtSprite(owner, Sound.SUPER_BINGO, multiPlay: true);
-        }
-      } catch (_) {}
+      if (owner.drawWeaponHelpers()) {
+        world.playSound(Sound.SUPER_BINGO, volume: 0.98, multiPlay: true);
+      } else {
+        world.playSoundAtSprite(owner, Sound.SUPER_BINGO, multiPlay: true);
+      }
       return true;
     }
     if (isStrictlyLastPlace() && owner.health < LocalPlayerSprite.MAX_HEALTH) {
@@ -471,29 +465,25 @@ class WeaponState {
 
   int _leaderScore() {
     int leaderScore = owner.info.score;
-    try {
-      final List<PlayerInfoProto> players =
-          world.network().getGameState().playerInfoList();
-      for (final PlayerInfoProto p in players) {
-        if (p.score > leaderScore) {
-          leaderScore = p.score;
-        }
+    final List<PlayerInfoProto> players =
+        world.network().getGameState().playerInfoList();
+    for (final PlayerInfoProto p in players) {
+      if (p.score > leaderScore) {
+        leaderScore = p.score;
       }
-    } catch (_) {}
+    }
     return leaderScore;
   }
 
   BingoProbabilities currentBingoProbabilities() {
     int maxFrags = 10;
-    try {
-      final dynamic cfg = world.config();
-      if (cfg != null) {
-        final int configured = cfg.getInt(ConfigParam.MAX_FRAGS);
-        if (configured > 0) {
-          maxFrags = configured;
-        }
+    final dynamic cfg = world.config();
+    if (cfg != null) {
+      final int configured = cfg.getInt(ConfigParam.MAX_FRAGS);
+      if (configured > 0) {
+        maxFrags = configured;
       }
-    } catch (_) {}
+    }
     return computeBingoProbabilitiesFor(
       playerScore: owner.info.score,
       leaderScore: _leaderScore(),
@@ -778,9 +768,7 @@ class WeaponState {
     if (step > _lastRouletteStepPlayed && step < ROULETTE_TOTAL_STEPS) {
       _lastRouletteStepPlayed = step;
       if (playTickSound && owner.drawWeaponHelpers()) {
-        try {
-          world.playSound(Sound.ROULETTE_TICK, volume: 0.72, multiPlay: true);
-        } catch (_) {}
+        world.playSound(Sound.ROULETTE_TICK, volume: 0.72, multiPlay: true);
       }
     }
   }
@@ -818,13 +806,11 @@ class WeaponState {
         ? Sound.SUPER_BINGO
         : Sound.ROULETTE_WIN;
 
-    try {
-      if (owner.drawWeaponHelpers()) {
-        world.playSound(landingSound, volume: 0.98, multiPlay: true);
-      } else {
-        world.playSoundAtSprite(owner, landingSound, multiPlay: true);
-      }
-    } catch (_) {}
+    if (owner.drawWeaponHelpers()) {
+      world.playSound(landingSound, volume: 0.98, multiPlay: true);
+    } else {
+      world.playSoundAtSprite(owner, landingSound, multiPlay: true);
+    }
   }
 
   void _selectWeaponIndex(int idx) {
@@ -2097,10 +2083,7 @@ class WeaponState {
     final double vx = dirX * profile.launchSpeed;
     final double vy = dirY * profile.launchSpeed;
 
-    double worldGravityY = 300.0;
-    try {
-      worldGravityY = world.gravity.y;
-    } catch (_) {}
+    final double worldGravityY = world.gravity.y as double;
     final double gy = worldGravityY * profile.gravityAffect;
 
     const double dt = 0.025;
@@ -2223,10 +2206,7 @@ class WeaponState {
     double vx = dirX * profile.launchSpeed;
     double vy = dirY * profile.launchSpeed;
 
-    double worldGravityY = 300.0;
-    try {
-      worldGravityY = world.gravity.y;
-    } catch (_) {}
+    final double worldGravityY = world.gravity.y as double;
     final double gy = worldGravityY * profile.gravityAffect;
 
     const double dt = 0.008;

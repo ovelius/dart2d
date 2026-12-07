@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:dart2d/res/crc32.dart';
-import 'package:dart2d/worlds/world_data.dart';
 
 /// Regenerates `lib/res/image_hashes.dart` from the PNG files in `web/img/`.
 ///
@@ -14,7 +13,7 @@ void main() {
     return;
   }
 
-  // Keep in sync with PLAYER_SOURCES, GAME_SOURCES, WORLD_SOURCES, and WORLDS.values.
+  // Keep in sync with PLAYER_SOURCES and GAME_SOURCES in lib/res/imageindex.dart.
   final Set<String> assetNames = <String>{
     // PLAYER_SOURCES
     'lion88.png',
@@ -46,9 +45,6 @@ void main() {
     'box.png',
     'gun.png',
     'shark.png',
-    // WORLD_SOURCES (thumbnails) & full-size maps
-    ...WORLDS.keys,
-    ...WORLDS.values,
   };
 
   final List<String> sortedNames = assetNames.toList()..sort();

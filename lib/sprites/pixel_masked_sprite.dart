@@ -155,14 +155,12 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
     if (_instanceCanvas != null) {
       return;
     }
-    try {
-      final HTMLCanvasElement canvas =
-          document.createElement('canvas') as HTMLCanvasElement;
-      canvas.width = maskWidth;
-      canvas.height = maskHeight;
-      drawMaskFrame(canvas.context2D, 0.0);
-      _instanceCanvas = canvas;
-    } catch (_) {}
+    final HTMLCanvasElement canvas =
+        document.createElement('canvas') as HTMLCanvasElement;
+    canvas.width = maskWidth;
+    canvas.height = maskHeight;
+    drawMaskFrame(canvas.context2D, 0.0);
+    _instanceCanvas = canvas;
   }
 
   /// Carves a circular crater at [worldLocation] with [radius] out of this

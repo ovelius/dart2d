@@ -572,24 +572,22 @@ class PlayerDeathEffect extends MovingSprite {
     }
     bool drewImage = false;
     if (playerImageId >= 0) {
-      try {
-        HTMLImageElement img = world.imageIndex().getImageById(playerImageId);
-        if (img.width > 0 && img.height > 0) {
-          double fw = img.width / max(1, playerFrames);
-          context.drawImage(
-            img,
-            0,
-            0,
-            fw,
-            img.height,
-            -playerSize.x / 2.0,
-            -playerSize.y / 2.0,
-            playerSize.x,
-            playerSize.y,
-          );
-          drewImage = true;
-        }
-      } catch (_) {}
+      HTMLImageElement img = world.imageIndex().getImageById(playerImageId);
+      if (img.width > 0 && img.height > 0) {
+        double fw = img.width / max(1, playerFrames);
+        context.drawImage(
+          img,
+          0,
+          0,
+          fw,
+          img.height,
+          -playerSize.x / 2.0,
+          -playerSize.y / 2.0,
+          playerSize.x,
+          playerSize.y,
+        );
+        drewImage = true;
+      }
     }
     if (!drewImage) {
       context.fillStyle = "#ffe066".toJS;

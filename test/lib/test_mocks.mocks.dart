@@ -5299,11 +5299,11 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
 
   @override
   void clearShallowGroundStep(
-    dynamic world,
+    _i4.ByteWorld? byteWorld,
     _i10.LocalPlayerSprite? owner,
     double? launchAngle,
   ) => super.noSuchMethod(
-    Invocation.method(#clearShallowGroundStep, [world, owner, launchAngle]),
+    Invocation.method(#clearShallowGroundStep, [byteWorld, owner, launchAngle]),
     returnValueForMissingStub: null,
   );
 

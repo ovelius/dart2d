@@ -85,19 +85,19 @@ void main() {
       worldA.explosionAt(location: player.centerPoint() + new Vec2(-40.0, 0), damage: damageDone, radius:  50.0, damagerDoer: player);
 
       // Momentum to the right.
-      expect(player.velocity.x, equals(240.0));
+      expect(player.velocity.x, equals(200.0));
       expect(player.velocity.y, equals(0));
       expect(player.health, equals(
-          LocalPlayerSprite.MAX_HEALTH - damageDone - 6));
+          LocalPlayerSprite.MAX_HEALTH - damageDone - 8));
 
       player.velocity = new Vec2();
-      // 10 damage at 20 distance to the left.
+      // 10 damage at (30, 30) offset.
       worldA.explosionAt(location: player.centerPoint() + new Vec2(30.0, 30.0), damage: damageDone, radius:  50.0, damagerDoer: player);
       // Momentum up to the left.
-      expect(player.velocity.x.toInt(), equals(-120));
-      expect(player.velocity.y.toInt(), equals(-120));
+      expect(player.velocity.x.toInt(), equals(-123));
+      expect(player.velocity.y.toInt(), equals(-123));
       expect(player.health, equals(
-          LocalPlayerSprite.MAX_HEALTH - damageDone - 10));
+          LocalPlayerSprite.MAX_HEALTH - damageDone - 15));
     });
 
     test('TestClearAtOutOfBoundsDoesNotThrow', () async {

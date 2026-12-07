@@ -1160,12 +1160,10 @@ class Network {
   void clearGameUrlHash() {
     _lastSyncedGameHash = "";
     onGameHashChanged?.call("");
-    try {
-      if (web.window.location.hash.isNotEmpty) {
-        web.window.history.replaceState(null, '',
-            '${web.window.location.pathname}${web.window.location.search}');
-      }
-    } catch (_) {}
+    if (web.window.location.hash.isNotEmpty) {
+      web.window.history.replaceState(null, '',
+          '${web.window.location.pathname}${web.window.location.search}');
+    }
   }
 
   /// Called when [targetGameUuid] search finishes without finding a matching
@@ -1198,11 +1196,9 @@ class Network {
     }
     _lastSyncedGameHash = nextHash;
     onGameHashChanged?.call(nextHash);
-    try {
-      if (web.window.location.hash != nextHash) {
-        web.window.history.replaceState(null, '', nextHash);
-      }
-    } catch (_) {}
+    if (web.window.location.hash != nextHash) {
+      web.window.history.replaceState(null, '', nextHash);
+    }
   }
 
   void setAsActingCommander() {
@@ -1507,9 +1503,7 @@ class Network {
         peer.connections.remove(pid);
       }
       if (!peer.hasConnectionTo(pid) && !peer.hasHadConnectionTo(pid)) {
-        try {
-          peer.connectTo(pid);
-        } catch (_) {}
+        peer.connectTo(pid);
       }
     }
 

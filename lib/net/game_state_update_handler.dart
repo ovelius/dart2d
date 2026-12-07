@@ -109,11 +109,9 @@ class GameStateUpdateHandler {
 
   bool _ignoreAfterLocalMapTieBreakWin(
       ConnectionWrapper connection, GameStateProto newGameState) {
-    CommanderTieBreakOutcome tieBreakOutcome = CommanderTieBreakOutcome.none;
-    try {
-      tieBreakOutcome = _network.world.loader.playerWorldSelector
-          .resolveIncomingCommanderGameState(connection, newGameState);
-    } catch (_) {}
+    final CommanderTieBreakOutcome tieBreakOutcome =
+        _network.world.loader.playerWorldSelector
+            .resolveIncomingCommanderGameState(connection, newGameState);
     if (tieBreakOutcome == CommanderTieBreakOutcome.localWinsIgnoreRemote) {
       log.info(
           "Ignoring simultaneous commander GameState from ${connection.id} after winning map tie-break.");
@@ -273,10 +271,7 @@ class GameStateUpdateHandler {
     if (!_network.safeLoaderCompleted() && !_network.isCommander()) {
       final ConnectionWrapper? serverConn = _network.getServerConnection();
       if (serverConn != null) {
-        bool hasLocalSprite = false;
-        try {
-          hasLocalSprite = _network.world.playerSprite != null;
-        } catch (_) {}
+        final bool hasLocalSprite = _network.world.playerSprite != null;
         if (hasLocalSprite && _network.gameState.isInGame(_network.peer.id!)) {
           serverConn.setHandshakeReceived();
         } else if (!hasLocalSprite &&

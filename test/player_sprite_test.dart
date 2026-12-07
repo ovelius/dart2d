@@ -35,6 +35,7 @@ void main() {
     when(mockCommanderNetwork.peer).thenReturn(mockCommanderPeer);
 
     MockGameState gameState = MockGameState();
+    when(gameState.gameStateProto).thenReturn(GameStateProto());
     when(gameState.getKeyStateFor(any)).thenReturn(KeyState.remote());
     final SpriteIndex spriteIndex = SpriteIndex();
     final MockByteWorld mockByteWorld = MockByteWorld();
@@ -43,12 +44,16 @@ void main() {
     when(mockWormWorld.network()).thenReturn(mockNetwork);
     when(mockWormWorld.spriteIndex).thenReturn(spriteIndex);
     when(mockWormWorld.byteWorld).thenReturn(mockByteWorld);
+    when(mockWormWorld.gravity).thenReturn(Vec2(0.0, 300.0));
+    when(mockWormWorld.config()).thenReturn(ConfigParams({}));
     mockCommanderWormWorld = new MockWormWorld();
     when(mockCommanderNetwork.getGameState()).thenReturn(gameState);
     when(mockCommanderNetwork.gameState).thenReturn(gameState);
     when(mockCommanderWormWorld.network()).thenReturn(mockCommanderNetwork);
     when(mockCommanderWormWorld.spriteIndex).thenReturn(spriteIndex);
     when(mockCommanderWormWorld.byteWorld).thenReturn(mockByteWorld);
+    when(mockCommanderWormWorld.gravity).thenReturn(Vec2(0.0, 300.0));
+    when(mockCommanderWormWorld.config()).thenReturn(ConfigParams({}));
 
     mockImageIndex = new MockImageIndex();
     when(mockNetwork.isCommander()).thenReturn(false);

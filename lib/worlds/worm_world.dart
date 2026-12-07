@@ -147,12 +147,10 @@ class WormWorld extends World {
     syncSandboxModeFromGameState();
     worldListener.setWorld(this);
     this._spatialGrid = new SpatialGrid(128.0);
-    try {
-      this.loader.playerWorldSelector.registerRollbackHandler(
-          (String winnerId, String winnerMapName) {
-        this.rollbackToRemoteMapSelection(winnerId, winnerMapName);
-      });
-    } catch (_) {}
+    this.loader.playerWorldSelector.registerRollbackHandler(
+        (String winnerId, String winnerMapName) {
+      this.rollbackToRemoteMapSelection(winnerId, winnerMapName);
+    });
   }
   
   void collisionCheck(int networkId, duration) {
@@ -320,9 +318,7 @@ class WormWorld extends World {
   }
 
   void frameDraw([double duration = 0.01, bool slowDown = false]) {
-    try {
-      loader.playerWorldSelector.tickTieBreakTimer(duration);
-    } catch (_) {}
+    loader.playerWorldSelector.tickTieBreakTimer(duration);
 
     if (!loader.completed()) {
       if (loader.loadedAsServer()) {
@@ -1353,14 +1349,8 @@ class WormWorld extends World {
   QualityTier get qualityTier => performanceGovernor.tier;
 
   double get effectiveDetailScale {
-    double fps = 0.0;
-    bool commander = false;
-    try {
-      fps = drawFps().fps();
-      commander = isCommander;
-    } catch (_) {}
-    return performanceGovernor.effectiveDetailScale(fps,
-        isCommander: commander);
+    return performanceGovernor.effectiveDetailScale(drawFps().fps(),
+        isCommander: isCommander);
   }
 
   void rollbackToRemoteMapSelection(String winnerId, String winnerMapName) {

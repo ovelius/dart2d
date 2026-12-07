@@ -243,17 +243,15 @@ class MobileControls {
       _bot.tick(duration);
       return;
     }
-    try {
-      final HTMLCanvasElement c = _canvas.canvas;
-      if (c.width > 0 &&
-          c.height > 0 &&
-          (c.width != _lastCanvasElementWidth ||
-              c.height != _lastCanvasElementHeight)) {
-        _lastCanvasElementWidth = c.width;
-        _lastCanvasElementHeight = c.height;
-        updateCanvasSize(c.width, c.height);
-      }
-    } catch (_) {}
+    final HTMLCanvasElement c = _canvas.canvas;
+    if (c.width > 0 &&
+        c.height > 0 &&
+        (c.width != _lastCanvasElementWidth ||
+            c.height != _lastCanvasElementHeight)) {
+      _lastCanvasElementWidth = c.width;
+      _lastCanvasElementHeight = c.height;
+      updateCanvasSize(c.width, c.height);
+    }
 
     PlayerInfoProto? selfInfo = _selfPlayerInfoProvider.getSelfInfo();
     if (selfInfo == null || !selfInfo.inGame) {
@@ -487,13 +485,11 @@ class MobileControls {
   }
 
   bool isPortrait() {
-    try {
-      final dynamic orientation = _screen.orientation;
-      if (orientation != null) {
-        final String type = orientation.type as String;
-        return type.contains("portrait");
-      }
-    } catch (_) {}
+    final dynamic orientation = _screen.orientation;
+    if (orientation != null) {
+      final String type = orientation.type as String;
+      return type.contains("portrait");
+    }
     return height > width;
   }
 
