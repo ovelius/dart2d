@@ -10,7 +10,7 @@ import 'package:web/web.dart';
 
 class PeerWrapper {
   final Logger log = new Logger('Peer');
-  static const MAX_AUTO_CONNECTIONS = 5;
+  static const MAX_AUTO_CONNECTIONS = 4;
   static const MAX_CONNECTION = 8;
   Network _network;
   ConnectionFactory _connectionFactory;
@@ -244,18 +244,7 @@ class PeerWrapper {
       throw "Can't execute autoconnect without PeerIds set";
     }
     bool addedConnection = false;
-    final List<String> orderedIds;
-    final String? preferred = preferredPeerId;
-    if (preferred != null &&
-        preferred.isNotEmpty &&
-        peerIds.contains(preferred)) {
-      orderedIds = <String>[
-        preferred,
-        ...peerIds.where((String id) => id != preferred),
-      ];
-    } else {
-      orderedIds = peerIds;
-    }
+    final List<String> orderedIds = _orderPeersForAutoConnect(peerIds);
     for (String id in orderedIds) {
       // Don't connect to too many peers...
       if (connections.length >= MAX_AUTO_CONNECTIONS) {
@@ -270,6 +259,34 @@ class PeerWrapper {
       connectTo(id);
     }
     return addedConnection;
+  }
+
+  List<String> _orderPeersForAutoConnect(List<String> peerIds) {
+    final Map<String, PeerGameInfo> gameInfo = serverChannel.peerGameInfo;
+    final String? preferred = preferredPeerId;
+    final String targetUuid = _network.targetGameUuid;
+    int priorityFor(String peerId) {
+      if (preferred != null && preferred.isNotEmpty && peerId == preferred) {
+        return 0;
+      }
+      final PeerGameInfo? info = gameInfo[peerId];
+      if (info != null) {
+        if (targetUuid.isNotEmpty &&
+            info.gameId == targetUuid &&
+            info.protocolVersion == GameState.PROTOCOL_VERSION) {
+          return 1;
+        }
+        if (info.protocolVersion == GameState.PROTOCOL_VERSION) {
+          return 2;
+        }
+        return 3;
+      }
+      return 4;
+    }
+
+    final List<String> ordered = List<String>.from(peerIds);
+    ordered.sort((String a, String b) => priorityFor(a).compareTo(priorityFor(b)));
+    return ordered;
   }
 
   bool hasConnections() {

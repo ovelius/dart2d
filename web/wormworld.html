@@ -284,12 +284,26 @@
         _statusRef = firebase.database().ref('/status/');
         _statusAddedListener = (snapshot) => {
           if (snapshot && snapshot.key) {
-            peerAddedCallback(snapshot.key);
+            var val = snapshot.val();
+            var gameJson = val && val.game ? JSON.stringify(val.game) : null;
+            peerAddedCallback(snapshot.key, gameJson);
           }
         };
         _statusRef.on('child_added', _statusAddedListener);
       }).catch(function (err) {
         reportFirebaseError('Failed to listen for Firebase peers:', err);
+      });
+    }
+
+    function setFirebaseGameMetadata(selfId, gameJson) {
+      ensureFirebaseAuth().then(function () {
+        var gameRef = firebase.database().ref('/status/' + selfId + '/game');
+        if (!gameJson) {
+          return gameRef.remove();
+        }
+        return gameRef.set(JSON.parse(gameJson));
+      }).catch(function (err) {
+        reportFirebaseError('Failed to update Firebase game metadata:', err);
       });
     }
 
@@ -323,7 +337,10 @@
           snapshot.forEach((childSnapshot) => {
             var childKey = childSnapshot.key;
             var childData = childSnapshot.val();
-            activePeers.push({ id: childSnapshot.key });
+            activePeers.push({
+              id: childKey,
+              game: childData && childData.game ? childData.game : null,
+            });
           });
           existingPeersCallback(JSON.stringify(activePeers));
         }, (err) => {
@@ -525,7 +542,7 @@
         /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent));
     }
   </script>
-  <script src="wormworld.dart.js"></script>
+  <script src="wormworld.dart.js?v=15"></script>
 </body>
 
 </html>

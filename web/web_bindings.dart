@@ -34,6 +34,8 @@ external void setFireBaseConnection(bool online);
 external void setFirebasePeerListener(
     bool enabled, JSFunction? peerAddedCallback);
 @JS()
+external void setFirebaseGameMetadata(String selfId, String? gameJson);
+@JS()
 external void reportAnalyticsEvent(
     String action, String? category, int? value, String? label);
 
@@ -49,12 +51,27 @@ class RealGaReporter extends GaReporter {
 class WebSocketServerChannel extends ServerChannel {
   late String id;
   bool _isConnected = false;
+  final Map<String, PeerGameInfo> _peerGameInfo = {};
+  PeerGameInfo? _selfGameInfo;
   StreamController<Map<String, String>> _eventStream = StreamController();
   StreamController<String> _peerAddedStream = StreamController();
   Completer<List<String>> _existingPeers = Completer();
 
   WebSocketServerChannel() {
     id = "peer-${Uuid().v4()}";
+  }
+
+  @override
+  Map<String, PeerGameInfo> get peerGameInfo =>
+      Map.unmodifiable(_peerGameInfo);
+
+  @override
+  void updateGameInfo(PeerGameInfo? info) {
+    _selfGameInfo = info;
+    if (_isConnected) {
+      setFirebaseGameMetadata(
+          id, info == null ? null : jsonEncode(info.toJson()));
+    }
   }
 
   Future<List<String>> openAndReadExistingPeers() {
@@ -74,10 +91,23 @@ class WebSocketServerChannel extends ServerChannel {
   void existingPeersCallback(JSString json) {
     List<dynamic> existing = JsonCodec().decoder.convert(json.toDart);
     List<String> peers = [id];
+    _peerGameInfo.clear();
     for (dynamic d in existing) {
-      peers.add(Map<String, String>.from(d)["id"]!);
+      if (d is Map) {
+        final dynamic peerId = d["id"];
+        if (peerId is String) {
+          peers.add(peerId);
+          final PeerGameInfo? gameInfo = PeerGameInfo.fromJson(d["game"]);
+          if (gameInfo != null) {
+            _peerGameInfo[peerId] = gameInfo;
+          }
+        }
+      }
     }
     _isConnected = true;
+    if (_selfGameInfo != null) {
+      setFirebaseGameMetadata(id, jsonEncode(_selfGameInfo!.toJson()));
+    }
     _existingPeers.complete(peers);
   }
 
@@ -86,8 +116,16 @@ class WebSocketServerChannel extends ServerChannel {
     _eventStream.sink.add(Map<String, String>.from(message));
   }
 
-  void peerAddedReceived(JSString peerId) {
-    _peerAddedStream.sink.add(peerId.toDart);
+  void peerAddedReceived(JSString peerId, JSString? gameJson) {
+    final String idStr = peerId.toDart;
+    if (gameJson != null) {
+      final PeerGameInfo? info =
+          PeerGameInfo.fromJson(jsonDecode(gameJson.toDart));
+      if (info != null) {
+        _peerGameInfo[idStr] = info;
+      }
+    }
+    _peerAddedStream.sink.add(idStr);
   }
 
   @override

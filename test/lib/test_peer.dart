@@ -24,6 +24,9 @@ class TestServerChannel extends ServerChannel {
   bool connectedToServer = false;
   Completer<List<String>> _existingPeers = Completer();
   bool listeningForNewPeers = false;
+  final Map<String, PeerGameInfo> peerGameInfoMap = {};
+  PeerGameInfo? lastPublishedGameInfo;
+  int gameInfoUpdateCount = 0;
 
   late StreamController<Map<String, String>> _streamController;
   final StreamController<String> _peerAddedController = StreamController();
@@ -73,6 +76,15 @@ class TestServerChannel extends ServerChannel {
   @override
   void setListenForNewPeers(bool enabled) {
     listeningForNewPeers = enabled;
+  }
+
+  @override
+  Map<String, PeerGameInfo> get peerGameInfo => peerGameInfoMap;
+
+  @override
+  void updateGameInfo(PeerGameInfo? info) {
+    lastPublishedGameInfo = info;
+    gameInfoUpdateCount++;
   }
 
   void simulatePeerAdded(String peerId) {

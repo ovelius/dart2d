@@ -44,6 +44,7 @@ class Network {
   double _slowTimerDurationSeconds = 0.0;
   String? _stableCommanderId;
   double _stableCommanderDurationSeconds = 0.0;
+  String _lastPublishedCommanderGameKey = "";
   // If we are client, this indicates that the commander
   // is unable to ack our data.
   int commanderFramesBehind = 0;
@@ -867,8 +868,10 @@ class Network {
         log.info("Commander needs signaling server; reconnecting.");
         peer.reconnect();
       }
+      _syncCommanderGameMetadata();
       return;
     }
+    _clearCommanderGameMetadata();
 
     final ConnectionWrapper? serverConnection = getServerConnection();
     final String commanderId = gameState.gameStateProto.actingCommanderId;
@@ -903,6 +906,36 @@ class Network {
       log.info(
           "Commander $commanderId stable for ${_stableCommanderDurationSeconds.toStringAsFixed(1)}s; disconnecting from signaling server.");
       peer.disconnect();
+    }
+  }
+
+  void _syncCommanderGameMetadata() {
+    if (!peer.connectedToServer() ||
+        gameState.hasWinner() ||
+        gameState.isAtMaxPlayers()) {
+      _clearCommanderGameMetadata();
+      return;
+    }
+    final String gameId = gameState.gameStateProto.gameUuid;
+    final String mapName = gameState.gameStateProto.mapName;
+    if (gameId.isEmpty) {
+      return;
+    }
+    final String key = "$gameId|$mapName|${GameState.PROTOCOL_VERSION}";
+    if (_lastPublishedCommanderGameKey != key) {
+      _lastPublishedCommanderGameKey = key;
+      peer.serverChannel.updateGameInfo(PeerGameInfo(
+        gameId: gameId,
+        mapName: mapName,
+        protocolVersion: GameState.PROTOCOL_VERSION,
+      ));
+    }
+  }
+
+  void _clearCommanderGameMetadata() {
+    if (_lastPublishedCommanderGameKey.isNotEmpty) {
+      _lastPublishedCommanderGameKey = "";
+      peer.serverChannel.updateGameInfo(null);
     }
   }
 
@@ -986,6 +1019,11 @@ class Network {
 
   void frame(double duration, List<int> removals) {
     _recoverOrphanedCommanderIfNeeded();
+    if (isCommander()) {
+      _syncCommanderGameMetadata();
+    } else {
+      _clearCommanderGameMetadata();
+    }
     if (!hasReadyConnection()) {
       commanderFramesBehind = 0;
       return;

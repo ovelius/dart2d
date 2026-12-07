@@ -3348,5 +3348,74 @@ void main() {
       expect(serverConn.twoPeerIceRestartAttempted, isTrue);
       expect(serverConn.usesTurn, isTrue);
     });
+
+    test('Commander publishes PeerGameInfo once without updating on player join',
+        () async {
+      var worldA = await createTestWorld('a');
+      var worldB = await createTestWorld('b');
+      final TestServerChannel channelA =
+          worldA.network().peer.serverChannel as TestServerChannel;
+
+      worldA.startAsServer('nameA');
+      worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      expect(channelA.lastPublishedGameInfo, isNotNull);
+      expect(channelA.lastPublishedGameInfo!.gameId,
+          equals(worldA.network().gameState.gameStateProto.gameUuid));
+      expect(channelA.lastPublishedGameInfo!.protocolVersion,
+          equals(GameState.PROTOCOL_VERSION));
+      expect(channelA.gameInfoUpdateCount, equals(1));
+
+      // Player B joins; commander metadata is NOT re-written on player count changes.
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 10; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+      expect(channelA.gameInfoUpdateCount, equals(1));
+
+      // Declaring a winner clears the commander's published game metadata.
+      worldA.network().gameState.gameStateProto.winnerPlayerId = 'a';
+      worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+      expect(channelA.lastPublishedGameInfo, isNull);
+      expect(channelA.gameInfoUpdateCount, equals(2));
+    });
+
+    test('autoConnectToPeers prioritizes known game peers and caps at 4',
+        () async {
+      expect(PeerWrapper.MAX_AUTO_CONNECTIONS, equals(4));
+      await createTestWorld('g1');
+      await createTestWorld('g2');
+      await createTestWorld('p1');
+      await createTestWorld('p2');
+      await createTestWorld('p3');
+      await createTestWorld('p4');
+      var worldB = await createTestWorld('b', signalPeerOpen: false);
+      final TestServerChannel channelB =
+          worldB.network().peer.serverChannel as TestServerChannel;
+      worldB.network().targetGameUuid = 'target-uuid';
+      channelB.peerGameInfoMap['g1'] = PeerGameInfo(
+        gameId: 'other-uuid',
+        mapName: 'map1',
+        protocolVersion: GameState.PROTOCOL_VERSION,
+      );
+      channelB.peerGameInfoMap['g2'] = PeerGameInfo(
+        gameId: 'target-uuid',
+        mapName: 'map2',
+        protocolVersion: GameState.PROTOCOL_VERSION,
+      );
+
+      await channelB.sendOpenMessage(['p1', 'p2', 'p3', 'g1', 'p4', 'g2']);
+      await Future<void>.delayed(Duration.zero);
+
+      final PeerWrapper peerB = worldB.network().peer;
+      expect(peerB.connections.length, equals(4));
+      expect(peerB.connections.containsKey('g2'), isTrue);
+      expect(peerB.connections.containsKey('g1'), isTrue);
+      expect(peerB.connections.containsKey('p1'), isTrue);
+      expect(peerB.connections.containsKey('p2'), isTrue);
+      expect(peerB.connections.containsKey('p3'), isFalse);
+      expect(peerB.connections.containsKey('p4'), isFalse);
+    });
   });
 }

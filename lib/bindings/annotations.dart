@@ -69,6 +69,43 @@ abstract class GaReporter {
   reportEvent(String action, [String category, int count, String label]);
 }
 
+class PeerGameInfo {
+  final String gameId;
+  final String mapName;
+  final int protocolVersion;
+
+  const PeerGameInfo({
+    required this.gameId,
+    required this.mapName,
+    required this.protocolVersion,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'gameId': gameId,
+        'mapName': mapName,
+        'protocolVersion': protocolVersion,
+      };
+
+  static PeerGameInfo? fromJson(dynamic raw) {
+    if (raw is! Map) {
+      return null;
+    }
+    final dynamic gameId = raw['gameId'];
+    final dynamic mapName = raw['mapName'];
+    final dynamic version = raw['protocolVersion'];
+    if (gameId is! String ||
+        mapName is! String ||
+        version is! num) {
+      return null;
+    }
+    return PeerGameInfo(
+      gameId: gameId,
+      mapName: mapName,
+      protocolVersion: version.toInt(),
+    );
+  }
+}
+
 abstract class ServerChannel {
   /*
    The first item returned is expected to be our own PeerId.
@@ -78,6 +115,8 @@ abstract class ServerChannel {
   Stream<Map<String, String>> dataStream();
   Stream<String> peerAddedStream() => const Stream.empty();
   void setListenForNewPeers(bool enabled) {}
+  Map<String, PeerGameInfo> get peerGameInfo => const {};
+  void updateGameInfo(PeerGameInfo? info) {}
 
   void disconnect();
   void reconnect(String id);
