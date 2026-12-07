@@ -188,6 +188,27 @@
 
 
     var _firebaseAuthPromise = null;
+    var _firebaseErrorCallback = null;
+
+    function formatFirebaseError(err) {
+      if (!err) {
+        return 'Unknown Firebase error';
+      }
+      if (err.code && err.message) {
+        return err.code + ': ' + err.message;
+      }
+      if (err.message) {
+        return err.message;
+      }
+      return String(err);
+    }
+
+    function reportFirebaseError(context, err) {
+      console.error(context, err);
+      if (_firebaseErrorCallback) {
+        _firebaseErrorCallback(formatFirebaseError(err));
+      }
+    }
 
     function ensureFirebaseAuth() {
       if (!firebase.apps.length) {
@@ -200,9 +221,16 @@
         _firebaseAuthPromise = firebase.auth().signInAnonymously().catch(function (err) {
           // A user is required to allow acces to the messaging database. 
           // No secrets here though.
-          _firebaseAuthPromise = null;
-          console.error('Firebase anonymous sign-in failed:', err);
-          throw err;
+          // Continue without auth so unauthenticated RTDB rules or offline
+          // fallback can still proceed.
+          console.warn('Firebase anonymous sign-in failed, continuing without auth:', err);
+          reportAnalyticsEvent(
+            'firebase_anonymous_login_failed',
+            'firebase_auth',
+            null,
+            formatFirebaseError(err)
+          );
+          return null;
         });
       }
       return _firebaseAuthPromise;
@@ -210,12 +238,14 @@
 
     function sendSignalingMessage(src, dst, type, payload) {
       ensureFirebaseAuth().then(function () {
-        firebase.database().ref('/messages/' + dst).child(src).set({
+        return firebase.database().ref('/messages/' + dst).child(src).set({
           src: src,
           dst: dst,
           type: type,
           payload: payload,
         });
+      }).catch(function (err) {
+        reportFirebaseError('Failed to send signaling message:', err);
       });
     }
 
@@ -226,6 +256,8 @@
         } else {
           firebase.database().goOffline();
         }
+      }).catch(function (err) {
+        reportFirebaseError('Failed to update Firebase connection state:', err);
       });
     }
 
@@ -256,10 +288,13 @@
           }
         };
         _statusRef.on('child_added', _statusAddedListener);
+      }).catch(function (err) {
+        reportFirebaseError('Failed to listen for Firebase peers:', err);
       });
     }
 
-    function openFirebaseChannel(selfId, existingPeersCallback, messageCallback) {
+    function openFirebaseChannel(selfId, existingPeersCallback, messageCallback, errorCallback) {
+      _firebaseErrorCallback = errorCallback || null;
       ensureFirebaseAuth().then(function () {
         var isOnlineForDatabase = {
           state: 'online',
@@ -291,7 +326,11 @@
             activePeers.push({ id: childSnapshot.key });
           });
           existingPeersCallback(JSON.stringify(activePeers));
+        }, (err) => {
+          reportFirebaseError('Failed to read Firebase peers:', err);
         });
+      }).catch(function (err) {
+        reportFirebaseError('Failed to open Firebase signaling channel:', err);
       });
     }
 

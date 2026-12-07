@@ -3,17 +3,10 @@ Exit menu from game.
 Recap death action with score (also final score?)+ share
 Exit game button 
 Powersave detect?
-Minimum free standing terrain - no terrain island below 10 pixels.
-
-test\commander_election_test.dart: Commander election and split-brain resolution tests B keeps C in GameState while A bridges A-C, A forwards GameState to C, C heals C->B, and B prunes C once A also loses C [E]
-  Expected: false
-    Actual: <true>
-		
 index.html instead!
 
 emoji sending + in game chat.
 is the projectile a frame behind??
-Button down detect must trigger even if framerate is too low to register it
 
 --- Added from codebase review ---
 17: Copy / Share Invite Link button in lobby & HUD for #!game=<uuid>&peer=<id> (and clear #! hash on match end).
@@ -29,3 +22,6 @@ Button down detect must trigger even if framerate is too low to register it
     - lib/weapons/weapon_state.dart (2,696 lines) -> separate weapon registry, HUD/wheel UI, and procedural icon painters.
 25: Untangle WormWorld (1,389 lines) / Network (1,531 lines) / PlayerWorldSelector (1,490 lines) circular dependencies and separate rendering from simulation/networking.
 27: Separate Canvas2D rendering code from sprite physics/state classes (zoo_weapons, death_effect, loader_animation) for cleaner testing and LOD scaling.
+
+
+Enable identity platformÖ https://console.cloud.google.com/marketplace/details/google-cloud-platform/customer-identity?project=dart2d-73e64

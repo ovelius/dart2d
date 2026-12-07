@@ -25,7 +25,8 @@ external void sendSignalingMessage(String src, String dst,String type, String pa
 @JS()
 external void openFirebaseChannel(String id,
     JSFunction existingPeersCallback,
-    JSFunction messageCallback);
+    JSFunction messageCallback,
+    JSFunction errorCallback);
 @JS()
 external void setFireBaseConnection(bool online);
 
@@ -59,8 +60,15 @@ class WebSocketServerChannel extends ServerChannel {
   Future<List<String>> openAndReadExistingPeers() {
     openFirebaseChannel(id,
       this.existingPeersCallback.toJS,
-      this.signalingMessageReceived.toJS);
+      this.signalingMessageReceived.toJS,
+      this.errorCallback.toJS);
     return _existingPeers.future;
+  }
+
+  void errorCallback(JSString err) {
+    if (!_existingPeers.isCompleted) {
+      _existingPeers.completeError(err.toDart);
+    }
   }
 
   void existingPeersCallback(JSString json) {
@@ -105,10 +113,14 @@ class WebSocketServerChannel extends ServerChannel {
   }
 
   void reconnect(String id) {
+    if (_existingPeers.isCompleted) {
+      _existingPeers = Completer();
+    }
     setFireBaseConnection(true);
     openFirebaseChannel(id,
         this.existingPeersCallback.toJS,
-        this.signalingMessageReceived.toJS);
+        this.signalingMessageReceived.toJS,
+        this.errorCallback.toJS);
   }
 
   bool isConnected() => _isConnected;

@@ -60,6 +60,10 @@ class WeaponState {
   MobileControls? mobileControls;
   
   double changeTime = 0.0;
+  // Separate timer for the selected-weapon pill below the player so dismissing
+  // the weapon wheel quickly (e.g. via Fire/Rope/Jump or tapping a slice)
+  // keeps the selected weapon name visible.
+  double weaponNameTime = 0.0;
   double _laserTime = 0.0;
   bool _wasReloading = false;
   double _reloadReadyFlash = 0.0;
@@ -130,7 +134,11 @@ class WeaponState {
     }
     mobileControls?.listenForTouch((int x, int y) {
       if (changeTime > 0 && owner.drawWeaponHelpers()) {
-        // Do not hijack taps meant for action/weapon/mute buttons!
+        if (mobileControls!.isActionButtonTouch(x, y)) {
+          changeTime = 0.0;
+          return;
+        }
+        // Do not hijack taps meant for other buttons (weapon select / sound / debug)!
         if (mobileControls!.isButtonTouch(x, y)) {
           return;
         }
@@ -140,6 +148,7 @@ class WeaponState {
         );
         if (tappedIdx != null) {
           _selectWeaponIndex(tappedIdx);
+          weaponNameTime = SHOW_WEAPON_NAME_TIME;
           changeTime = 0.0;
         }
       }
@@ -610,6 +619,7 @@ class WeaponState {
         max(0.45, depletedWeapon.fireDelay),
       );
       changeTime = 0.85;
+      weaponNameTime = 0.85;
     }
   }
 
@@ -798,6 +808,7 @@ class WeaponState {
       _lastStarterWeaponIndex = selectedWeaponIndex;
       selectedWeaponIndex = _rouletteTargetWeaponIndex;
       changeTime = SHOW_WEAPON_NAME_TIME;
+      weaponNameTime = SHOW_WEAPON_NAME_TIME;
     }
 
     _applyBingoRewardToOwner(_rouletteBingoTier);
@@ -831,6 +842,7 @@ class WeaponState {
     _selectWeaponIndex(
         pos < 0 ? avail.first : avail[(pos + 1) % avail.length]);
     changeTime = SHOW_WEAPON_NAME_TIME;
+    weaponNameTime = SHOW_WEAPON_NAME_TIME;
     if (world.playerSprite == owner) {
       world.playSound(Sound.WEAPON_SWITCH, volume: 0.45, multiPlay: true);
     }
@@ -842,6 +854,7 @@ class WeaponState {
     final int pos = avail.indexOf(selectedWeaponIndex);
     _selectWeaponIndex(pos <= 0 ? avail.last : avail[pos - 1]);
     changeTime = SHOW_WEAPON_NAME_TIME;
+    weaponNameTime = SHOW_WEAPON_NAME_TIME;
     if (world.playerSprite == owner) {
       world.playSound(Sound.WEAPON_SWITCH, volume: 0.45, multiPlay: true);
     }
@@ -853,6 +866,7 @@ class WeaponState {
 
   think(double duration) {
     changeTime -= duration;
+    weaponNameTime -= duration;
     _laserTime += duration;
     if (_burnSoundCooldown > 0.0) {
       _burnSoundCooldown = max(0.0, _burnSoundCooldown - duration);
@@ -1020,6 +1034,7 @@ class WeaponState {
 
   void selectWeaponAtScreenPoint(Point<int> pt, Point<int> buttonCenter) {
     changeTime = SHOW_WEAPON_NAME_TIME;
+    weaponNameTime = SHOW_WEAPON_NAME_TIME;
     final int? idx = weaponIndexAtScreenPoint(pt, buttonCenter);
     if (idx != null) {
       _selectWeaponIndex(idx);
@@ -2309,7 +2324,7 @@ class WeaponState {
       if (reloading()) {
         _drawReloadIndicator(context);
       }
-      if (changeTime > 0) {
+      if (weaponNameTime > 0) {
         _drawSelectedWeaponBelowPlayer(context);
       }
     }
@@ -2319,7 +2334,7 @@ class WeaponState {
   void _drawSelectedWeaponBelowPlayer(CanvasRenderingContext2D context) {
     final Weapon weapon = getSelectedWeapon();
     final Vec2 center = owner.centerPoint();
-    final double alpha = (changeTime / 0.25).clamp(0.0, 1.0);
+    final double alpha = (weaponNameTime / 0.25).clamp(0.0, 1.0);
     const int iconSize = 22;
     const double padX = 8.0;
     const double gap = 6.0;

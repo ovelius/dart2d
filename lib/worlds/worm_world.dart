@@ -1,5 +1,6 @@
 import 'dart:js_interop';
 
+import 'package:clock/clock.dart';
 import 'package:dart2d/net/connection.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/worlds/powerup_manager.dart';
@@ -40,6 +41,7 @@ class WormWorld extends World {
   late ImageIndex _imageIndex;
   late Function _reloadFunction;
   late MobileControls _mobileControls;
+  MobileControls get mobileControls => _mobileControls;
   late FpsCounter _drawFps;
   late Network _network;
   late ConfigParams _configParams;
@@ -139,6 +141,11 @@ class WormWorld extends World {
       }
     });
     this.hudMessages = hudMessages;
+    this.mobileControls.onSendEmoji = sendReactionEmoji;
+    this._packetListenerBindings.bindHandler(StateUpdate_Update.userMessage,
+        (ConnectionWrapper connection, StateUpdate stateUpdate) {
+      _handleRemoteEmojiUserMessage(connection.id, stateUpdate.userMessage);
+    });
     this._network.world = this;
     this._chunkHelper = chunkHelper;
     if (this._configParams.getBool(ConfigParam.SANDBOX)) {
@@ -151,6 +158,58 @@ class WormWorld extends World {
         (String winnerId, String winnerMapName) {
       this.rollbackToRemoteMapSelection(winnerId, winnerMapName);
     });
+  }
+
+  final Map<String, DateTime> _lastEmojiBubbleFromPeer = <String, DateTime>{};
+
+  void sendReactionEmoji(String emoji) {
+    final LocalPlayerSprite? self = playerSprite;
+    if (self == null || !self.inGame() || !REACTION_EMOJIS.contains(emoji)) {
+      return;
+    }
+    final String msg = formatEmojiUserMessage(self.info.name, emoji);
+    hudMessages.display(msg);
+    self.showEmoji(emoji);
+    _network.sendMessage(msg);
+  }
+
+  void _handleRemoteEmojiUserMessage(String connectionId, String message) {
+    final String? emoji = extractReactionEmoji(message);
+    if (emoji == null) {
+      return;
+    }
+    final DateTime now = clock.now();
+    final DateTime? prev = _lastEmojiBubbleFromPeer[connectionId];
+    if (prev != null && now.difference(prev) < EMOJI_RECEIVE_COOLDOWN) {
+      return;
+    }
+    _lastEmojiBubbleFromPeer[connectionId] = now;
+
+    // Match by direct sender connectionId first, then by "<name>: " prefix
+    // in case the message was relayed via the commander.
+    LocalPlayerSprite? target;
+    final int sep = message.lastIndexOf(': ');
+    final String senderName = sep > 0 ? message.substring(0, sep) : '';
+    for (final PlayerInfoProto info in _network.gameState.playerInfoList()) {
+      if (senderName.isNotEmpty && info.name == senderName) {
+        final Sprite? s = spriteIndex[info.spriteId];
+        if (s is LocalPlayerSprite) {
+          target = s;
+          break;
+        }
+      }
+    }
+    if (target == null) {
+      final PlayerInfoProto? direct =
+          _network.gameState.playerInfoByConnectionId(connectionId);
+      if (direct != null) {
+        final Sprite? s = spriteIndex[direct.spriteId];
+        if (s is LocalPlayerSprite) {
+          target = s;
+        }
+      }
+    }
+    target?.showEmoji(emoji);
   }
   
   void collisionCheck(int networkId, duration) {

@@ -5,6 +5,7 @@ import 'package:dart2d/net/state_updates.pb.dart';
 import 'dart:math';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/config_params.dart';
+import 'package:dart2d/util/emojis.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/util/keystate.dart';
@@ -90,6 +91,16 @@ class LocalPlayerSprite extends MovingSprite {
   double _bingoEffectRemaining = 0.0;
   double _bingoEffectDuration = 1.6;
   int _bingoEffectTier = 0;
+  String? _activeEmoji;
+  double _emojiRemaining = 0.0;
+
+  String? get activeEmoji => _activeEmoji;
+  double get emojiRemaining => _emojiRemaining;
+
+  void showEmoji(String emoji) {
+    _activeEmoji = emoji;
+    _emojiRemaining = EMOJI_BUBBLE_DURATION;
+  }
   String _floatingNoticeText = "";
   String _floatingNoticeColor = "#ff8566";
   double _floatingNoticeRemaining = 0.0;
@@ -706,7 +717,66 @@ class LocalPlayerSprite extends MovingSprite {
     }
     context.save();
     drawHealthBar(context);
+    if (_activeEmoji != null && _emojiRemaining > 0.0) {
+      _drawEmojiSpeechBubble(context);
+    }
     context.restore();
+    context.restore();
+  }
+
+  void _drawEmojiSpeechBubble(CanvasRenderingContext2D context) {
+    final String? emoji = _activeEmoji;
+    if (emoji == null || _emojiRemaining <= 0.0) {
+      return;
+    }
+    final double elapsed = EMOJI_BUBBLE_DURATION - _emojiRemaining;
+    final double popScale = elapsed < 0.16
+        ? (0.55 + (elapsed / 0.16) * 0.55)
+        : (elapsed < 0.26 ? (1.10 - ((elapsed - 0.16) / 0.10) * 0.10) : 1.0);
+    final double alpha =
+        _emojiRemaining < 0.35 ? (_emojiRemaining / 0.35).clamp(0.0, 1.0) : 1.0;
+
+    final double cx = position.x + size.x * 0.5;
+    final double bottomY = position.y - 20.0;
+    const double bubbleW = 58.0;
+    const double bubbleH = 50.0;
+    const double r = 16.0;
+
+    context.save();
+    context.globalAlpha = alpha;
+    context.translate(cx, bottomY);
+    context.scale(popScale, popScale);
+
+    // Speech bubble body + tail pointing down toward player.
+    final double x0 = -bubbleW * 0.5;
+    final double y0 = -bubbleH - 10.0;
+    context.beginPath();
+    context.moveTo(x0 + r, y0);
+    context.lineTo(x0 + bubbleW - r, y0);
+    context.quadraticCurveTo(x0 + bubbleW, y0, x0 + bubbleW, y0 + r);
+    context.lineTo(x0 + bubbleW, y0 + bubbleH - r);
+    context.quadraticCurveTo(
+        x0 + bubbleW, y0 + bubbleH, x0 + bubbleW - r, y0 + bubbleH);
+    context.lineTo(8.0, y0 + bubbleH);
+    context.lineTo(0.0, -1.0);
+    context.lineTo(-8.0, y0 + bubbleH);
+    context.lineTo(x0 + r, y0 + bubbleH);
+    context.quadraticCurveTo(x0, y0 + bubbleH, x0, y0 + bubbleH - r);
+    context.lineTo(x0, y0 + r);
+    context.quadraticCurveTo(x0, y0, x0 + r, y0);
+    context.closePath();
+
+    context.fillStyle = "rgba(255, 255, 255, 0.96)".toJS;
+    context.fill();
+    context.strokeStyle = "rgba(22, 32, 48, 0.92)".toJS;
+    context.lineWidth = 2.6;
+    context.stroke();
+
+    context.font = '32px Arial, sans-serif';
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#111111".toJS;
+    context.fillText(emoji, 0.0, y0 + bubbleH * 0.5 + 2.0);
     context.restore();
   }
 
@@ -1012,6 +1082,12 @@ class LocalPlayerSprite extends MovingSprite {
     if (_bingoEffectRemaining > 0.0) {
       _bingoEffectRemaining = max(0.0, _bingoEffectRemaining - duration);
     }
+    if (_emojiRemaining > 0.0) {
+      _emojiRemaining = max(0.0, _emojiRemaining - duration);
+      if (_emojiRemaining == 0.0) {
+        _activeEmoji = null;
+      }
+    }
     if (_floatingNoticeRemaining > 0.0) {
       _floatingNoticeRemaining =
           max(0.0, _floatingNoticeRemaining - duration);
@@ -1026,6 +1102,9 @@ class LocalPlayerSprite extends MovingSprite {
     }
     checkControlKeys(duration);
     checkShouldFire();
+    if (_ownedByThisWorld()) {
+      getKeyState().clearLatchedKeys();
+    }
     if (!immobilized && _platformCarryX != 0.0) {
       position.x += _platformCarryX * duration;
       _platformCarryX = 0.0;
@@ -1097,6 +1176,9 @@ class LocalPlayerSprite extends MovingSprite {
     }
 
     if (keyIsDown("Jump")) {
+      if (weaponState != null && weaponState!.changeTime > 0) {
+        weaponState!.changeTime = 0.0;
+      }
       if (_jetPackSec > 0) {
         velocity.y -= 700 * duration;
         if (_jetParticles != null && _jetParticles!.remove) {
@@ -1126,6 +1208,9 @@ class LocalPlayerSprite extends MovingSprite {
     }
 
     if (keyIsDown("Rope")) {
+      if (weaponState != null && weaponState!.changeTime > 0) {
+        weaponState!.changeTime = 0.0;
+      }
       _fireRope();
     }
 
@@ -1240,6 +1325,9 @@ class LocalPlayerSprite extends MovingSprite {
       return false;
     }
     if (keyIsDown("Fire") && inGame()) {
+      if (weaponState != null && weaponState!.changeTime > 0) {
+        weaponState!.changeTime = 0.0;
+      }
       weaponState?.fire();
     }
     return true;
@@ -1421,7 +1509,7 @@ class LocalPlayerSprite extends MovingSprite {
 
   bool keyIsDown(String key) {
     assert(getControls().containsKey(key));
-    return getKeyState().keyIsDown(getControls()[key]!);
+    return getKeyState().keyDownOrLatched(getControls()[key]!);
   }
 
   double? keyIsDownStrength(String key) {

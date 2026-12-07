@@ -58,6 +58,8 @@ void main() {
         MobileControls.SOUND_BUTTON,
         MobileControls.SCORE_BUTTON,
         MobileControls.DEBUG_BUTTON,
+        MobileControls.EMOJI_SEND_BUTTON,
+        MobileControls.EMOJI_PICKER_BUTTON,
       ];
 
       for (final Point<int> res in resolutions) {
@@ -130,15 +132,23 @@ void main() {
         expect(soundPos.y, lessThan(res.y * 0.25));
         expect(scorePos.y, lessThan(res.y * 0.25));
 
-        // 4. Left-thumb movement & aiming area must be completely button-free.
+        // 4. Mid left-thumb movement & aiming area must remain button-free
+        //    (above the bottom-left emoji pair).
         for (double fx = 0.08; fx <= 0.42; fx += 0.08) {
-          for (double fy = 0.38; fy <= 0.92; fy += 0.12) {
+          for (double fy = 0.38; fy <= 0.66; fy += 0.12) {
             final int tx = (res.x * fx).round();
             final int ty = (res.y * fy).round();
             expect(controls.isButtonTouch(tx, ty), isFalse,
                 reason: 'Left-thumb point ($tx, $ty) hit a button at ${res.x}x${res.y}');
           }
         }
+        // Emoji buttons match jump/fire button radius, while F2 stays small.
+        expect(controls.buttonRadiusFor(MobileControls.EMOJI_SEND_BUTTON),
+            equals(controls.buttonRadiusFor(MobileControls.JUMP_BUTTON)));
+        expect(controls.buttonRadiusFor(MobileControls.EMOJI_PICKER_BUTTON),
+            equals(controls.buttonRadiusFor(MobileControls.JUMP_BUTTON)));
+        expect(controls.buttonRadiusFor(MobileControls.DEBUG_BUTTON),
+            lessThan(controls.buttonRadiusFor(MobileControls.JUMP_BUTTON)));
       }
     });
 
@@ -333,16 +343,37 @@ void main() {
       controls.touchDown(4, firePos.x, firePos.y);
       expect(weaponState.selectedWeaponIndex, equals(cycledWeapon),
           reason: 'Tapping FIRE while weapon wheel is open must not hijack weapon selection');
+      expect(weaponState.changeTime, equals(0.0),
+          reason: 'Pressing FIRE must immediately close the weapon selector');
+      expect(weaponState.weaponNameTime, greaterThan(0.5),
+          reason: 'Selected weapon text below player must still show when selector closes fast');
       world.frameDraw(0.11);
       world.frameDraw(0.02);
       expect(weaponState.getSelectedWeapon().shotsLeft, lessThan(shotsBefore),
           reason: 'Holding FIRE button should fire the equipped weapon');
       controls.touchUp(4);
 
-      // Tapping in left-thumb walk space while wheel is open also must NOT hijack weapon!
+      // Re-open wheel, then verify tapping in left-thumb walk space while wheel
+      // is open also must NOT hijack weapon, and ROPE/JUMP close the wheel too!
+      controls.touchDown(3, weaponBtn.x, weaponBtn.y);
+      controls.touchUp(3);
+      final int reopenedWeapon = weaponState.selectedWeaponIndex;
       expect(weaponState.changeTime, greaterThan(0.2));
       controls.touchDown(5, 110, 280);
-      expect(weaponState.selectedWeaponIndex, equals(cycledWeapon));
+      expect(weaponState.selectedWeaponIndex, equals(reopenedWeapon));
+
+      controls.touchDown(6, ropePos.x, ropePos.y);
+      expect(weaponState.changeTime, equals(0.0),
+          reason: 'Pressing ROPE must immediately close the weapon selector');
+      controls.touchUp(6);
+
+      controls.touchDown(3, weaponBtn.x, weaponBtn.y);
+      controls.touchUp(3);
+      expect(weaponState.changeTime, greaterThan(0.2));
+      controls.touchDown(7, jumpPos.x, jumpPos.y);
+      expect(weaponState.changeTime, equals(0.0),
+          reason: 'Pressing JUMP must immediately close the weapon selector');
+      controls.touchUp(7);
       controls.touchUp(5);
 
       // 6. Tapping directly on a compact grid weapon tile selects that weapon
@@ -556,7 +587,7 @@ void main() {
       expect(overlay.style.display, equals('none'));
     });
 
-    test('DebugButton_InBottomLeftCorner_TogglesF2DebugOnAndOff', () async {
+    test('DebugButton_InCenterLeft_TogglesF2DebugOnAndOff', () async {
       final WormWorld world = await createTestWorld('a');
       world.startAsServer('a');
       world.frameDraw(0.6);
@@ -565,7 +596,7 @@ void main() {
       final MobileControls controls = getIt<MobileControls>();
       final Point<int> dbg = controls.buttonLocation(MobileControls.DEBUG_BUTTON);
       expect(dbg.x, lessThan(controls.width * 0.2));
-      expect(dbg.y, greaterThan(controls.height * 0.8));
+      expect(dbg.y, closeTo(controls.height / 2, 2.0));
       expect(world.localKeyState.debug, isFalse);
 
       controls.touchDown(10, dbg.x, dbg.y);
@@ -764,6 +795,149 @@ void main() {
       expect(controls.sounds.soundEnabled, isTrue);
       expect(controls.handleSoundButtonClick(0, 0), isFalse);
       expect(controls.isTouchSupported, isFalse);
+    });
+
+    test('Quick mobile taps between 10 FPS frames still trigger Rope and Fire', () async {
+      final WormWorld world = await createTestWorld('lowfps1');
+      world.startAsServer('tapPlayer');
+      for (int i = 0; i < 6; i++) {
+        world.frameDraw(0.2);
+      }
+
+      final MobileControls controls = getIt<MobileControls>();
+      controls.setTouchSupported(true);
+      controls.draw(0.1);
+
+      final LocalPlayerSprite player = world.playerSprite!;
+      final WeaponState weaponState = player.weaponState!;
+      final int shotsBefore = weaponState.getSelectedWeapon().shotsLeft;
+
+      // Tap Rope (touchDown + immediate touchUp before any frameDraw runs).
+      final Point<int> ropePos =
+          controls.buttonLocation(MobileControls.ROPE_BUTTON);
+      controls.touchDown(10, ropePos.x, ropePos.y);
+      controls.touchUp(10);
+
+      // Tap Fire (touchDown + immediate touchUp before any frameDraw runs).
+      final Point<int> firePos =
+          controls.buttonLocation(MobileControls.FIRE_BUTTON);
+      controls.touchDown(11, firePos.x, firePos.y);
+      controls.touchUp(11);
+
+      // Advance a single 10 FPS frame (0.1s). Both Rope and Fire must trigger.
+      world.frameDraw(0.1);
+
+      expect(player.rope, isNotNull,
+          reason: 'Quick Rope tap between 10 FPS frames must still fire rope');
+      expect(weaponState.getSelectedWeapon().shotsLeft, lessThan(shotsBefore),
+          reason: 'Quick Fire tap between 10 FPS frames must still fire');
+
+      // Latch must be consumed after the frame so a second 10 FPS frame does
+      // not keep firing without a new touch.
+      final int shotsAfterFirstFrame = weaponState.getSelectedWeapon().shotsLeft;
+      world.frameDraw(0.1);
+      expect(weaponState.getSelectedWeapon().shotsLeft,
+          equals(shotsAfterFirstFrame));
+    });
+
+    test('Emoji picker, send, action-button close, local HUD+bubble, and cooldown',
+        () async {
+      final WormWorld worldA = await createTestWorld('a');
+      worldA.startAsServer('Alice');
+      worldA.frameDraw(0.6);
+      worldA.frameDraw(0.6);
+
+      final MobileControls controlsA = worldA.mobileControls;
+      controlsA.setTouchSupported(true);
+      controlsA.draw(0.016);
+
+      // 1. Tapping picker opens the emoji wheel; tapping FIRE closes it.
+      final Point<int> pickerPos =
+          controlsA.buttonLocation(MobileControls.EMOJI_PICKER_BUTTON);
+      expect(controlsA.emojiWheelOpen, isFalse);
+      controlsA.touchDown(20, pickerPos.x, pickerPos.y);
+      controlsA.touchUp(20);
+      expect(controlsA.emojiWheelOpen, isTrue);
+
+      final Point<int> firePos =
+          controlsA.buttonLocation(MobileControls.FIRE_BUTTON);
+      controlsA.touchDown(21, firePos.x, firePos.y);
+      controlsA.touchUp(21);
+      expect(controlsA.emojiWheelOpen, isFalse);
+
+      // 2. Re-open picker, pick 🔥 (index 1), then tap SEND.
+      controlsA.touchDown(20, pickerPos.x, pickerPos.y);
+      controlsA.touchUp(20);
+      expect(controlsA.emojiWheelOpen, isTrue);
+      final Point<int> fireEmojiPos = controlsA.emojiWheelItemPosition(1);
+      controlsA.touchDown(20, fireEmojiPos.x, fireEmojiPos.y);
+      controlsA.touchUp(20);
+      expect(controlsA.emojiWheelOpen, isFalse);
+      expect(controlsA.selectedEmoji, equals(REACTION_EMOJIS[1]));
+
+      final Point<int> sendPos =
+          controlsA.buttonLocation(MobileControls.EMOJI_SEND_BUTTON);
+      controlsA.touchDown(22, sendPos.x, sendPos.y);
+      controlsA.touchUp(22);
+
+      // Local HUD + sprite speech bubble must show 🔥.
+      expect(worldA.playerSprite!.activeEmoji, equals(REACTION_EMOJIS[1]));
+      expect(worldA.playerSprite!.emojiRemaining, greaterThan(0.0));
+      expect(worldA.hudMessages.messages.any((m) => m.message == 'Alice: 🔥'),
+          isTrue);
+
+      // Draw speech bubble on canvas cleanly, then let timer expire.
+      worldA.playerSprite!.draw(FakeCanvas().context2D, false);
+      worldA.frameDraw(3.0);
+      expect(worldA.playerSprite!.activeEmoji, isNull);
+
+      // 3. Sender cooldown blocks immediate second tap.
+      expect(controlsA.emojiCooldownFraction(), greaterThan(0.0));
+      controlsA.touchDown(23, sendPos.x, sendPos.y);
+      controlsA.touchUp(23);
+      expect(
+          worldA.hudMessages.messages
+              .where((m) => m.message == 'Alice: 🔥')
+              .length,
+          equals(1));
+    });
+
+    test('Emoji picker supports drag-to-select from picker button', () async {
+      final WormWorld worldA = await createTestWorld('a');
+      worldA.startAsServer('Alice');
+      worldA.frameDraw(0.6);
+      worldA.frameDraw(0.6);
+
+      final MobileControls controlsA = worldA.mobileControls;
+      controlsA.setTouchSupported(true);
+      controlsA.draw(0.016);
+
+      final Point<int> pickerPos =
+          controlsA.buttonLocation(MobileControls.EMOJI_PICKER_BUTTON);
+      final Point<int> targetEmojiPos = controlsA.emojiWheelItemPosition(5);
+
+      // Press picker button, drag onto index 5, verify hover, then release to select.
+      controlsA.touchDown(30, pickerPos.x, pickerPos.y);
+      expect(controlsA.emojiWheelOpen, isTrue);
+      controlsA.touchMove(30, targetEmojiPos.x, targetEmojiPos.y);
+      expect(controlsA.emojiWheelOpen, isTrue);
+      expect(controlsA.emojiPickerDragHoveredIdx, equals(5));
+      controlsA.draw(0.016);
+      controlsA.touchUp(30);
+      expect(controlsA.emojiWheelOpen, isFalse);
+      expect(controlsA.selectedEmoji, equals(REACTION_EMOJIS[5]));
+      expect(controlsA.emojiPickerDragHoveredIdx, isNull);
+
+      // Drag onto a cell, then drag outside before release -> cancels & closes.
+      final Point<int> otherEmojiPos = controlsA.emojiWheelItemPosition(2);
+      controlsA.touchDown(31, pickerPos.x, pickerPos.y);
+      controlsA.touchMove(31, otherEmojiPos.x, otherEmojiPos.y);
+      expect(controlsA.emojiPickerDragHoveredIdx, equals(2));
+      controlsA.touchMove(31, 0, 0);
+      expect(controlsA.emojiPickerDragHoveredIdx, isNull);
+      controlsA.touchUp(31);
+      expect(controlsA.emojiWheelOpen, isFalse);
+      expect(controlsA.selectedEmoji, equals(REACTION_EMOJIS[5]));
     });
   });
 }

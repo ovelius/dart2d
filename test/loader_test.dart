@@ -465,5 +465,31 @@ void main() {
       tickAndAssertState(LoaderState.PLAYER_SELECT);
       verify(selector.stillFindingGame = false).called(1);
     });
+
+    test('Signaling error transitions Loader to ERROR state', () {
+      localStorage['playerName'] = 'testPlayer';
+      localStorage.remove('playerSprite');
+      when(mockImageIndex.playerResourcesLoaded()).thenReturn(false);
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(false);
+      when(mockImageIndex.imagesIndexed()).thenReturn(false);
+      when(mockImageIndex.loadedImages).thenReturn({});
+      when(mockImageIndex.imagesLoadedString()).thenReturn('0/20');
+      when(mockPeerWrapper.connectedToServer()).thenReturn(false);
+      when(mockPeerWrapper.getLastError()).thenReturn(null);
+
+      tickAndAssertState(LoaderState.WEB_RTC_INIT);
+
+      when(mockPeerWrapper.getLastError()).thenReturn(
+          'auth/permission-denied-on-the-service: Firebase: Error (auth/permission-denied-on-the-service.)');
+      tickAndAssertState(LoaderState.ERROR);
+      verify(mockImageIndex.loadImagesFromServer()).called(1);
+
+      // Even with a signaling error, finishing image loading lets the user
+      // continue into PLAYER_SELECT with stillFindingGame = false.
+      when(mockImageIndex.playerResourcesLoaded()).thenReturn(true);
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(true);
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verify(selector.stillFindingGame = false).called(1);
+    });
   });
 }

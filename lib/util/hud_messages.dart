@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:dart2d/worlds/world_util.dart';
+import 'package:dart2d/util/emojis.dart';
 import 'package:dart2d/util/keystate.dart';
 import 'package:dart2d/net/helpers.dart';
 import 'package:injectable/injectable.dart';
@@ -70,12 +71,21 @@ class HudMessages {
   late KeyState _localKeyState;
   List<HudMessage> messages = [];
   final Map<String, DateTime> _lastShownAt = <String, DateTime>{};
+  final Map<String, DateTime> _lastEmojiFromPeer = <String, DateTime>{};
 
   HudMessages(
       KeyState localKeyState,
       PacketListenerBindings packetListenerBindings) {
    this._localKeyState = localKeyState;
    packetListenerBindings.bindHandler(StateUpdate_Update.userMessage, (c, StateUpdate data) {
+      if (extractReactionEmoji(data.userMessage) != null) {
+        final DateTime now = clock.now();
+        final DateTime? prev = _lastEmojiFromPeer[c.id];
+        if (prev != null && now.difference(prev) < EMOJI_RECEIVE_COOLDOWN) {
+          return;
+        }
+        _lastEmojiFromPeer[c.id] = now;
+      }
       display(data.userMessage);
    });
   }

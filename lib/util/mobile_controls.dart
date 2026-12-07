@@ -1,5 +1,6 @@
 import 'dart:js_interop';
 
+import 'package:clock/clock.dart';
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/util/util.dart';
@@ -18,6 +19,8 @@ class MobileControls {
   static const int SOUND_BUTTON = 4;
   static const int SCORE_BUTTON = 5;
   static const int DEBUG_BUTTON = 6;
+  static const int EMOJI_SEND_BUTTON = 7;
+  static const int EMOJI_PICKER_BUTTON = 8;
 
   final Logger log = new Logger('MobileControls');
   static const int BUTTON_SIZE = 50;
@@ -47,6 +50,52 @@ class MobileControls {
   List<dynamic> _touchListeners = [];
   SelfPlayerInfoProvider _selfPlayerInfoProvider;
   DateTime _lastInput = new DateTime.now();
+  String _selectedEmoji = REACTION_EMOJIS[0];
+  bool _emojiWheelOpen = false;
+  int? _emojiPickerTouchId;
+  int? _emojiPickerDragHoveredIdx;
+  bool _emojiPickerDragged = false;
+  DateTime? _lastEmojiSentAt;
+  void Function(String emoji)? onSendEmoji;
+
+  String get selectedEmoji => _selectedEmoji;
+  bool get emojiWheelOpen => _emojiWheelOpen;
+  int? get emojiPickerDragHoveredIdx => _emojiPickerDragHoveredIdx;
+
+  void _clearEmojiPickerDragState() {
+    _emojiPickerTouchId = null;
+    _emojiPickerDragHoveredIdx = null;
+    _emojiPickerDragged = false;
+  }
+
+  void closeEmojiWheel() {
+    _emojiWheelOpen = false;
+    _clearEmojiPickerDragState();
+  }
+
+  /// Fraction in `[0.0, 1.0]` of the send cooldown remaining (`0.0` = ready).
+  double emojiCooldownFraction() {
+    final DateTime? last = _lastEmojiSentAt;
+    if (last == null) {
+      return 0.0;
+    }
+    final int elapsedMs = clock.now().difference(last).inMilliseconds;
+    final int totalMs = EMOJI_SEND_COOLDOWN.inMilliseconds;
+    if (elapsedMs >= totalMs) {
+      return 0.0;
+    }
+    return ((totalMs - elapsedMs) / totalMs).clamp(0.0, 1.0);
+  }
+
+  bool _triggerSendEmoji() {
+    if (emojiCooldownFraction() > 0.0) {
+      return false;
+    }
+    _lastEmojiSentAt = clock.now();
+    _emojiWheelOpen = false;
+    onSendEmoji?.call(_selectedEmoji);
+    return true;
+  }
 
   MobileControls(
       this._selfPlayerInfoProvider,
@@ -134,13 +183,22 @@ class MobileControls {
     final Point<int> soundPos = Point<int>(width ~/ 2 - pairOffset, soundY);
     final Point<int> scorePos = Point<int>(width ~/ 2 + pairOffset, soundY);
 
-    // Small bottom-left debug (F2) toggle button.
-    final int debugRadius = (_soundButtonRadius * 0.78).round().clamp(16, 24);
-    final int debugMargin = max(12, edgeMargin - 2);
+    // Center-left debug (F2) toggle button (compact so it stays clear of the left-thumb zone).
+    final int debugRadius = (_soundButtonRadius * 0.70).round().clamp(14, 18);
+    const int debugMargin = 8;
     final Point<int> debugPos = Point<int>(
       debugMargin + debugRadius,
-      max(debugMargin + debugRadius, height - debugMargin - debugRadius),
+      height ~/ 2,
     );
+
+    // Bottom-left emoji send & picker buttons, matching the jump/fire button size
+    // and spaced symmetrically to the bottom-right pair.
+    final int emojiRadius = _buttonRadius;
+    final int emojiY = bottomRowY;
+    final int emojiSendX = edgeMargin + emojiRadius;
+    final int emojiPickerX = emojiSendX + gridStep;
+    final Point<int> emojiSendPos = Point<int>(emojiSendX, emojiY);
+    final Point<int> emojiPickerPos = Point<int>(emojiPickerX, emojiY);
 
     _buttons = <Point<int>>[
       jumpPos,
@@ -150,6 +208,8 @@ class MobileControls {
       soundPos,
       scorePos,
       debugPos,
+      emojiSendPos,
+      emojiPickerPos,
     ];
     _buttonRadii = <int>[
       _buttonRadius,
@@ -159,6 +219,8 @@ class MobileControls {
       _soundButtonRadius,
       _soundButtonRadius,
       debugRadius,
+      emojiRadius,
+      emojiRadius,
     ];
   }
 
@@ -205,6 +267,11 @@ class MobileControls {
     return _hitTestButton(x, y) != -1;
   }
 
+  bool isActionButtonTouch(int x, int y) {
+    final int hit = _hitTestButton(x, y);
+    return hit == FIRE_BUTTON || hit == JUMP_BUTTON || hit == ROPE_BUTTON;
+  }
+
   bool _isInGame() {
     if (_botNameIfEnabled.isNotEmpty) {
       return false;
@@ -228,14 +295,44 @@ class MobileControls {
     return dx * dx + dy * dy <= hitR * hitR;
   }
 
-  /// Toggles mute when the user clicks the sound button on desktop.
+  /// Toggles mute or handles emoji button/wheel clicks on desktop.
   bool handleSoundButtonClick(int x, int y) {
-    if (!isSoundButtonHit(x, y)) {
+    if (!_isInGame()) {
       return false;
     }
-    sounds.soundEnabled = !sounds.soundEnabled;
-    log.info("Sound enabled ${sounds.soundEnabled}");
-    return true;
+    if (_emojiWheelOpen) {
+      final int? picked = _hitTestEmojiWheel(x, y);
+      if (picked != null) {
+        _selectedEmoji = REACTION_EMOJIS[picked];
+        _emojiWheelOpen = false;
+        return true;
+      }
+    }
+    if (isSoundButtonHit(x, y)) {
+      sounds.soundEnabled = !sounds.soundEnabled;
+      log.info("Sound enabled ${sounds.soundEnabled}");
+      return true;
+    }
+    if (_isButtonHit(EMOJI_SEND_BUTTON, x, y)) {
+      _triggerSendEmoji();
+      return true;
+    }
+    if (_isButtonHit(EMOJI_PICKER_BUTTON, x, y)) {
+      _emojiWheelOpen = !_emojiWheelOpen;
+      return true;
+    }
+    return false;
+  }
+
+  bool _isButtonHit(int index, int x, int y) {
+    if (index < 0 || index >= _buttons.length) {
+      return false;
+    }
+    final Point<int> btn = _buttons[index];
+    final double hitR = _buttonRadii[index] * 1.15;
+    final double dx = (x - btn.x).toDouble();
+    final double dy = (y - btn.y).toDouble();
+    return dx * dx + dy * dy <= hitR * hitR;
   }
 
   draw(double duration) {
@@ -264,6 +361,10 @@ class MobileControls {
     if (!_isTouchSupported) {
       _canvas.save();
       _drawSoundButton();
+      _drawEmojiButtons();
+      if (_emojiWheelOpen) {
+        _drawEmojiWheel();
+      }
       _canvas.restore();
       return;
     }
@@ -296,6 +397,10 @@ class MobileControls {
     _drawSoundButton();
     _drawScoreButton();
     _drawDebugButton();
+    _drawEmojiButtons();
+    if (_emojiWheelOpen) {
+      _drawEmojiWheel();
+    }
 
     _canvas.restore();
   }
@@ -480,6 +585,158 @@ class MobileControls {
     _canvas.restore();
   }
 
+  static const int _EMOJI_GRID_COLS = 4;
+  static const double _EMOJI_CELL_SIZE = 38.0;
+  static const double _EMOJI_CELL_GAP = 6.0;
+
+  ({double left, double top, double w, double h}) _emojiGridBounds() {
+    final Point<int> picker = _buttons[EMOJI_PICKER_BUTTON];
+    final double pickerR = _buttonRadii[EMOJI_PICKER_BUTTON].toDouble();
+    final int cols = _EMOJI_GRID_COLS;
+    final int rows = (REACTION_EMOJIS.length / cols).ceil();
+    const double pad = 8.0;
+    final double w =
+        pad * 2 + cols * _EMOJI_CELL_SIZE + (cols - 1) * _EMOJI_CELL_GAP;
+    final double h =
+        pad * 2 + rows * _EMOJI_CELL_SIZE + (rows - 1) * _EMOJI_CELL_GAP;
+    final double left = (picker.x - w * 0.5).clamp(8.0, max(8.0, width - w - 8.0));
+    final double top =
+        (picker.y - pickerR - 10.0 - h).clamp(8.0, max(8.0, height - h - 8.0));
+    return (left: left, top: top, w: w, h: h);
+  }
+
+  List<Point<double>> _emojiWheelItemCenters() {
+    final bounds = _emojiGridBounds();
+    const double pad = 8.0;
+    const double step = _EMOJI_CELL_SIZE + _EMOJI_CELL_GAP;
+    return List<Point<double>>.generate(REACTION_EMOJIS.length, (int i) {
+      final int col = i % _EMOJI_GRID_COLS;
+      final int row = i ~/ _EMOJI_GRID_COLS;
+      return Point<double>(
+        bounds.left + pad + _EMOJI_CELL_SIZE * 0.5 + col * step,
+        bounds.top + pad + _EMOJI_CELL_SIZE * 0.5 + row * step,
+      );
+    });
+  }
+
+  int? _hitTestEmojiWheel(int x, int y) {
+    final List<Point<double>> centers = _emojiWheelItemCenters();
+    const double halfHit = _EMOJI_CELL_SIZE * 0.55;
+    for (int i = 0; i < centers.length; i++) {
+      if ((x - centers[i].x).abs() <= halfHit &&
+          (y - centers[i].y).abs() <= halfHit) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  Point<int> emojiWheelItemPosition(int index) {
+    final Point<double> c = _emojiWheelItemCenters()[index];
+    return Point<int>(c.x.round(), c.y.round());
+  }
+
+  void _drawEmojiButtons() {
+    // 1. Send emoji button.
+    final Point<int> sendBtn = _buttons[EMOJI_SEND_BUTTON];
+    final double sendR = _buttonRadii[EMOJI_SEND_BUTTON].toDouble();
+    final double cooldown = emojiCooldownFraction();
+    final bool cooling = cooldown > 0.0;
+
+    _canvas.save();
+    _canvas.fillStyle =
+        "rgba(18, 26, 40, ${cooling ? '0.40' : '0.68'})".toJS;
+    _canvas.beginPath();
+    _canvas.arc(sendBtn.x, sendBtn.y, sendR, 0, pi * 2);
+    _canvas.fill();
+    _canvas.strokeStyle =
+        (cooling ? "rgba(255, 255, 255, 0.25)" : "#ffe97a").toJS;
+    _canvas.lineWidth = 1.8;
+    _canvas.stroke();
+
+    if (cooling) {
+      _canvas.beginPath();
+      _canvas.arc(sendBtn.x, sendBtn.y, sendR - 2.0, -pi / 2,
+          -pi / 2 + pi * 2 * cooldown);
+      _canvas.strokeStyle = "#5ce6ff".toJS;
+      _canvas.lineWidth = 2.4;
+      _canvas.stroke();
+    }
+
+    final int sendFontPx = (sendR * 0.90).round().clamp(24, 38);
+    _canvas.font = '${sendFontPx}px Arial, sans-serif';
+    _canvas.textAlign = "center";
+    _canvas.textBaseline = "middle";
+    _canvas.globalAlpha = cooling ? 0.55 : 1.0;
+    _canvas.fillStyle = "#ffffff".toJS;
+    _canvas.fillText(_selectedEmoji, sendBtn.x, sendBtn.y + 2);
+    _canvas.restore();
+
+    // 2. Emoji picker toggle button.
+    final Point<int> pickBtn = _buttons[EMOJI_PICKER_BUTTON];
+    final double pickR = _buttonRadii[EMOJI_PICKER_BUTTON].toDouble();
+
+    _canvas.save();
+    _canvas.fillStyle =
+        "rgba(18, 26, 40, ${_emojiWheelOpen ? '0.88' : '0.58'})".toJS;
+    _canvas.beginPath();
+    _canvas.arc(pickBtn.x, pickBtn.y, pickR, 0, pi * 2);
+    _canvas.fill();
+    _canvas.strokeStyle =
+        (_emojiWheelOpen ? "#ffe97a" : "rgba(255, 255, 255, 0.45)").toJS;
+    _canvas.lineWidth = _emojiWheelOpen ? 2.6 : 1.8;
+    _canvas.stroke();
+
+    final int pickFontPx = (pickR * 0.85).round().clamp(22, 34);
+    _canvas.font = 'bold ${pickFontPx}px Arial, sans-serif';
+    _canvas.textAlign = "center";
+    _canvas.textBaseline = "middle";
+    _canvas.fillStyle = (_emojiWheelOpen ? "#ffe97a" : "#ffffff").toJS;
+    _canvas.fillText("+", pickBtn.x, pickBtn.y + 0.5);
+    _canvas.restore();
+  }
+
+  void _drawEmojiWheel() {
+    final bounds = _emojiGridBounds();
+    final List<Point<double>> centers = _emojiWheelItemCenters();
+    const double halfCell = _EMOJI_CELL_SIZE * 0.5;
+    _canvas.save();
+
+    // Backdrop grid panel.
+    _canvas.fillStyle = "rgba(14, 20, 32, 0.90)".toJS;
+    _canvas.strokeStyle = "rgba(255, 233, 122, 0.55)".toJS;
+    _canvas.lineWidth = 2.0;
+    _canvas.beginPath();
+    _canvas.roundRect(bounds.left, bounds.top, bounds.w, bounds.h, 12.0.toJS);
+    _canvas.fill();
+    _canvas.stroke();
+
+    for (int i = 0; i < centers.length; i++) {
+      final Point<double> c = centers[i];
+      final bool isHovered = _emojiPickerDragHoveredIdx == i;
+      final bool isSelected = REACTION_EMOJIS[i] == _selectedEmoji;
+      final bool isHighlighted = isHovered || isSelected;
+      _canvas.fillStyle =
+          "rgba(28, 38, 56, ${isHighlighted ? '0.96' : '0.78'})".toJS;
+      _canvas.beginPath();
+      _canvas.roundRect(c.x - halfCell, c.y - halfCell, _EMOJI_CELL_SIZE,
+          _EMOJI_CELL_SIZE, 8.0.toJS);
+      _canvas.fill();
+      if (isHighlighted) {
+        _canvas.strokeStyle = (isHovered ? "#ffffff" : "#ffe97a").toJS;
+        _canvas.lineWidth = isHovered ? 2.8 : 2.2;
+        _canvas.stroke();
+      }
+
+      _canvas.font = '22px Arial, sans-serif';
+      _canvas.textAlign = "center";
+      _canvas.textBaseline = "middle";
+      _canvas.fillStyle = "#ffffff".toJS;
+      _canvas.fillText(REACTION_EMOJIS[i], c.x, c.y + 1);
+    }
+    _canvas.restore();
+  }
+
   listenForTouch(dynamic d) {
     _touchListeners.add(d);
   }
@@ -503,6 +760,14 @@ class MobileControls {
     _touchPositions[id] = new Point(x, y);
 
     final bool gameplayActive = _isGameplayControlsActive();
+    if (gameplayActive && _emojiWheelOpen) {
+      final int? pickedEmojiIdx = _hitTestEmojiWheel(x, y);
+      if (pickedEmojiIdx != null) {
+        _selectedEmoji = REACTION_EMOJIS[pickedEmojiIdx];
+        closeEmojiWheel();
+        return;
+      }
+    }
     final int hitButton = gameplayActive ? _hitTestButton(x, y) : -1;
 
     for (dynamic d in _touchListeners) {
@@ -514,6 +779,11 @@ class MobileControls {
     }
 
     if (hitButton != -1) {
+      if (hitButton == FIRE_BUTTON ||
+          hitButton == JUMP_BUTTON ||
+          hitButton == ROPE_BUTTON) {
+        closeEmojiWheel();
+      }
       if (_buttonToKey.containsKey(hitButton)) {
         // Release previous touch on this button if another finger took it over.
         final int? prevTouch = _buttonIdToTouchId[hitButton];
@@ -528,6 +798,17 @@ class MobileControls {
         log.info("Sound enabled ${sounds.soundEnabled}");
       } else if (hitButton == DEBUG_BUTTON) {
         _localKeyState.debug = !_localKeyState.debug;
+      } else if (hitButton == EMOJI_SEND_BUTTON) {
+        _triggerSendEmoji();
+      } else if (hitButton == EMOJI_PICKER_BUTTON) {
+        if (_emojiWheelOpen) {
+          closeEmojiWheel();
+        } else {
+          _emojiWheelOpen = true;
+          _emojiPickerTouchId = id;
+          _emojiPickerDragHoveredIdx = null;
+          _emojiPickerDragged = false;
+        }
       }
     } else {
       _touchIdToButtonDown[id] = NO_BUTTON_TOUCH;
@@ -539,6 +820,21 @@ class MobileControls {
   }
 
   void touchUp(int id) {
+    if (_emojiPickerTouchId == id) {
+      if (_emojiWheelOpen) {
+        final int? hoveredIdx = _emojiPickerDragHoveredIdx;
+        if (hoveredIdx != null) {
+          _selectedEmoji = REACTION_EMOJIS[hoveredIdx];
+          closeEmojiWheel();
+        } else if (_emojiPickerDragged) {
+          closeEmojiWheel();
+        } else {
+          _clearEmojiPickerDragState();
+        }
+      } else {
+        _clearEmojiPickerDragState();
+      }
+    }
     final int? index = _touchIdToButtonDown.remove(id);
     if (index != null && index != NO_BUTTON_TOUCH && _buttonToKey.containsKey(index)) {
       if (_buttonIdToTouchId[index] == id) {
@@ -576,6 +872,7 @@ class MobileControls {
     _touchStartPoints.clear();
     _touchPositions.clear();
     _touchDeltas.clear();
+    _clearEmojiPickerDragState();
   }
 
   void touchMove(int id, int x, int y) {
@@ -586,6 +883,13 @@ class MobileControls {
     _touchPositions[id] = new Point(x, y);
     _touchDeltas[id] = new Point(startPoint.x - x, startPoint.y - y);
     _lastInput = new DateTime.now();
+    if (_emojiWheelOpen && _emojiPickerTouchId == id) {
+      final int? hoveredIdx = _hitTestEmojiWheel(x, y);
+      _emojiPickerDragHoveredIdx = hoveredIdx;
+      if (hoveredIdx != null) {
+        _emojiPickerDragged = true;
+      }
+    }
   }
 
   bool buttonIsDown([int index = NO_BUTTON_TOUCH]) {

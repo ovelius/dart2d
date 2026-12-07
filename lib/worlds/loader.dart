@@ -434,6 +434,9 @@ class Loader {
   void _advanceConnectionStage(double duration) {
     if (!_peerWrapper.connectedToServer()) {
       if (_peerWrapper.getLastError() != null) {
+        if (!_imageIndex.finishedLoadingImages()) {
+          _loadImagesStage(duration);
+        }
         this._currentState =  LoaderState.ERROR;
         this._currentMessage = "ERROR: ${_peerWrapper.getLastError()}";
         return;

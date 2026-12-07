@@ -1696,11 +1696,17 @@ void main() {
       worldB.connectTo("a", "nameB");
       worldC.connectTo("a", "nameC");
 
-      for (int i = 0; i < 12; i++) {
+      for (int i = 0;
+          i < 60 &&
+              (worldB.playerSprite?.inGame() != true ||
+                  worldC.playerSprite?.inGame() != true);
+          i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
         worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
         worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
       }
+      expect(worldB.playerSprite?.inGame(), isTrue);
+      expect(worldC.playerSprite?.inGame(), isTrue);
       expect(worldB, hasSpecifiedConnections(['a', 'c']).isValidGameConnections());
       expect(worldC, hasSpecifiedConnections(['a', 'b']).isValidGameConnections());
 
@@ -1766,11 +1772,17 @@ void main() {
 
       // Now c joins Commander A.
       worldC.connectTo("a", "nameC");
-      for (int i = 0; i < 12; i++) {
+      for (int i = 0;
+          i < 60 &&
+              (worldB.playerSprite?.inGame() != true ||
+                  worldC.playerSprite?.inGame() != true);
+          i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
         worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
         worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
       }
+      expect(worldB.playerSprite?.inGame(), isTrue);
+      expect(worldC.playerSprite?.inGame(), isTrue);
 
       // Both sides of the early b <-> c connection must be promoted to valid
       // game connections and all 3 worlds must have all 3 player sprites.
@@ -3110,6 +3122,125 @@ void main() {
       expect(joiner.network().getServerConnection()?.id, equals('otherY'));
       expect(joinerHashes.contains(''), isTrue);
       expect(joinerHashes.last, equals('#!game=$ongoingUuid&peer=otherY'));
+    });
+
+    test('E2E_EmojiReaction_BroadcastsHudMessageAndSpriteBubbleWithRateLimit',
+        () async {
+      logConnectionData = false;
+      final WormWorld worldA = await createTestWorld('a');
+      worldA.startAsServer('Alice');
+      worldA.frameDraw(0.6);
+      worldA.frameDraw(0.6);
+
+      final WormWorld worldB = await createTestWorld('b');
+      worldB.connectTo('a', 'Bob');
+      for (int i = 0; i < 20; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      worldA.sendReactionEmoji('🔥');
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      expect(worldB.hudMessages.messages.any((m) => m.message == 'Alice: 🔥'),
+          isTrue);
+      final int spriteAId =
+          worldB.network().gameState.playerInfoByConnectionId('a')!.spriteId;
+      final LocalPlayerSprite remoteAliceOnB =
+          worldB.spriteIndex[spriteAId] as LocalPlayerSprite;
+      expect(remoteAliceOnB.activeEmoji, equals('🔥'));
+      expect(remoteAliceOnB.emojiRemaining, greaterThan(0.0));
+
+      // Receiver-side anti-spam rate limit drops a rapid second emoji from the same peer.
+      worldA.sendReactionEmoji('💀');
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+      expect(worldB.hudMessages.messages.any((m) => m.message == 'Alice: 💀'),
+          isFalse);
+      expect(remoteAliceOnB.activeEmoji, equals('🔥'));
+    });
+
+    test(
+        'E2E_CommanderForwardsEmojiMessageToDisconnectedPeers_AndDeduplicatesHud',
+        () async {
+      ConnectionWrapper.THROW_SEND_ERRORS_FOR_TEST = false;
+      logConnectionData = false;
+      final WormWorld worldA = await createTestWorld('a');
+      final WormWorld worldB = await createTestWorld('b');
+      final WormWorld worldC = await createTestWorld('c');
+      worldA.startAsServer('Alice');
+      worldB.connectTo('a', 'Bob');
+      worldC.connectTo('a', 'Carol');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.network().getServerConnection()?.sendClientEnter();
+
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+      expect(worldB.playerSprite?.inGame(), isTrue);
+      expect(worldC.playerSprite?.inGame(), isTrue);
+
+      // Drop direct b <-> c link and prevent re-connect so commander A must forward.
+      final TestConnectionFactory connectionFactory =
+          getIt<ConnectionFactory>() as TestConnectionFactory;
+      connectionFactory
+          .failConnection('b', 'c', closeImmediately: true)
+          .failConnection('c', 'b', closeImmediately: true);
+      for (TestConnection c in testConnections['b']!) {
+        if (c.getOtherEnd()?.id == 'c') {
+          c.close();
+        }
+      }
+      for (int i = 0; i < 35; i++) {
+        worldB.frameDraw(0.1);
+        worldA.frameDraw(0.1);
+        worldC.frameDraw(0.1);
+      }
+
+      // b and c have no direct link; both go through commander a.
+      expect(worldB.network().peer.hasConnectionTo('c'), isFalse);
+      expect(worldC.network().peer.hasConnectionTo('b'), isFalse);
+      expect(worldA.network().isCommander(), isTrue);
+      expect(worldC.network().peer.hasConnectionTo('a'), isTrue);
+      expect(worldA.network().gameState.isConnected('b', 'c'), isFalse,
+          reason: 'Commander A must know b->c dropped');
+      expect(worldA.network().gameState.isConnected('c', 'b'), isFalse,
+          reason: 'Commander A must know c->b dropped');
+
+      worldB.sendReactionEmoji('🔥');
+      for (int i = 0; i < 6; i++) {
+        worldB.frameDraw(0.1);
+        worldA.frameDraw(0.1);
+        worldC.frameDraw(0.1);
+      }
+
+      // Commander A and disconnected peer C both receive the HUD message and Bob's sprite bubble.
+      expect(worldA.hudMessages.messages.map((m) => m.message).toList(),
+          contains('Bob: 🔥'));
+      expect(worldC.hudMessages.messages.map((m) => m.message).toList(),
+          contains('Bob: 🔥'));
+
+      final int bobSpriteId =
+          worldC.network().gameState.playerInfoByConnectionId('b')!.spriteId;
+      final LocalPlayerSprite bobOnC =
+          worldC.spriteIndex[bobSpriteId] as LocalPlayerSprite;
+      expect(bobOnC.activeEmoji, equals('🔥'));
+      expect(bobOnC.emojiRemaining, greaterThan(0.0));
+
+      // Duplicate identical HUD messages within the 1s dedupe window are filtered automatically.
+      worldC.hudMessages.display('Bob: 🔥');
+      expect(
+          worldC.hudMessages.messages
+              .where((m) => m.message == 'Bob: 🔥')
+              .length,
+          equals(1));
     });
   });
 }

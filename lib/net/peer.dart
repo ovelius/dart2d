@@ -42,6 +42,8 @@ class PeerWrapper {
       _openPeer(peers[0]);
       _receivePeers(peers);
       setListenForNewPeers(connectedToServer() && !_network.isPartOfGame());
+    }).catchError((Object e) {
+      error(null, e);
     });
     _packetListenerBindings.bindHandler(StateUpdate_Update.negotiation, (_, StateUpdate update) {
 

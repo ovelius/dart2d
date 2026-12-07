@@ -15,6 +15,9 @@ class KeyState {
   DateTime _lastInput = new DateTime.now();
 
   Map<int, double> keysDown = new Map<int, double>();
+  // Latches digital key presses that happened between frames so short taps
+  // (touchDown + touchUp inside a single low-FPS frame) are never dropped.
+  final Map<int, double> _latchedKeysDown = new Map<int, double>();
   Map<int, List<dynamic>> _listeners = new Map<int, List<dynamic>>();
   List<dynamic> _genericListeners = [];
 
@@ -48,6 +51,9 @@ class KeyState {
     }
     bool newlyPressed = !keysDown.containsKey(keyCode);
     keysDown[keyCode] = strength;
+    if (strength >= MAX_KEY_TRIGGER) {
+      _latchedKeysDown[keyCode] = strength;
+    }
     if (newlyPressed) {
       // If this a newly pushed key, send it to the network right away.
       world.network().maybeSendLocalKeyStateUpdate();
@@ -73,12 +79,25 @@ class KeyState {
     return keysDown.containsKey(key) && keysDown[key]! >= MAX_KEY_TRIGGER;
   }
 
+  /// True while [key] is held OR if it was pressed since the last frame
+  /// (so quick taps between low-FPS frames are not dropped).
+  bool keyDownOrLatched(num key) {
+    return keyIsDown(key) ||
+        (_latchedKeysDown.containsKey(key) &&
+            _latchedKeysDown[key]! >= MAX_KEY_TRIGGER);
+  }
+
+  void clearLatchedKeys() {
+    _latchedKeysDown.clear();
+  }
+
   double? keyIsDownStrength(num key) {
     return keysDown[key];
   }
 
   void setEnabledKeys(KeyStateProto proto) {
     this.keysDown = {};
+    _latchedKeysDown.clear();
     for (int key in proto.keysDown) {
       this.keysDown[key] = MAX_KEY_TRIGGER;
     }
