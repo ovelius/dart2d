@@ -1,5 +1,6 @@
 library dart2d;
 
+import 'package:clock/clock.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:test/test.dart';
@@ -363,6 +364,89 @@ void main() {
       var matchers = possibleIds.map((id) => hasSpriteWithNetworkId(id)).toList();
       expect(worldA, anyOf(matchers));
       expect(worldB, anyOf(matchers));
+    });
+
+    /// Reproduces the case where a joining client reaches FINDING_SERVER with a
+    /// half-open peer connection (!isActiveConnection && !isClosedConnection):
+    /// 1) The status must show "Finding game to join... 0/1" (not "0/0").
+    /// 2) Ticking Loader must advance peer.tickConnections so OpenTimeout
+    ///    closes and prunes the stalled connection, advancing to PLAYER_SELECT.
+    /// Reproduces the case where a joining client reaches FINDING_SERVER with a
+    /// half-open peer connection (!isActiveConnection && !isClosedConnection):
+    /// 1) The status must show "Finding game to join... 0/1" (not "0/0").
+    /// 2) Ticking Loader must advance peer.tickConnections so OpenTimeout
+    ///    closes and prunes the stalled connection, advancing to WORLD_SELECT.
+    test('FINDING_SERVER shows 0/1 for half-open connection and prunes it on OpenTimeout',
+        () async {
+      DateTime now = DateTime(2025, 1, 1);
+      final Clock fakeClock = Clock(() => now);
+      final WormWorld world = await createTestWorld(
+        'b',
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      // Inject a half-open connection (!isActiveConnection && !isClosedConnection)
+      // backed by fakeClock so we can deterministically advance past OpenTimeout.
+      final ConnectionWrapper halfOpen = ConnectionWrapper(
+        world.network(),
+        world.hudMessages,
+        'a',
+        world.packetListenerBindings,
+        ConfigParams({}),
+        ConnectionFrameHandler(ConfigParams({})),
+        fakeClock,
+      );
+      world.network().peer.connections['a'] = halfOpen;
+      expect(halfOpen.isActiveConnection(), isFalse);
+      expect(halfOpen.isClosedConnection(), isFalse);
+
+      // Tick loader into FINDING_SERVER while the connection is half-open.
+      world.loader.loaderTick(0.01);
+      expect(world.loader.currentState(), equals(LoaderState.FINDING_SERVER));
+      expect(world.loader.currentMessage(), equals('Finding game to join... 0/1'));
+
+      // Advance past OpenTimeout + TURN extensions (14s+) so tickConnections prunes it.
+      now = now.add(const Duration(seconds: 20));
+      world.loader.loaderTick(0.01);
+      world.loader.loaderTick(0.01);
+
+      expect(world.network().peer.connections.containsKey('a'), isFalse);
+      expect(world.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+    });
+
+    /// Once "Create New Game" has appeared (stillFindingGame == false), a new
+    /// half-open peer connection must never revert Loader back to "Finding game".
+    test('PLAYER_SELECT never reverts to finding game after Create Game appears',
+        () async {
+      final WormWorld world = await createTestWorld(
+        'b',
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      // First tick with no connections -> Create Game appears (stillFindingGame=false).
+      world.loader.loaderTick(0.01);
+      expect(world.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(world.loader.playerWorldSelector.stillFindingGame, isFalse);
+
+      // Inject a new half-open peer connection afterwards.
+      final ConnectionWrapper halfOpen = ConnectionWrapper(
+        world.network(),
+        world.hudMessages,
+        'a',
+        world.packetListenerBindings,
+        ConfigParams({}),
+        ConnectionFrameHandler(ConfigParams({})),
+        const Clock(),
+      );
+      world.network().peer.connections['a'] = halfOpen;
+
+      world.loader.loaderTick(0.01);
+      expect(world.loader.playerWorldSelector.stillFindingGame, isFalse);
+      expect(world.loader.currentState(), isNot(equals(LoaderState.FINDING_SERVER)));
     });
   });
 }

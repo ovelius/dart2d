@@ -315,39 +315,109 @@ void _drawHeaderPowerupIcon(CanvasRenderingContext2D ctx, double cx, double cy) 
   ctx.restore();
 }
 
-void _drawReconnectSpinnerIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
-  final double angle =
-      (DateTime.now().millisecondsSinceEpoch / 1000.0) * 4.5 % (pi * 2);
+/// Draws the Skyrim-inspired ICE restart snake indicator centered at ([cx], [cy]).
+/// [step] == 0 draws a spinning red snake until ICE restart steps begin;
+/// [step] 1..3 draws 1..3 snakes crawling bottom-to-top and locking in place,
+/// progressing in color from red toward green.
+void drawIceRestartSnakeIcon(
+    CanvasRenderingContext2D ctx, double cx, double cy, int step,
+    {double? timeSeconds, double stepElapsedSeconds = 1.0}) {
+  final double t =
+      timeSeconds ?? (DateTime.now().millisecondsSinceEpoch / 1000.0);
+  if (step <= 0) {
+    _drawSpinningSnake(ctx, cx, cy, t);
+    return;
+  }
+  const List<String> stepColors = <String>["#ff4d4d", "#ffbf36", "#3ee66d"];
+  final int count = step.clamp(1, 3);
+  const double spacing = 6.5;
+  final double startX = cx - (count - 1) * spacing * 0.5;
+  for (int i = 0; i < count; i++) {
+    // Earlier snakes are already locked at the top; the latest crawls bottom -> top then locks.
+    final double progress =
+        i < count - 1 ? 1.0 : (stepElapsedSeconds / 0.35).clamp(0.0, 1.0);
+    _drawCrawlingSnake(
+        ctx, startX + i * spacing, cy, progress, stepColors[i]);
+  }
+}
+
+void _drawSpinningSnake(CanvasRenderingContext2D ctx, double cx, double cy,
+    double t) {
+  final double angle = (t * 4.5) % (pi * 2);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(angle);
 
-  // Subtle dark backing ring for contrast.
   ctx.strokeStyle = "rgba(22, 27, 36, 0.85)".toJS;
-  ctx.lineWidth = 4.5;
+  ctx.lineWidth = 4.4;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.arc(0.0, 0.0, 8.0, 0.0, pi * 1.45);
+  ctx.arc(0.0, 0.0, 8.0, 0.0, pi * 1.5);
   ctx.stroke();
 
-  // Bright gold spinner arc.
-  ctx.strokeStyle = "#ffe04d".toJS;
+  ctx.strokeStyle = "#ff4d4d".toJS;
   ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.arc(0.0, 0.0, 8.0, 0.0, pi * 1.45);
+  ctx.arc(0.0, 0.0, 8.0, 0.0, pi * 1.5);
   ctx.stroke();
 
-  // Arrow head at the leading tip of the arc.
-  final double tipAngle = pi * 1.45;
-  final double tipX = cos(tipAngle) * 8.0;
-  final double tipY = sin(tipAngle) * 8.0;
-  ctx.translate(tipX, tipY);
+  final double tipAngle = pi * 1.5;
+  ctx.translate(cos(tipAngle) * 8.0, sin(tipAngle) * 8.0);
   ctx.rotate(tipAngle + pi * 0.5);
-  ctx.fillStyle = "#ffe04d".toJS;
+  ctx.fillStyle = "#ff4d4d".toJS;
   ctx.beginPath();
-  ctx.moveTo(4.2, 0.0);
-  ctx.lineTo(-2.4, -3.4);
-  ctx.lineTo(-2.4, 3.4);
+  ctx.moveTo(4.0, 0.0);
+  ctx.lineTo(-2.2, -3.0);
+  ctx.lineTo(-2.2, 3.0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+void _drawCrawlingSnake(CanvasRenderingContext2D ctx, double cx, double cy,
+    double progress, String color) {
+  const double halfH = 8.5;
+  // Move bottom -> top (progress 0..1) and lock at top (progress == 1.0).
+  final double headY = cy + halfH - progress * (halfH * 2.0 - 2.0);
+  final double tailY = min(cy + halfH, headY + 10.0);
+  final double phase = progress * pi * 2.0;
+  final int segs = 5;
+
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  void traceBody() {
+    ctx.beginPath();
+    for (int i = 0; i <= segs; i++) {
+      final double f = i / segs;
+      final double y = tailY - f * (tailY - headY);
+      final double x = cx + sin(f * pi * 2.0 + phase) * 1.9;
+      if (i == 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+    }
+  }
+
+  ctx.strokeStyle = "rgba(22, 27, 36, 0.85)".toJS;
+  ctx.lineWidth = 3.8;
+  traceBody();
+  ctx.stroke();
+
+  ctx.strokeStyle = color.toJS;
+  ctx.lineWidth = 2.1;
+  traceBody();
+  ctx.stroke();
+
+  // Snake head pointing up.
+  final double headX = cx + sin(pi * 2.0 + phase) * 1.9;
+  ctx.fillStyle = color.toJS;
+  ctx.beginPath();
+  ctx.moveTo(headX, headY - 3.0);
+  ctx.lineTo(headX - 2.3, headY + 1.2);
+  ctx.lineTo(headX + 2.3, headY + 1.2);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -361,6 +431,8 @@ class _ScoreRowData {
   final String deathsText;
   final String pingText;
   final bool isReconnecting;
+  final int iceRestartStep;
+  final double iceRestartStepElapsedSeconds;
   final int? favWeaponIconIndex;
   final String damageText;
   final String powerupsText;
@@ -377,6 +449,8 @@ class _ScoreRowData {
     required this.deathsText,
     required this.pingText,
     required this.isReconnecting,
+    this.iceRestartStep = 0,
+    this.iceRestartStepElapsedSeconds = 1.0,
     required this.favWeaponIconIndex,
     required this.damageText,
     required this.powerupsText,
@@ -513,9 +587,16 @@ void drawPlayerStats(
     final String nameText = info.name;
     final String scoreText = "${info.score}";
     final String deathsText = "${info.deaths}";
+    final bool isLocalPlayer =
+        localPeerId != null && info.connectionId == localPeerId;
     final bool isLaggingPeer =
         connections[info.connectionId]?.isProblematicFramesBehind() == true;
-    final bool isReconnecting = netIssue && (isCommander || isLaggingPeer);
+    final bool isReconnecting =
+        !isLocalPlayer && netIssue && (isCommander || isLaggingPeer);
+    final ConnectionWrapper? peerConn = connections[info.connectionId];
+    final int iceRestartStep = peerConn?.iceRestartVisualStep ?? 0;
+    final double iceRestartStepElapsedSeconds =
+        peerConn?.iceRestartStepElapsedSeconds ?? 1.0;
     final String pingText = isReconnecting ? "" : "$latency ms";
     final int? favModIdx = showMatchSummary ? info.favoriteModIndex : null;
     final int? favWeaponIconIndex =
@@ -554,12 +635,14 @@ void drawPlayerStats(
       deathsText: deathsText,
       pingText: pingText,
       isReconnecting: isReconnecting,
+      iceRestartStep: iceRestartStep,
+      iceRestartStepElapsedSeconds: iceRestartStepElapsedSeconds,
       favWeaponIconIndex: favWeaponIconIndex,
       damageText: damageText,
       powerupsText: powerupsText,
       iconW: iconW,
       rowH: rowH,
-      isLocalPlayer: localPeerId != null && info.connectionId == localPeerId,
+      isLocalPlayer: isLocalPlayer,
       isCommander: isCommander,
     ));
   }
@@ -692,7 +775,9 @@ void drawPlayerStats(
         fill: row.isLocalPlayer ? "#ffb3b3" : "#ff9494", strokeWidth: 3.5);
 
     if (row.isReconnecting) {
-      _drawReconnectSpinnerIcon(context, colPingCenterX, rowCenterY);
+      drawIceRestartSnakeIcon(
+          context, colPingCenterX, rowCenterY, row.iceRestartStep,
+          stepElapsedSeconds: row.iceRestartStepElapsedSeconds);
     } else {
       final double pingW = context.measureText(row.pingText).width.toDouble();
       _drawCartoonText(context, row.pingText, colPingCenterX - pingW / 2, textBaselineY,

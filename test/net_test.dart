@@ -980,6 +980,8 @@ void main() {
       worldA.startAsServer("nameA");
       worldB.connectTo("a", "nameB");
       worldC.connectTo("a", "nameC");
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.network().getServerConnection()?.sendClientEnter();
 
       logConnectionData = false;
       for (int i = 0; i < 10; i++) {
@@ -1232,6 +1234,8 @@ void main() {
       worldA.startAsServer("nameA");
       worldB.connectTo("a", "nameB");
       worldC.connectTo("a", "nameC");
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.network().getServerConnection()?.sendClientEnter();
 
       for (int i = 0; i < 10; i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
@@ -1544,6 +1548,8 @@ void main() {
       worldA.startAsServer("nameA");
       worldB.connectTo("a", "nameB");
       worldC.connectTo("a", "nameC");
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.network().getServerConnection()?.sendClientEnter();
 
       for (int i = 0; i < 10; i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
@@ -1695,6 +1701,8 @@ void main() {
       worldA.startAsServer("nameA");
       worldB.connectTo("a", "nameB");
       worldC.connectTo("a", "nameC");
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.network().getServerConnection()?.sendClientEnter();
 
       for (int i = 0;
           i < 60 &&
@@ -1758,6 +1766,7 @@ void main() {
       WormWorld worldC = await createTestWorld("c");
       worldA.startAsServer("nameA");
       worldB.connectTo("a", "nameB");
+      worldB.network().getServerConnection()?.sendClientEnter();
 
       for (int i = 0; i < 8; i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
@@ -1772,6 +1781,7 @@ void main() {
 
       // Now c joins Commander A.
       worldC.connectTo("a", "nameC");
+      worldC.network().getServerConnection()?.sendClientEnter();
       for (int i = 0;
           i < 60 &&
               (worldB.playerSprite?.inGame() != true ||
@@ -1875,6 +1885,8 @@ void main() {
       worldA.startAsServer("nameA");
       worldB.connectTo("a", "nameB");
       worldC.connectTo("a", "nameC");
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.network().getServerConnection()?.sendClientEnter();
 
       for (int i = 0; i < 8; i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
@@ -3241,6 +3253,100 @@ void main() {
               .where((m) => m.message == 'Bob: 🔥')
               .length,
           equals(1));
+    });
+
+    test('Split-commander demotion does not immediately oscillate back to commander',
+        () async {
+      var worldA = await createTestWorld('a');
+      var worldB = await createTestWorld('b');
+      worldA.network().setAsActingCommander();
+      worldB.network().setAsActingCommander();
+      final String uuid = worldA.network().gameState.gameStateProto.gameUuid;
+      worldB.network().gameState.gameStateProto.gameUuid = uuid;
+
+      final GameStateProto winningState = GameStateProto()
+        ..gameUuid = uuid
+        ..actingCommanderId = 'a';
+      worldB.network().demoteSplitCommanderTo('a', winningState);
+      expect(worldB.network().isCommander(), isFalse);
+
+      // Even with no direct connection to 'a', frameDraw must not immediately
+      // re-promote 'b' back to commander within the grace period.
+      for (int i = 0; i < 5; i++) {
+        worldB.frameDraw(0.016);
+      }
+      expect(worldB.network().isCommander(), isFalse);
+      expect(worldB.network().gameState.gameStateProto.actingCommanderId,
+          equals('a'));
+    });
+
+    /// Verifies that a non-participant (loader not completed / not in GameState)
+    /// seeing two competing commanders for the same gameUuid does not relay
+    /// GameState between them.
+    test('Non-participant client does not relay split-commander GameState',
+        () async {
+      var worldA = await createTestWorld('a');
+      var worldB = await createTestWorld('b');
+      var worldC = await createTestWorld(
+        'c',
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      worldA.network().setAsActingCommander();
+      worldB.network().setAsActingCommander();
+      final String uuid = worldA.network().gameState.gameStateProto.gameUuid;
+      worldB.network().gameState.gameStateProto.gameUuid = uuid;
+
+      // Connect non-participant 'c' to both 'a' and 'b' without joining.
+      worldC.network().peer.connectTo('a');
+      worldC.network().peer.connectTo('b');
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Neither 'a' nor 'b' should have been demoted via 'c'.
+      expect(worldA.network().isCommander(), isTrue);
+      expect(worldB.network().isCommander(), isTrue);
+    });
+
+    /// Verifies that a stalled two-peer client waits for signaling to reconnect
+    /// (peer.connectedToServer() == true) before calling restartIceWithTurn(),
+    /// avoiding dropped ICE_RESTART_OFFERs.
+    test('Two-peer ICE restart waits for signaling reconnect before starting',
+        () async {
+      var worldA = await createTestWorld('a');
+      var worldB = await createTestWorld('b');
+      worldA.startAsServer('nameA');
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 15; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+      final ConnectionWrapper serverConn = worldB.network().getServerConnection()!;
+      expect(serverConn.isValidGameConnection(), isTrue);
+
+      // Disconnect signaling on B and simulate commander stall past 2x threshold.
+      worldB.network().peer.disconnect();
+      expect(worldB.network().peer.connectedToServer(), isFalse);
+      for (int i = 0; i < serverConn.twoPeerIceRestartThreshold(); i++) {
+        serverConn.tick(KEY_FRAME_DEFAULT / 5, []);
+      }
+      worldB.network().frame(KEY_FRAME_DEFAULT / 5, []);
+
+      // Should have triggered reconnect, but NOT started ICE restart yet.
+      expect(serverConn.twoPeerIceRestartAttempted, isFalse);
+      expect(serverConn.usesTurn, isFalse);
+
+      // Once signaling reconnects, the next frame triggers ICE restart.
+      worldB.network().peer.reconnect();
+      expect(worldB.network().peer.connectedToServer(), isTrue);
+      worldB.network().frame(KEY_FRAME_DEFAULT / 5, []);
+      expect(serverConn.twoPeerIceRestartAttempted, isTrue);
+      expect(serverConn.usesTurn, isTrue);
     });
   });
 }

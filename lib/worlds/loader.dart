@@ -116,6 +116,7 @@ class Loader {
   final List<Object> bufferedByteWorldOps = [];
   List<dynamic>? _pendingSeedLogOps;
   bool _loadedViaSeedLog = false;
+  bool _createGameShown = false;
   bool _startedServerImageLoad = false;
   double _missingGameNoticeRemaining = 0.0;
 
@@ -239,11 +240,14 @@ class Loader {
         _playerWorldSelector.stillFindingGame = !bgError;
       } else {
         _backgroundLoadState = null;
+        // Tick connections in PLAYER_SELECT too so half-open peers time out and get pruned.
+        _network.peer.tickConnections(duration, []);
+        final bool foundGame = _network.findActiveGameConnection();
         if (_peerWrapper.getLastError() != null) {
           bgMessage = "ERROR: ${_peerWrapper.getLastError()}";
           bgError = true;
           _playerWorldSelector.stillFindingGame = false;
-        } else if (!_network.findActiveGameConnection()) {
+        } else if (!foundGame && !_createGameShown) {
           // Keep showing the bottom loader banner while probing peers for a game
           // instead of briefly flashing "CREATE NEW GAME".
           _playerWorldSelector.stillFindingGame = true;
@@ -252,25 +256,20 @@ class Loader {
           } else if (!_peerWrapper.hasReceivedActiveIds()) {
             bgMessage = "Connected! Checking who is online...";
           } else {
-            int connectionCount = 0;
-            int connectionPongCount = 0;
-            for (ConnectionWrapper connection
-                in _network.safeActiveConnections().values) {
-              if (connection.initialPongReceived()) {
-                connectionPongCount++;
-              }
-              connectionCount++;
-            }
             bgMessage = _missingGameNoticeRemaining > 0.0
                 ? "Game not found — checking ongoing games..."
-                : "Finding game to join... $connectionPongCount/$connectionCount";
+                : _findingGameStatus();
           }
-        } else if (_network.fallbackFromMissingTargetGame()) {
+        } else if (foundGame && _network.fallbackFromMissingTargetGame()) {
           _missingGameNoticeRemaining = 1.5;
           _playerWorldSelector.stillFindingGame = true;
           bgMessage = "Game not found — checking ongoing games...";
         } else {
           _playerWorldSelector.stillFindingGame = false;
+          // Once "Create New Game" has appeared, never lock the player back in "Finding game...".
+          if (_network.getServerConnection() == null) {
+            _createGameShown = true;
+          }
           if (_missingGameNoticeRemaining > 0.0) {
             _missingGameNoticeRemaining =
                 max(0.0, _missingGameNoticeRemaining - duration);
@@ -549,9 +548,25 @@ class Loader {
   }
 
   LoaderState currentState() => _currentState;
+  String currentMessage() => _currentMessage;
 
   bool hasGameState() => _currentState == LoaderState.LOADING_AS_CLIENT_COMPLETED;
   bool loadedAsServer() => _currentState == LoaderState.LOADED_AS_SERVER;
+
+  String _findingGameStatus() {
+    int connectionCount = 0;
+    int connectionPongCount = 0;
+    for (ConnectionWrapper connection in _network.peer.connections.values) {
+      if (connection.isClosedConnection()) {
+        continue;
+      }
+      if (connection.isActiveConnection() && connection.initialPongReceived()) {
+        connectionPongCount++;
+      }
+      connectionCount++;
+    }
+    return "Finding game to join... $connectionPongCount/$connectionCount";
+  }
 
   void _loaderGameStateTick([double duration = 0.01]) {
     if (_playerWorldSelector.forceCreateNewGame) {
@@ -560,16 +575,14 @@ class Loader {
       _tickWorldSelect(duration);
       return;
     }
+    // Tick connections so half-open peers time out and get pruned in FINDING_SERVER.
+    _network.peer.tickConnections(duration, []);
     if (!_network.findActiveGameConnection()) {
-      int connectionCount = 0;
-      int connectionPongCount = 0;
-      for (ConnectionWrapper connection in _network.safeActiveConnections().values) {
-        if (connection.initialPongReceived()) {
-          connectionPongCount++;
-        }
-        connectionCount++;
+      if (_createGameShown) {
+        _tickWorldSelect(duration);
+        return;
       }
-      setState(LoaderState.FINDING_SERVER, "Finding game to join... $connectionPongCount/$connectionCount");
+      setState(LoaderState.FINDING_SERVER, _findingGameStatus());
       return;
     }
     ConnectionWrapper? serverConnection = _network.getServerConnection();

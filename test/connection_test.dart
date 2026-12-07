@@ -626,4 +626,101 @@ void main() {
     connection.receiveData(p);
     expect(connection.twoPeerIceRestartAttempted, isFalse);
   });
+
+  test('handleIceRestartOffer_ignoresNonOfferAndWrongSignalingState', () async {
+    bool sentAnswer = false;
+    await connection.handleIceRestartOffer(
+      WebRtcDanceProto()
+        ..sdpType = 'answer'
+        ..sdp = 'fake_sdp',
+      (_) => sentAnswer = true,
+    );
+    expect(sentAnswer, isFalse);
+
+    await connection.handleIceRestartAnswer(
+      WebRtcDanceProto()
+        ..sdpType = 'answer'
+        ..sdp = 'fake_sdp',
+    );
+  });
+
+  test('restartIceWithTurn_skipsWhenNotInStableState', () {
+    testConnection.signalingState = 'have-remote-offer';
+    connection.restartIceWithTurn();
+    expect(connection.usesTurn, isFalse);
+  });
+
+  test('handleIceRestartOffer_waitsForNewCandidatesBeforeSendingAnswer',
+      () async {
+    testConnection.signalingState = 'stable';
+    testConnection.iceGatheringState = 'gathering';
+    WebRtcDanceProto? sent;
+    final Future<void> future = connection.handleIceRestartOffer(
+      WebRtcDanceProto()
+        ..sdpType = 'offer'
+        ..sdp = 'remote_restart_offer',
+      (WebRtcDanceProto answer) => sent = answer,
+    );
+    // Allow setRemoteDescription/createAnswer/setLocalDescription microtasks to run.
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(sent, isNull,
+        reason: 'Answer must wait until new ICE candidates finish gathering');
+
+    connection.negotiator.onIceCandidate(
+        'candidate:1 1 udp 2113937151 10.0.0.46 50000 typ host generation 1');
+    connection.negotiator.onIceCandidate(null);
+    await future;
+
+    expect(sent, isNotNull);
+    expect(sent!.sdpType, equals('answer'));
+    expect(sent!.candidates, contains(contains('generation 1')));
+    expect(testConnection.setConfigurations, equals(1));
+    expect(connection.usesTurn, isTrue);
+    expect(connection.iceRestartVisualStep, equals(3));
+
+    // Receiving normal game data resets the visual step back to 0.
+    connection.receiveData(PacketWrapper((GameStateUpdates()
+      ..frame = 2
+      ..lastFrameSeen = 1).writeToBuffer()));
+    expect(connection.iceRestartVisualStep, equals(0));
+  });
+
+  test('iceRestartVisualStep_tracksOffererStepsAndSnakeHelperRenders', () async {
+    expect(connection.iceRestartVisualStep, equals(0));
+    connection.restartIceWithTurn();
+    expect(connection.iceRestartVisualStep, equals(1));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    await connection.handleIceRestartAnswer(
+      WebRtcDanceProto()
+        ..sdpType = 'answer'
+        ..sdp = 'fake_answer',
+    );
+    expect(connection.iceRestartVisualStep, equals(3));
+
+    // Late trickle candidates or repeated offer calls must not regress step 3.
+    connection.setIceRestartVisualStep(2);
+    connection.setIceRestartVisualStep(1);
+    expect(connection.iceRestartVisualStep, equals(3));
+
+    connection.setIceRestartVisualStep(0);
+    expect(connection.iceRestartVisualStep, equals(0));
+  });
+
+  test('receiveData_keepsIceRestartVisualStepFrozenWhileNetworkProblemPersists', () {
+    connection.open();
+    connection.setIceRestartVisualStep(3);
+    when(mockNetwork.hasNetworkProblem()).thenReturn(true);
+
+    connection.receiveData(PacketWrapper((GameStateUpdates()
+      ..frame = 2
+      ..lastFrameSeen = 1).writeToBuffer()));
+    expect(connection.iceRestartVisualStep, equals(3));
+
+    when(mockNetwork.hasNetworkProblem()).thenReturn(false);
+    connection.receiveData(PacketWrapper((GameStateUpdates()
+      ..frame = 3
+      ..lastFrameSeen = 1).writeToBuffer()));
+    expect(connection.iceRestartVisualStep, equals(0));
+  });
 }

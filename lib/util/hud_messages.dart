@@ -20,14 +20,19 @@ enum _HudTone {
 }
 
 class HudMessage {
-  final String message;
+  String message;
   final double totalDuration;
   double remainingTime;
   double age = 0.0;
   double? displayY;
+  final String? senderId;
+  final ImageElement? playerImage;
+  final int playerFrames;
   late final _HudTone tone;
 
-  HudMessage(this.message, this.remainingTime) : totalDuration = remainingTime {
+  HudMessage(this.message, this.remainingTime,
+      {this.senderId, this.playerImage, this.playerFrames = 1})
+      : totalDuration = remainingTime {
     this.tone = _classifyTone(message);
   }
 
@@ -107,6 +112,29 @@ class HudMessages {
     }
     _lastShownAt[message] = now;
     messages.add(new HudMessage(message, period));
+    while (messages.length > MAX_VISIBLE_MESSAGES) {
+      messages.removeAt(0);
+    }
+  }
+
+  /// Displays or stacks an emoji reaction HUD message for [senderId].
+  void displayEmoji(String senderId, String playerName, String emoji,
+      {ImageElement? playerImage,
+      int playerFrames = 1,
+      double period = DEFAULT_DURATION}) {
+    for (int i = messages.length - 1; i >= 0; i--) {
+      final HudMessage existing = messages[i];
+      if (existing.senderId == senderId) {
+        existing.message = '${existing.message}$emoji';
+        existing.remainingTime = period;
+        existing.age = 0.0;
+        return;
+      }
+    }
+    messages.add(HudMessage('$playerName: $emoji', period,
+        senderId: senderId,
+        playerImage: playerImage,
+        playerFrames: playerFrames));
     while (messages.length > MAX_VISIBLE_MESSAGES) {
       messages.removeAt(0);
     }
@@ -315,8 +343,15 @@ class HudMessages {
     context.roundRect(0, 0, pillW, pillH, radius.toJS);
     context.stroke();
 
-    // 5. Left comic icon badge.
-    _drawBadgeIcon(context, 19.0, pillH / 2.0, m.tone);
+    // 5. Left comic icon badge (single player sprite frame for chat/emoji, tone badge otherwise).
+    if (m.playerImage != null) {
+      final ImageElement img = m.playerImage!;
+      final double frameW = img.width / max(1, m.playerFrames);
+      context.drawImage(
+          img, 0, 0, frameW, img.height, 9.0, pillH / 2.0 - 10.0, 20.0, 20.0);
+    } else {
+      _drawBadgeIcon(context, 19.0, pillH / 2.0, m.tone);
+    }
 
     // 6. Bold outlined cartoon text for effortless readability.
     context.textBaseline = "middle";

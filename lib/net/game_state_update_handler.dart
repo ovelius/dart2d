@@ -59,7 +59,11 @@ class GameStateUpdateHandler {
   /// no direct link to B so C stays aligned and can heal C->B.
   void _forwardGameStateToDisconnectedPeers(
       ConnectionWrapper source, GameStateProto newGameState) {
+    // Only relay GameState if this peer has joined and is part of the game.
     if (_network.isCommander() ||
+        _network.peer.id == null ||
+        !_network.safeLoaderCompleted() ||
+        !GameState.updateContainsPlayerWithId(newGameState, _network.peer.id!) ||
         source.id != newGameState.actingCommanderId ||
         newGameState.actingCommanderId.isEmpty) {
       return;
@@ -184,7 +188,11 @@ class GameStateUpdateHandler {
     final String localUuid = _network.gameState.gameStateProto.gameUuid;
     final bool sameMatchUuid =
         localUuid.isNotEmpty && localUuid == newGameState.gameUuid;
-    if (isCompetingCommander &&
+    // Only relay split-commander state if this client is an active participant in the game.
+    if (_network.peer.id != null &&
+        _network.safeLoaderCompleted() &&
+        _network.gameState.isInGame(_network.peer.id!) &&
+        isCompetingCommander &&
         sameMatchUuid &&
         oldCommanderConn != null &&
         oldCommanderConn.isActiveConnection() &&

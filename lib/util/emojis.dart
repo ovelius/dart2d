@@ -19,10 +19,10 @@ const List<String> REACTION_EMOJIS = <String>[
 ];
 
 /// Minimum time between sending two reaction emojis from the local player.
-const Duration EMOJI_SEND_COOLDOWN = Duration(milliseconds: 500);
+const Duration EMOJI_SEND_COOLDOWN = Duration(milliseconds: 100);
 
 /// Minimum time between accepting incoming reaction emojis from the same peer.
-const Duration EMOJI_RECEIVE_COOLDOWN = Duration(milliseconds: 400);
+const Duration EMOJI_RECEIVE_COOLDOWN = Duration(milliseconds: 100);
 
 /// Duration a reaction emoji speech bubble stays visible above a player sprite.
 const double EMOJI_BUBBLE_DURATION = 2.8;

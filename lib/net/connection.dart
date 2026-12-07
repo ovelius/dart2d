@@ -17,11 +17,20 @@ import 'dart:core';
 import 'helpers.dart';
 
 
-List<RTCIceServer> getTurnIceServers() => [RTCIceServer(urls:'stun:turn.goog'.toJS),
-  // These are free tier credentials from https://www.expressturn.com/#dashboard
-  // anyone can sign up an get these, don't bother to steal them.
-  RTCIceServer(urls: "turn:free.expressturn.com".toJS,
-      username: "efT66RHD29KTGKVBBS", credential:"up2bRVNNAV1euOlX")];
+List<RTCIceServer> getTurnIceServers() => [
+      RTCIceServer(urls: 'stun:turn.goog'.toJS),
+      // These are free tier credentials from https://www.expressturn.com/#dashboard
+      // anyone can sign up an get these, don't bother to steal them.
+      RTCIceServer(
+          urls: "turn:free.expressturn.com".toJS,
+          username: "efT66RHD29KTGKVBBS",
+          credential: "up2bRVNNAV1euOlX"),
+      // TCP TURN fallback for networks where UDP is blocked.
+      RTCIceServer(
+          urls: "turn:free.expressturn.com?transport=tcp".toJS,
+          username: "efT66RHD29KTGKVBBS",
+          credential: "up2bRVNNAV1euOlX"),
+    ];
 
 RTCConfiguration getRtcConfigurationWithTurn({bool relayOnly = false}) {
   return relayOnly
@@ -37,8 +46,9 @@ class ConnectionWrapper {
   static const double PROBLEMATIC_LAG_SECONDS = 1.5;
   static bool THROW_SEND_ERRORS_FOR_TEST = false;
   final Logger log = new Logger('Connection');
-  // Close connection due to inactivity.
-  static const Duration LAST_RECEIVE_DATA_CLOSE_DURATION = Duration(seconds: 5);
+  // Close connection due to inactivity (6x problematic lag = 9s, leaving room for ICE restart).
+  static final Duration LAST_RECEIVE_DATA_CLOSE_DURATION =
+      Duration(milliseconds: (PROBLEMATIC_LAG_SECONDS * 6 * 1000).round());
   static const Duration KEEP_ALIVE_DURATION = Duration(seconds: 2);
   // Require continuous send failures for at least this duration before dropping.
   static const Duration SEND_FAILURE_CLOSE_DURATION = Duration(seconds: 2);
@@ -73,6 +83,10 @@ class ConnectionWrapper {
   }
 
   void setIceConnectionState(String state) {
+    if (_iceConnectionState != state) {
+      log.info(
+          "ICE state for $id: $_iceConnectionState -> $state (usesTurn=$_usesTurn, relay=${negotiator.turnCandidateGathered})");
+    }
     _iceConnectionState = state;
   }
 
@@ -81,7 +95,25 @@ class ConnectionWrapper {
 
   bool _handshakeReceived = false;
   bool _twoPeerIceRestartAttempted = false;
+  int _iceRestartVisualStep = 0;
+  DateTime? _iceRestartStepChangedAt;
   bool get twoPeerIceRestartAttempted => _twoPeerIceRestartAttempted;
+  int get iceRestartVisualStep => _iceRestartVisualStep;
+  double get iceRestartStepElapsedSeconds => _iceRestartStepChangedAt == null
+      ? 1.0
+      : _clock.now().difference(_iceRestartStepChangedAt!).inMilliseconds /
+          1000.0;
+  void setIceRestartVisualStep(int step) {
+    final int clamped = step.clamp(0, 3);
+    // Keep completed steps locked in place until recovery resets to 0.
+    if (clamped > 0 && clamped <= _iceRestartVisualStep) {
+      return;
+    }
+    if (_iceRestartVisualStep != clamped) {
+      _iceRestartVisualStep = clamped;
+      _iceRestartStepChangedAt = clamped > 0 ? _clock.now() : null;
+    }
+  }
   void markTwoPeerIceRestartAttempted() {
     _twoPeerIceRestartAttempted = true;
   }
@@ -328,6 +360,10 @@ class ConnectionWrapper {
     _lastDataReceiveTime = now;
     _connectionStats.lastReceiveTime = now;
     _twoPeerIceRestartAttempted = false;
+    // Keep all 3 snakes frozen until the network problem clears and ping returns.
+    if (!isProblematicFramesBehind() && !_network.hasNetworkProblem()) {
+      setIceRestartVisualStep(0);
+    }
     Uint8List list = rawData.asUint8List();
     _connectionStats.rxBytes += list.length;
     GameStateUpdates dataMap = GameStateUpdates.fromBuffer(list);
@@ -421,18 +457,32 @@ class ConnectionWrapper {
   }
 
   void restartIceWithTurn() {
+    final RTCPeerConnection? rtc = _rtcConnection;
+    if (rtc != null && rtc.signalingState != 'stable') {
+      // Avoid glare if a remote offer/answer is already being negotiated.
+      log.info(
+          "Skipping ICE restart for $id in signalingState=${rtc.signalingState}");
+      return;
+    }
+    markSignalingActivity();
+    setIceRestartVisualStep(1);
     negotiator.restartingIce();
-    if (_rtcConnection != null) {
-      _rtcConnection!.setConfiguration(
+    if (rtc != null) {
+      rtc.setConfiguration(
           getRtcConfigurationWithTurn(relayOnly: forceTurnRelayOnly));
       // This is a legacy ICE restart flow.
       RTCOfferOptions options = RTCOfferOptions(iceRestart: true);
-      _rtcConnection!.createOffer(options).toDart.then((desc) {
+      rtc.createOffer(options).toDart.then((desc) async {
+        if (desc == null || rtc.signalingState != 'stable') {
+          log.info(
+              "Aborting ICE restart setLocalDescription for $id in signalingState=${rtc.signalingState}");
+          return;
+        }
         RTCLocalSessionDescriptionInit localInit =
-        RTCLocalSessionDescriptionInit();
-        localInit.sdp = desc!.sdp;
+            RTCLocalSessionDescriptionInit();
+        localInit.sdp = desc.sdp;
         localInit.type = desc.type;
-        _rtcConnection!.setLocalDescription(localInit);
+        await rtc.setLocalDescription(localInit).toDart;
         negotiator.sdpReceived(desc.sdp, desc.type);
       });
     }
@@ -447,6 +497,29 @@ class ConnectionWrapper {
       return;
     }
     if (proto.hasSdp() && proto.hasSdpType()) {
+      if (proto.sdpType != 'offer') {
+        log.info(
+            "Ignoring non-offer ICE restart SDP (${proto.sdpType}) for $id");
+        return;
+      }
+      setIceRestartVisualStep(1);
+      if (rtc.signalingState != 'stable') {
+        // Roll back our local offer on glare; ignore other non-stable states.
+        log.warning(
+            "ICE restart offer received for $id in signalingState=${rtc.signalingState}");
+        if (rtc.signalingState == 'have-local-offer') {
+          await rtc
+              .setLocalDescription(
+                  RTCLocalSessionDescriptionInit()..type = 'rollback')
+              .toDart;
+        } else {
+          return;
+        }
+      }
+      // Configure TURN on the answerer too so relay (incl. TCP) candidates are gathered.
+      rtc.setConfiguration(
+          getRtcConfigurationWithTurn(relayOnly: forceTurnRelayOnly));
+      _usesTurn = true;
       final RTCSessionDescriptionInit remoteInit =
           RTCSessionDescriptionInit(type: proto.sdpType, sdp: proto.sdp);
       await rtc.setRemoteDescription(remoteInit).toDart;
@@ -456,16 +529,28 @@ class ConnectionWrapper {
           RTCIceCandidateInit(candidate: candidate, sdpMLineIndex: 0));
     }
     if (proto.hasSdp() && proto.hasSdpType()) {
+      if (rtc.signalingState != 'have-remote-offer') {
+        log.warning(
+            "Cannot create ICE restart answer for $id in signalingState=${rtc.signalingState}");
+        return;
+      }
       final RTCSessionDescriptionInit? desc = await rtc.createAnswer().toDart;
-      if (desc != null) {
+      if (desc != null && rtc.signalingState == 'have-remote-offer') {
+        markSignalingActivity();
+        setIceRestartVisualStep(2);
+        // Capture newly gathered generation-1 candidates before sending the answer.
+        negotiator.restartingIce(suppressCallback: true);
         final RTCLocalSessionDescriptionInit localInit =
             RTCLocalSessionDescriptionInit()
               ..sdp = desc.sdp
               ..type = desc.type;
         await rtc.setLocalDescription(localInit).toDart;
-        sendAnswer(WebRtcDanceProto()
-          ..sdpType = desc.type
-          ..sdp = desc.sdp);
+        negotiator.sdpReceived(desc.sdp, desc.type);
+        // Always wait for new generation-1 candidates (iceGatheringState may still
+        // read 'complete' briefly right after setLocalDescription).
+        await negotiator.waitForRestartGathering();
+        setIceRestartVisualStep(3);
+        sendAnswer(negotiator.buildProto());
       }
     }
   }
@@ -477,6 +562,12 @@ class ConnectionWrapper {
       return;
     }
     if (proto.hasSdp() && proto.hasSdpType()) {
+      if (rtc.signalingState != 'have-local-offer') {
+        log.info(
+            "Ignoring ICE restart answer for $id in signalingState=${rtc.signalingState}");
+        return;
+      }
+      setIceRestartVisualStep(3);
       final RTCSessionDescriptionInit remoteInit =
           RTCSessionDescriptionInit(type: proto.sdpType, sdp: proto.sdp);
       await rtc.setRemoteDescription(remoteInit).toDart;

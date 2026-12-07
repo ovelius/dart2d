@@ -1337,6 +1337,23 @@ class MockHudMessages extends _i1.Mock implements _i5.HudMessages {
   );
 
   @override
+  void displayEmoji(
+    String? senderId,
+    String? playerName,
+    String? emoji, {
+    _i16.HTMLImageElement? playerImage,
+    int? playerFrames = 1,
+    double? period = 4.5,
+  }) => super.noSuchMethod(
+    Invocation.method(
+      #displayEmoji,
+      [senderId, playerName, emoji],
+      {#playerImage: playerImage, #playerFrames: playerFrames, #period: period},
+    ),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   bool shouldDrawTable() =>
       (super.noSuchMethod(
             Invocation.method(#shouldDrawTable, []),
@@ -3126,6 +3143,24 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
           as bool);
 
   @override
+  int get iceRestartVisualStep =>
+      (super.noSuchMethod(
+            Invocation.getter(#iceRestartVisualStep),
+            returnValue: 0,
+            returnValueForMissingStub: 0,
+          )
+          as int);
+
+  @override
+  double get iceRestartStepElapsedSeconds =>
+      (super.noSuchMethod(
+            Invocation.getter(#iceRestartStepElapsedSeconds),
+            returnValue: 0.0,
+            returnValueForMissingStub: 0.0,
+          )
+          as double);
+
+  @override
   _i15.Negotiator get negotiator =>
       (super.noSuchMethod(
             Invocation.getter(#negotiator),
@@ -3188,6 +3223,12 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   @override
   void setIceConnectionState(String? state) => super.noSuchMethod(
     Invocation.method(#setIceConnectionState, [state]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void setIceRestartVisualStep(int? step) => super.noSuchMethod(
+    Invocation.method(#setIceRestartVisualStep, [step]),
     returnValueForMissingStub: null,
   );
 

@@ -697,11 +697,14 @@ class Network {
     }
   }
 
+  DateTime? _demotedAsSplitCommanderAt;
+
   /// Demotes ourselves in favor of [winnerCommanderId] when two commanders
   /// collide for the same [gameUuid], and notifies our peers so they can
   /// verify or open a connection to [winnerCommanderId].
   void demoteSplitCommanderTo(
       String winnerCommanderId, GameStateProto winningState) {
+    _demotedAsSplitCommanderAt = DateTime.now();
     log.info(
         "Split-commander conflict (uuid=${gameState.gameStateProto.gameUuid}): demoting ${peer.id} in favor of $winnerCommanderId.");
     _demoteCommanderSpritesTo(winnerCommanderId);
@@ -955,6 +958,13 @@ class Network {
       return;
     }
     if (getServerConnection() != null) {
+      _demotedAsSplitCommanderAt = null;
+      return;
+    }
+    if (_demotedAsSplitCommanderAt != null &&
+        DateTime.now().difference(_demotedAsSplitCommanderAt!) <
+            const Duration(seconds: 3)) {
+      // Allow time for connectToAllPeersInGameState() to reach the winning commander.
       return;
     }
     final Map<String, ConnectionWrapper> active = safeActiveConnections();
@@ -1005,9 +1015,13 @@ class Network {
                 serverConnection.twoPeerIceRestartThreshold()) {
           if (!peer.connectedToServer()) {
             peer.reconnect();
+            // Wait for signaling to reconnect before starting ICE restart so
+            // ICE_RESTART_OFFER isn't dropped while disconnected.
+            serverConnection.markSignalingActivity();
+          } else {
+            serverConnection.markTwoPeerIceRestartAttempted();
+            serverConnection.restartIceWithTurn();
           }
-          serverConnection.markTwoPeerIceRestartAttempted();
-          serverConnection.restartIceWithTurn();
         }
       }
     }
@@ -1160,10 +1174,11 @@ class Network {
   void clearGameUrlHash() {
     _lastSyncedGameHash = "";
     onGameHashChanged?.call("");
-    if (web.window.location.hash.isNotEmpty) {
-      web.window.history.replaceState(null, '',
-          '${web.window.location.pathname}${web.window.location.search}');
-    }
+    // Temporarily disabled browser URL hashbang override for game link.
+    // if (web.window.location.hash.isNotEmpty) {
+    //   web.window.history.replaceState(null, '',
+    //       '${web.window.location.pathname}${web.window.location.search}');
+    // }
   }
 
   /// Called when [targetGameUuid] search finishes without finding a matching
@@ -1196,9 +1211,10 @@ class Network {
     }
     _lastSyncedGameHash = nextHash;
     onGameHashChanged?.call(nextHash);
-    if (web.window.location.hash != nextHash) {
-      web.window.history.replaceState(null, '', nextHash);
-    }
+    // Temporarily disabled browser URL hashbang override for game link.
+    // if (web.window.location.hash != nextHash) {
+    //   web.window.history.replaceState(null, '', nextHash);
+    // }
   }
 
   void setAsActingCommander() {

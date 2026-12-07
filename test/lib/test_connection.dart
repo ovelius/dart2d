@@ -53,6 +53,8 @@ class TestConnection {
     return false;
   }
 
+  String signalingState = 'stable';
+  String iceGatheringState = 'complete';
   bool buffer = false;
   bool throwOnSend = false;
   List<List<int>> dataBuffer = [];
@@ -114,10 +116,16 @@ class TestConnection {
   }
 
   JSPromise setLocalDescription(RTCLocalSessionDescriptionInit init) {
+    signalingState = init.type == 'offer' ? 'have-local-offer' : 'stable';
     return Future.value("done").toJS;
   }
 
   JSPromise setRemoteDescription(RTCSessionDescriptionInit init) {
+    signalingState = init.type == 'offer' ? 'have-remote-offer' : 'stable';
+    return Future.value("done").toJS;
+  }
+
+  JSPromise addIceCandidate(RTCIceCandidateInit candidate) {
     return Future.value("done").toJS;
   }
 

@@ -141,10 +141,16 @@ class PeerWrapper {
           ..negotiation = negotiationProto
           ..attachDataReceipt(dst)
           , onlySendTo: relayId);
+      if (type == WebRtcNegotiationProto_Type.ICE_RESTART_OFFER) {
+        connections[dst]?.setIceRestartVisualStep(2);
+      }
     } else if (serverChannel.isConnected()) {
       String base64Proto = base64Encode(
           negotiator.buildProto().writeToBuffer());
       serverChannel.sendData(dst, type.value.toString(), base64Proto);
+      if (type == WebRtcNegotiationProto_Type.ICE_RESTART_OFFER) {
+        connections[dst]?.setIceRestartVisualStep(2);
+      }
     } else {
       log.warning(
           "Cannot send $type to $dst: no peer relay and signaling disconnected.");

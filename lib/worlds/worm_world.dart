@@ -168,7 +168,13 @@ class WormWorld extends World {
       return;
     }
     final String msg = formatEmojiUserMessage(self.info.name, emoji);
-    hudMessages.display(msg);
+    hudMessages.displayEmoji(
+      self.info.connectionId,
+      self.info.name,
+      emoji,
+      playerImage: imageIndex().getImageById(self.imageId),
+      playerFrames: self.frames,
+    );
     self.showEmoji(emoji);
     _network.sendMessage(msg);
   }
@@ -528,8 +534,10 @@ class WormWorld extends World {
     }
     _canvas.restore();
 
-    // Show control hints only while a local player sprite exists.
-    if (playerSprite != null && controlHelperTime > 0) {
+    // Show desktop keyboard control hints only when mobile touch controls are not active.
+    if (!_mobileControls.isTouchSupported &&
+        playerSprite != null &&
+        controlHelperTime > 0) {
       drawControlHelper(
           _canvas, controlHelperTime, playerSprite!, _width, _height);
       controlHelperTime -= duration;

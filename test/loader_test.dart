@@ -43,6 +43,7 @@ void main() {
     selector = new MockPlayerWorldSelector();
     byteWorld = new MockByteWorld();
     when(mockNetwork.getPeer()).thenReturn(mockPeerWrapper);
+    when(mockNetwork.peer).thenReturn(mockPeerWrapper);
     when(mockNetwork.getGameState()).thenReturn(mockGameState);
     when(mockGameState.gameStateProto).thenReturn(
       GameStateProto()..mapName = "test"
@@ -490,6 +491,34 @@ void main() {
       when(mockImageIndex.finishedLoadingImages()).thenReturn(true);
       tickAndAssertState(LoaderState.PLAYER_SELECT);
       verify(selector.stillFindingGame = false).called(1);
+    });
+
+    test('Create game never reverts to stillFindingGame once shown', () {
+      localStorage['playerName'] = 'testPlayer';
+      localStorage.remove('playerSprite');
+      when(mockImageIndex.playerResourcesLoaded()).thenReturn(true);
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(true);
+      when(mockPeerWrapper.getLastError()).thenReturn(null);
+      when(mockPeerWrapper.connectedToServer()).thenReturn(true);
+      when(mockPeerWrapper.hasReceivedActiveIds()).thenReturn(true);
+      when(mockNetwork.getServerConnection()).thenReturn(null);
+      when(mockNetwork.fallbackFromMissingTargetGame()).thenReturn(false);
+
+      // Initially probing peers -> stillFindingGame = true.
+      when(mockNetwork.findActiveGameConnection()).thenReturn(false);
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verify(selector.stillFindingGame = true).called(1);
+
+      // Probing completes with no server connection -> Create New Game shown.
+      when(mockNetwork.findActiveGameConnection()).thenReturn(true);
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verify(selector.stillFindingGame = false).called(1);
+
+      // Even if findActiveGameConnection later becomes false, stillFindingGame stays false.
+      when(mockNetwork.findActiveGameConnection()).thenReturn(false);
+      tickAndAssertState(LoaderState.PLAYER_SELECT);
+      verify(selector.stillFindingGame = false).called(1);
+      verifyNever(selector.stillFindingGame = true);
     });
   });
 }

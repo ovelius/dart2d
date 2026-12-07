@@ -586,7 +586,7 @@ class MobileControls {
   }
 
   static const int _EMOJI_GRID_COLS = 4;
-  static const double _EMOJI_CELL_SIZE = 38.0;
+  static const double _EMOJI_CELL_SIZE = 44.0;
   static const double _EMOJI_CELL_GAP = 6.0;
 
   ({double left, double top, double w, double h}) _emojiGridBounds() {
@@ -669,7 +669,11 @@ class MobileControls {
     _canvas.textBaseline = "middle";
     _canvas.globalAlpha = cooling ? 0.55 : 1.0;
     _canvas.fillStyle = "#ffffff".toJS;
-    _canvas.fillText(_selectedEmoji, sendBtn.x, sendBtn.y + 2);
+    final String cornerEmoji =
+        (_emojiWheelOpen && _emojiPickerDragHoveredIdx != null)
+            ? REACTION_EMOJIS[_emojiPickerDragHoveredIdx!]
+            : _selectedEmoji;
+    _canvas.fillText(cornerEmoji, sendBtn.x, sendBtn.y + 2);
     _canvas.restore();
 
     // 2. Emoji picker toggle button.
@@ -728,7 +732,7 @@ class MobileControls {
         _canvas.stroke();
       }
 
-      _canvas.font = '22px Arial, sans-serif';
+      _canvas.font = '26px Arial, sans-serif';
       _canvas.textAlign = "center";
       _canvas.textBaseline = "middle";
       _canvas.fillStyle = "#ffffff".toJS;
