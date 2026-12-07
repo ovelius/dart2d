@@ -7,7 +7,7 @@ import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/worlds/world_themes.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart';
-import 'package:web/web.dart';
+import 'package:web/web.dart' hide Int32List, Uint32List;
 import 'package:dart2d/net/state_updates.pb.dart';
 
 /**
@@ -17,6 +17,13 @@ import 'package:dart2d/net/state_updates.pb.dart';
 class ByteWorld {
   static const int SEED_LOG_MAX_OPS = 300;
   static const String SEED_LOG_PREFIX = 'seedlog:';
+
+  /// Minimum number of 4-connected solid non-bedrock pixels required for a
+  /// destructible terrain island to remain standing after [clearAt] carves
+  /// terrain. Any disconnected sliver smaller than this threshold is crumbled
+  /// immediately in-place (without re-entering [clearAt]) so tiny floating
+  /// crumbs cannot snag players or block projectiles.
+  static const int MIN_ISLAND_PIXELS = 10;
 
   final Logger log = new Logger('ByteWorld');
   int _worldModificationCount = 0;
@@ -93,6 +100,10 @@ class ByteWorld {
   // synchronous GPU->CPU pipeline flushes on every projectile/player check.
   late Uint8List _collisionBuffer;
   late Uint8List _bedrockMask;
+  // Pre-allocated buffers for bounded rim flood-fill in [_pruneSmallIslands].
+  final Int32List _islandQueue = Int32List(MIN_ISLAND_PIXELS);
+  Uint32List? _islandStamp;
+  int _islandStampId = 0;
   // CPU-side RGBA mirror of the terrain canvas populated once at map load
   // (`setWorldImage`) and updated on `fillRectAt`. Used by `clearAt` to sample
   // debris colors without calling `ctx.getImageData()` on the hot impact path
@@ -776,7 +787,109 @@ class ByteWorld {
       }
     }
 
+    _pruneSmallIslands(ctx, x1, y1, x2, y2);
+
     return sampledColors;
+  }
+
+  /// Bounded 4-connected flood-fill around `[x1, y1)..[x2, y2)` that removes
+  /// any disconnected non-bedrock terrain island with fewer than
+  /// [MIN_ISLAND_PIXELS] pixels. Clears [_collisionBuffer] and [ctx] directly
+  /// without calling [clearAt] so it cannot trigger recursively.
+  void _pruneSmallIslands(
+      CanvasRenderingContext2D ctx, int x1, int y1, int x2, int y2) {
+    final int total = _width * _height;
+    Uint32List? stamp = _islandStamp;
+    if (stamp == null || stamp.length != total) {
+      stamp = Uint32List(total);
+      _islandStamp = stamp;
+      _islandStampId = 0;
+    }
+    if (_islandStampId >= 0x7fff0000) {
+      stamp.fillRange(0, total, 0);
+      _islandStampId = 0;
+    }
+
+    final int rx1 = max(0, x1 - 1);
+    final int ry1 = max(0, y1 - 1);
+    final int rx2 = min(_width, x2 + 1);
+    final int ry2 = min(_height, y2 + 1);
+
+    for (int sy = ry1; sy < ry2; sy++) {
+      final int rowOffset = sy * _width;
+      for (int sx = rx1; sx < rx2; sx++) {
+        final int seed = rowOffset + sx;
+        if (_collisionBuffer[seed] == 0 || _bedrockMask[seed] > 0) {
+          continue;
+        }
+        // Only start BFS from rim pixels adjacent to empty space.
+        final bool onRim = (sx > 0 && _collisionBuffer[seed - 1] == 0) ||
+            (sx + 1 < _width && _collisionBuffer[seed + 1] == 0) ||
+            (sy > 0 && _collisionBuffer[seed - _width] == 0) ||
+            (sy + 1 < _height && _collisionBuffer[seed + _width] == 0);
+        if (!onRim) {
+          continue;
+        }
+
+        if (_islandStampId >= 0x7ffffff0) {
+          stamp.fillRange(0, total, 0);
+          _islandStampId = 0;
+        }
+        final int stampId = ++_islandStampId;
+        int head = 0;
+        int tail = 0;
+        stamp[seed] = stampId;
+        _islandQueue[tail++] = seed;
+        bool keep = false;
+
+        while (head < tail && !keep) {
+          final int cur = _islandQueue[head++];
+          final int cx = cur % _width;
+          final int cy = cur ~/ _width;
+
+          // Check 4-connected neighbors: left, right, up, down.
+          for (int dir = 0; dir < 4; dir++) {
+            final int nx = dir == 0
+                ? cx - 1
+                : dir == 1
+                    ? cx + 1
+                    : cx;
+            final int ny = dir == 2
+                ? cy - 1
+                : dir == 3
+                    ? cy + 1
+                    : cy;
+            if (nx < 0 || nx >= _width || ny < 0 || ny >= _height) {
+              continue;
+            }
+            final int next = ny * _width + nx;
+            if (_collisionBuffer[next] == 0 || stamp[next] == stampId) {
+              continue;
+            }
+            if (_bedrockMask[next] > 0) {
+              keep = true;
+              break;
+            }
+            stamp[next] = stampId;
+            _islandQueue[tail++] = next;
+            if (tail >= MIN_ISLAND_PIXELS) {
+              keep = true;
+              break;
+            }
+          }
+        }
+
+        if (!keep) {
+          for (int i = 0; i < tail; i++) {
+            final int p = _islandQueue[i];
+            _collisionBuffer[p] = 0;
+            final int px = p % _width;
+            final int py = p ~/ _width;
+            ctx.clearRect(px.toDouble(), py.toDouble(), 1, 1);
+          }
+        }
+      }
+    }
   }
 
   Vec2 randomNotSolidPoint(Vec2 sizeOffset) {

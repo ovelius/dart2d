@@ -117,6 +117,16 @@ class TestConnection {
     return Future.value("done").toJS;
   }
 
+  JSPromise setRemoteDescription(RTCSessionDescriptionInit init) {
+    return Future.value("done").toJS;
+  }
+
+  JSPromise createAnswer() {
+    RTCSessionDescriptionInit init =
+        RTCSessionDescriptionInit(type: 'answer', sdp: 'sdp');
+    return Future.value(init).toJS;
+  }
+
   sendAndReceivByOtherPeer(List<int> data) {
     GameStateUpdates update = GameStateUpdates.fromBuffer(data);
     for (StateUpdate update in update.stateUpdate) {

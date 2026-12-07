@@ -489,6 +489,47 @@ void main() {
         expect(hud.messages, hasLength(2));
       });
     });
+
+    test('TestClearAtPrunesIslandsBelowMinimumPixelsWithoutRecursion', () async {
+      WormWorld worldA = await createTestWorld("a");
+      ByteWorld bw = worldA.byteWorld;
+      expect(ByteWorld.MIN_ISLAND_PIXELS, equals(10));
+
+      // Carve an empty pocket around (40, 40) first.
+      bw.clearAt(Vec2(40.0, 40.0), 30.0, drawScorch: false);
+
+      // Build a 3x3 (9-pixel < MIN_ISLAND_PIXELS) isolated island at (34, 30)
+      // and a 5x2 (10-pixel == MIN_ISLAND_PIXELS) isolated island at (45, 30),
+      // both touching the crater rim box of clearAt((40, 31), 4.0) without
+      // being destroyed by the blast radius itself.
+      bw.fillRectAt(Vec2(34.0, 30.0), Vec2(3.0, 3.0), '#ff0000');
+      bw.fillRectAt(Vec2(45.0, 30.0), Vec2(5.0, 2.0), '#00ff00');
+      expect(bw.isSolid(35, 31), isTrue);
+      expect(bw.isSolid(47, 30), isTrue);
+
+      final int modsBefore = bw.worldModificationCount;
+      // Trigger clearAt nearby so both islands lie on the rim scan boundary.
+      bw.clearAt(Vec2(40.0, 31.0), 4.0, drawScorch: false);
+
+      // Must record exactly 1 modification (no recursive clearAt calls).
+      expect(bw.worldModificationCount, equals(modsBefore + 1));
+
+      // The 9-pixel island must be completely crumbled.
+      for (int y = 30; y < 33; y++) {
+        for (int x = 34; x < 37; x++) {
+          expect(bw.isSolid(x, y), isFalse,
+              reason: '9-pixel island pixel ($x, $y) should be pruned');
+        }
+      }
+
+      // The 10-pixel island must remain standing.
+      for (int y = 30; y < 32; y++) {
+        for (int x = 45; x < 50; x++) {
+          expect(bw.isSolid(x, y), isTrue,
+              reason: '10-pixel island pixel ($x, $y) should survive');
+        }
+      }
+    });
   });
 }
 
