@@ -3501,11 +3501,35 @@ class BluebottleProjectile extends WorldDamageProjectile {
   static const double SPRITE_SIZE = 58.0;
   static const double VISUAL_SCALE = SPRITE_SIZE / 72.0;
   static const double MAX_LIFETIME_SECONDS = 36.0;
+  static const double TRIGGER_FUSE = 0.45;
 
   double _age = 0.0;
   double _bounceSoundCooldown = 0.0;
   bool _exploded = false;
+  bool triggered = false;
+  double _triggerCountdown = 0.0;
+  double _clientTriggerElapsed = 0.0;
   LocalPlayerSprite? _detonator;
+
+  double get activationProgress {
+    if (!triggered) return 0.0;
+    if (networkType == NetworkType.REMOTE) {
+      return (_clientTriggerElapsed / TRIGGER_FUSE).clamp(0.0, 1.0);
+    }
+    return (1.0 - (_triggerCountdown / TRIGGER_FUSE)).clamp(0.0, 1.0);
+  }
+
+  void _activateTrigger([LocalPlayerSprite? detonator]) {
+    if (triggered || _exploded || remove) return;
+    triggered = true;
+    _triggerCountdown = TRIGGER_FUSE;
+    _clientTriggerElapsed = 0.0;
+    if (detonator != null) {
+      _detonator = detonator;
+    }
+    velocity = velocity.multiply(0.18);
+    fullFramesOverNetwork = 5;
+  }
 
   BluebottleProjectile.remote(WormWorld world)
       : super(world, 0.0, 0.0, world.imageIndex().getImageIdByName("zooka.png"),
@@ -3567,6 +3591,12 @@ class BluebottleProjectile extends WorldDamageProjectile {
   @override
   collide(MovingSprite? other, ByteWorld? byteWorld, int? direction) {
     if (networkType == NetworkType.REMOTE) {
+      return;
+    }
+    if (other is LocalPlayerSprite &&
+        other.inGame() &&
+        (owner == null || other.networkId != owner!.networkId)) {
+      _activateTrigger();
       return;
     }
     if (other is PixelCollidable) {
@@ -3667,10 +3697,24 @@ class BluebottleProjectile extends WorldDamageProjectile {
   @override
   frame(double duration, int frameStep, [Vec2? gravity]) {
     _age += duration;
+    if (triggered) {
+      _clientTriggerElapsed += duration;
+    }
     if (_bounceSoundCooldown > 0.0) {
       _bounceSoundCooldown = max(0.0, _bounceSoundCooldown - duration);
     }
     if (networkType != NetworkType.REMOTE && !_exploded) {
+      final bool lifetimeEndingSoon =
+          explodeAfter != null && explodeAfter! <= TRIGGER_FUSE;
+      if (!triggered && lifetimeEndingSoon) {
+        _activateTrigger();
+      } else if (triggered) {
+        _triggerCountdown -= duration;
+        if (_triggerCountdown <= 0.0) {
+          explode();
+          return;
+        }
+      }
       final double speed = velocity.sum();
       if (speed > FLOAT_DRIFT_SPEED) {
         final double damped = speed * exp(-DRAG_PER_SECOND * duration);
@@ -3694,19 +3738,28 @@ class BluebottleProjectile extends WorldDamageProjectile {
   @override
   draw(var context, bool debug) {
     final Vec2 c = centerPoint();
-    final double bob = sin(_age * 3.6) * 5.0;
-    final double pulse = 1.0 + sin(_age * 5.2) * 0.08;
-    final double squashX = 1.0 + sin(_age * 5.2) * 0.06;
-    final double squashY = 1.0 - sin(_age * 5.2) * 0.05;
+    final double trigFrac = activationProgress;
+    final double bob = sin(_age * 3.6) * 5.0 * (1.0 - trigFrac * 0.7);
+    final double swell = 1.0 +
+        trigFrac * 0.55 +
+        (triggered ? sin(_age * 38.0) * 0.06 * trigFrac : 0.0);
+    final double pulse = (1.0 + sin(_age * 5.2) * 0.08) * swell;
+    final double squashX = (1.0 + sin(_age * 5.2) * 0.06) * swell;
+    final double squashY = (1.0 - sin(_age * 5.2) * 0.05) * swell;
     context.save();
     context.translate(c.x, c.y + bob);
     context.scale(squashX * VISUAL_SCALE, squashY * VISUAL_SCALE);
 
-    // High-contrast outer bioluminescent aura.
+    // High-contrast outer bioluminescent aura (shifts angry magenta-red on trigger).
     final CanvasGradient aura =
         context.createRadialGradient(0.0, 0.0, 6.0, 0.0, 0.0, 42.0 * pulse);
-    aura.addColorStop(0.0, "rgba(34, 211, 238, 0.45)");
-    aura.addColorStop(0.65, "rgba(37, 99, 235, 0.22)");
+    if (triggered) {
+      aura.addColorStop(0.0, "rgba(244, 63, 94, ${(0.45 + trigFrac * 0.35).toStringAsFixed(2)})");
+      aura.addColorStop(0.65, "rgba(217, 70, 239, 0.30)");
+    } else {
+      aura.addColorStop(0.0, "rgba(34, 211, 238, 0.45)");
+      aura.addColorStop(0.65, "rgba(37, 99, 235, 0.22)");
+    }
     aura.addColorStop(1.0, "rgba(15, 23, 42, 0.0)");
     context.fillStyle = aura;
     context.beginPath();
@@ -3803,25 +3856,37 @@ class BluebottleProjectile extends WorldDamageProjectile {
     context.fill();
     context.stroke();
 
-    // Crisp cartoon eyes for strong personality & readability.
+    // Crisp cartoon eyes (turn angry red with furrowed brows while swelling to pop).
     for (final double ex in <double>[-7.5, 7.5]) {
       context.fillStyle = "#ffffff".toJS;
       context.strokeStyle = "#081229".toJS;
       context.lineWidth = 1.8;
       context.beginPath();
-      context.ellipse(ex, -6.5, 4.2, 5.0, 0.0, 0, pi * 2.0);
+      context.ellipse(ex, -6.5, 4.2, triggered ? 4.0 : 5.0, 0.0, 0, pi * 2.0);
       context.fill();
       context.stroke();
 
-      context.fillStyle = "#081229".toJS;
+      context.fillStyle = (triggered ? "#ef4444" : "#081229").toJS;
       context.beginPath();
-      context.arc(ex + 0.6, -6.0, 2.2, 0, pi * 2.0);
+      context.arc(ex + 0.6, -6.0, triggered ? 2.5 : 2.2, 0, pi * 2.0);
       context.fill();
 
       context.fillStyle = "#ffffff".toJS;
       context.beginPath();
       context.arc(ex - 0.5, -7.6, 1.0, 0, pi * 2.0);
       context.fill();
+
+      if (triggered) {
+        // Furrowed angry brow sloping inward toward the center.
+        final double sign = ex < 0 ? 1.0 : -1.0;
+        context.strokeStyle = "#081229".toJS;
+        context.lineWidth = 2.6;
+        context.lineCap = "round";
+        context.beginPath();
+        context.moveTo(ex - sign * 5.0, -12.5);
+        context.lineTo(ex + sign * 4.5, -9.2);
+        context.stroke();
+      }
     }
 
     // Crisp white specular bubble highlight on upper-left dome.
@@ -3831,6 +3896,26 @@ class BluebottleProjectile extends WorldDamageProjectile {
     context.fill();
 
     context.restore();
+  }
+
+  @override
+  ExtraSpriteData addExtraNetworkData() {
+    final ExtraSpriteData data = super.addExtraNetworkData();
+    data.extraBool.add(triggered);
+    data.extraInt.add((activationProgress * 100.0).round());
+    return data;
+  }
+
+  @override
+  void parseExtraNetworkData(ExtraSpriteData data) {
+    super.parseExtraNetworkData(data);
+    if (data.extraBool.length > 2) {
+      triggered = data.extraBool[2];
+    }
+    if (data.extraInt.length > 3 && triggered) {
+      _clientTriggerElapsed =
+          (data.extraInt[3] / 100.0).clamp(0.0, 1.0) * TRIGGER_FUSE;
+    }
   }
 
   @override

@@ -319,26 +319,63 @@ void _drawHeaderPowerupIcon(CanvasRenderingContext2D ctx, double cx, double cy) 
 /// [step] == 0 draws a spinning red snake until ICE restart steps begin;
 /// [step] 1..3 draws 1..3 snakes crawling bottom-to-top and locking in place,
 /// progressing in color from red toward green.
+/// When [flareElapsedSeconds] is in `[0, 0.30)`, all 3 snakes are locked and
+/// surrounded by a brief "connection sealed" flare.
 void drawIceRestartSnakeIcon(
     CanvasRenderingContext2D ctx, double cx, double cy, int step,
-    {double? timeSeconds, double stepElapsedSeconds = 1.0}) {
+    {double? timeSeconds,
+    double stepElapsedSeconds = 1.0,
+    double? flareElapsedSeconds}) {
   final double t =
       timeSeconds ?? (DateTime.now().millisecondsSinceEpoch / 1000.0);
-  if (step <= 0) {
+  final bool flareActive = flareElapsedSeconds != null &&
+      flareElapsedSeconds >= 0.0 &&
+      flareElapsedSeconds < 0.30;
+  if (step <= 0 && !flareActive) {
     _drawSpinningSnake(ctx, cx, cy, t);
     return;
   }
   const List<String> stepColors = <String>["#ff4d4d", "#ffbf36", "#3ee66d"];
-  final int count = step.clamp(1, 3);
+  final int count = flareActive ? 3 : step.clamp(1, 3);
   const double spacing = 6.5;
   final double startX = cx - (count - 1) * spacing * 0.5;
   for (int i = 0; i < count; i++) {
-    // Earlier snakes are already locked at the top; the latest crawls bottom -> top then locks.
-    final double progress =
-        i < count - 1 ? 1.0 : (stepElapsedSeconds / 0.35).clamp(0.0, 1.0);
+    // Earlier snakes (or all 3 during the sealed flare) lock at the top.
+    final double progress = (flareActive || i < count - 1)
+        ? 1.0
+        : (stepElapsedSeconds / 0.35).clamp(0.0, 1.0);
     _drawCrawlingSnake(
         ctx, startX + i * spacing, cy, progress, stepColors[i]);
   }
+  if (flareActive) {
+    _drawIceSealedFlare(ctx, cx, cy, (flareElapsedSeconds / 0.30).clamp(0.0, 1.0));
+  }
+}
+
+void _drawIceSealedFlare(
+    CanvasRenderingContext2D ctx, double cx, double cy, double progress) {
+  final double alpha = (1.0 - progress).clamp(0.0, 1.0);
+  final double ringRadius = 9.0 + progress * 8.0;
+  ctx.save();
+  ctx.strokeStyle = "rgba(110, 255, 165, ${(0.9 * alpha).toStringAsFixed(3)})".toJS;
+  ctx.lineWidth = 2.6 * (1.0 - progress * 0.5);
+  ctx.beginPath();
+  ctx.arc(cx, cy, ringRadius, 0.0, pi * 2.0);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255, 227, 110, ${(0.85 * alpha).toStringAsFixed(3)})".toJS;
+  ctx.lineWidth = 1.6;
+  const int rays = 6;
+  final double innerR = 7.5 + progress * 4.0;
+  final double outerR = 12.5 + progress * 7.5;
+  for (int i = 0; i < rays; i++) {
+    final double a = (pi * 2.0 * i) / rays + progress * 0.35;
+    ctx.beginPath();
+    ctx.moveTo(cx + cos(a) * innerR, cy + sin(a) * innerR);
+    ctx.lineTo(cx + cos(a) * outerR, cy + sin(a) * outerR);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 void _drawSpinningSnake(CanvasRenderingContext2D ctx, double cx, double cy,
@@ -433,6 +470,7 @@ class _ScoreRowData {
   final bool isReconnecting;
   final int iceRestartStep;
   final double iceRestartStepElapsedSeconds;
+  final double? iceConnectedFlareElapsedSeconds;
   final int? favWeaponIconIndex;
   final String damageText;
   final String powerupsText;
@@ -451,6 +489,7 @@ class _ScoreRowData {
     required this.isReconnecting,
     this.iceRestartStep = 0,
     this.iceRestartStepElapsedSeconds = 1.0,
+    this.iceConnectedFlareElapsedSeconds,
     required this.favWeaponIconIndex,
     required this.damageText,
     required this.powerupsText,
@@ -591,12 +630,15 @@ void drawPlayerStats(
         localPeerId != null && info.connectionId == localPeerId;
     final bool isLaggingPeer =
         connections[info.connectionId]?.isProblematicFramesBehind() == true;
-    final bool isReconnecting =
-        !isLocalPlayer && netIssue && (isCommander || isLaggingPeer);
     final ConnectionWrapper? peerConn = connections[info.connectionId];
+    final bool hasSealedFlare = peerConn?.hasActiveIceSealedFlare == true;
+    final bool isReconnecting = !isLocalPlayer &&
+        ((netIssue && (isCommander || isLaggingPeer)) || hasSealedFlare);
     final int iceRestartStep = peerConn?.iceRestartVisualStep ?? 0;
     final double iceRestartStepElapsedSeconds =
         peerConn?.iceRestartStepElapsedSeconds ?? 1.0;
+    final double? iceConnectedFlareElapsedSeconds =
+        peerConn?.iceConnectedFlareElapsedSeconds;
     final String pingText = isReconnecting ? "" : "$latency ms";
     final int? favModIdx = showMatchSummary ? info.favoriteModIndex : null;
     final int? favWeaponIconIndex =
@@ -637,6 +679,7 @@ void drawPlayerStats(
       isReconnecting: isReconnecting,
       iceRestartStep: iceRestartStep,
       iceRestartStepElapsedSeconds: iceRestartStepElapsedSeconds,
+      iceConnectedFlareElapsedSeconds: iceConnectedFlareElapsedSeconds,
       favWeaponIconIndex: favWeaponIconIndex,
       damageText: damageText,
       powerupsText: powerupsText,
@@ -777,7 +820,8 @@ void drawPlayerStats(
     if (row.isReconnecting) {
       drawIceRestartSnakeIcon(
           context, colPingCenterX, rowCenterY, row.iceRestartStep,
-          stepElapsedSeconds: row.iceRestartStepElapsedSeconds);
+          stepElapsedSeconds: row.iceRestartStepElapsedSeconds,
+          flareElapsedSeconds: row.iceConnectedFlareElapsedSeconds);
     } else {
       final double pingW = context.measureText(row.pingText).width.toDouble();
       _drawCartoonText(context, row.pingText, colPingCenterX - pingW / 2, textBaselineY,

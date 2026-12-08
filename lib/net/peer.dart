@@ -111,6 +111,7 @@ class PeerWrapper {
         commanderConn != null &&
         commanderConn.isActiveConnection() &&
         !commanderConn.isClosedConnection() &&
+        !commanderConn.isProblematicFramesBehind() &&
         (_network.getGameState().isConnected(commanderId, dst) ||
             !serverChannel.isConnected())) {
       relayId = commanderId;
@@ -118,7 +119,10 @@ class PeerWrapper {
       // 2. Otherwise pick any active bridge peer that reaches dst (lowering
       //    signaling server traffic and healing C<->B via A even offline).
       for (final ConnectionWrapper c in connections.values) {
-        if (c.id == dst || !c.isActiveConnection() || c.isClosedConnection()) {
+        if (c.id == dst ||
+            !c.isActiveConnection() ||
+            c.isClosedConnection() ||
+            c.isProblematicFramesBehind()) {
           continue;
         }
         if (_network.getGameState().isConnected(c.id, dst)) {
@@ -231,6 +235,19 @@ class PeerWrapper {
   }
 
   bool hasMaxAutoConnections() => connections.length >= MAX_AUTO_CONNECTIONS;
+
+  /// Returns true if [_activeIds] contains at least one peer not yet connected,
+  /// closed, or blacklisted.
+  bool hasUnprobedPeers() {
+    final List<String>? peerIds = _activeIds;
+    if (peerIds == null) {
+      return false;
+    }
+    return peerIds.any((String id) =>
+        !connections.containsKey(id) &&
+        !_closedConnectionPeers.contains(id) &&
+        !_blackListedIds.contains(id));
+  }
 
   /// Optional peer ID to connect to first (e.g. from `#!game=...&peer=...`).
   String? preferredPeerId;
@@ -412,6 +429,9 @@ class PeerWrapper {
         _network.gameState.gameStateProto.actingCommanderId;
     if (!_network.isCommander() && id == oldCommanderId && oldCommanderId.isNotEmpty) {
       _network.formerCommanderId = oldCommanderId;
+      if (wrapper != null && wrapper.twoPeerIceRestartAttempted) {
+        _hudMessages.display("Network failure");
+      }
     }
     if (_network.isCommander()) {
       if (_network.shouldKeepDisconnectedPlayer(id)) {
@@ -421,6 +441,7 @@ class PeerWrapper {
         log.info("Removing GameState for ${id}");
         _network.gameState.removeByConnectionId(_network.world, id);
       }
+      _network.pruneUnreachableDisconnectedPlayers();
       // The crucial step of verifying we still have a server.
     } else {
       final bool loaderDone = _network.safeLoaderCompleted();

@@ -898,6 +898,12 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
           as bool);
 
   @override
+  void pruneUnreachableDisconnectedPlayers() => super.noSuchMethod(
+    Invocation.method(#pruneUnreachableDisconnectedPlayers, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   String? findNewCommander(
     Map<dynamic, dynamic>? connections, {
     bool? ignoreSelf = false,
@@ -1885,6 +1891,15 @@ class MockPeerWrapper extends _i1.Mock implements _i6.PeerWrapper {
   bool hasMaxAutoConnections() =>
       (super.noSuchMethod(
             Invocation.method(#hasMaxAutoConnections, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  bool hasUnprobedPeers() =>
+      (super.noSuchMethod(
+            Invocation.method(#hasUnprobedPeers, []),
             returnValue: false,
             returnValueForMissingStub: false,
           )
@@ -3134,6 +3149,15 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
           as String);
 
   @override
+  bool get webRtcConnected =>
+      (super.noSuchMethod(
+            Invocation.getter(#webRtcConnected),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   bool get twoPeerIceRestartAttempted =>
       (super.noSuchMethod(
             Invocation.getter(#twoPeerIceRestartAttempted),
@@ -3159,6 +3183,15 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
             returnValueForMissingStub: 0.0,
           )
           as double);
+
+  @override
+  bool get hasActiveIceSealedFlare =>
+      (super.noSuchMethod(
+            Invocation.getter(#hasActiveIceSealedFlare),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
 
   @override
   _i15.Negotiator get negotiator =>
@@ -3239,6 +3272,12 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   );
 
   @override
+  void resetIceRestartState() => super.noSuchMethod(
+    Invocation.method(#resetIceRestartState, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void markSignalingActivity() => super.noSuchMethod(
     Invocation.method(#markSignalingActivity, []),
     returnValueForMissingStub: null,
@@ -3257,6 +3296,15 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   int recipientFramesBehind() =>
       (super.noSuchMethod(
             Invocation.method(#recipientFramesBehind, []),
+            returnValue: 0,
+            returnValueForMissingStub: 0,
+          )
+          as int);
+
+  @override
+  int frameLagMillis() =>
+      (super.noSuchMethod(
+            Invocation.method(#frameLagMillis, []),
             returnValue: 0,
             returnValueForMissingStub: 0,
           )

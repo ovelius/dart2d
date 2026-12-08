@@ -142,11 +142,13 @@ void main() {
                 reason: 'Left-thumb point ($tx, $ty) hit a button at ${res.x}x${res.y}');
           }
         }
-        // Emoji buttons match jump/fire button radius, while F2 stays small.
+        // Emoji buttons are ~20% smaller than jump/fire buttons, while F2 stays compact.
+        final int expectedEmojiRadius =
+            (controls.buttonRadiusFor(MobileControls.JUMP_BUTTON) * 0.80).round();
         expect(controls.buttonRadiusFor(MobileControls.EMOJI_SEND_BUTTON),
-            equals(controls.buttonRadiusFor(MobileControls.JUMP_BUTTON)));
+            equals(expectedEmojiRadius));
         expect(controls.buttonRadiusFor(MobileControls.EMOJI_PICKER_BUTTON),
-            equals(controls.buttonRadiusFor(MobileControls.JUMP_BUTTON)));
+            equals(expectedEmojiRadius));
         expect(controls.buttonRadiusFor(MobileControls.DEBUG_BUTTON),
             lessThan(controls.buttonRadiusFor(MobileControls.JUMP_BUTTON)));
       }
@@ -599,13 +601,29 @@ void main() {
       expect(dbg.y, closeTo(controls.height / 2, 2.0));
       expect(world.localKeyState.debug, isFalse);
 
-      controls.touchDown(10, dbg.x, dbg.y);
-      controls.touchUp(10);
-      expect(world.localKeyState.debug, isTrue);
-
-      controls.touchDown(11, dbg.x, dbg.y);
-      controls.touchUp(11);
+      // Hidden/disabled when sandbox is off.
+      controls.touchDown(9, dbg.x, dbg.y);
+      controls.touchUp(9);
       expect(world.localKeyState.debug, isFalse);
+
+      // Enabled when sandbox parameter is active.
+      configParameters['sandbox'] = <String>['true'];
+      addTearDown(() => configParameters.remove('sandbox'));
+      final WormWorld sandboxWorld = await createTestWorld('b');
+      sandboxWorld.startAsServer('b');
+      sandboxWorld.frameDraw(0.6);
+      sandboxWorld.frameDraw(0.6);
+
+      final MobileControls sandboxControls = getIt<MobileControls>();
+      final Point<int> sandboxDbg =
+          sandboxControls.buttonLocation(MobileControls.DEBUG_BUTTON);
+      sandboxControls.touchDown(10, sandboxDbg.x, sandboxDbg.y);
+      sandboxControls.touchUp(10);
+      expect(sandboxWorld.localKeyState.debug, isTrue);
+
+      sandboxControls.touchDown(11, sandboxDbg.x, sandboxDbg.y);
+      sandboxControls.touchUp(11);
+      expect(sandboxWorld.localKeyState.debug, isFalse);
     });
 
     test('PlayerSelect_PingsAfterImagesLoad_ShowsPlayWithPlayersAndCreateNewGame',

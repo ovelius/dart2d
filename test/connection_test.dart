@@ -723,4 +723,54 @@ void main() {
       ..lastFrameSeen = 1).writeToBuffer()));
     expect(connection.iceRestartVisualStep, equals(0));
   });
+
+  test('setIceConnectionState_mapsWebRtcConnectedAcrossAllIceStates', () {
+    expect(connection.iceConnectionState, equals('new'));
+    expect(connection.webRtcConnected, isFalse);
+
+    connection.setIceConnectionState('checking');
+    expect(connection.webRtcConnected, isFalse);
+
+    connection.setIceConnectionState('connected');
+    expect(connection.webRtcConnected, isTrue);
+
+    connection.setIceConnectionState('disconnected');
+    expect(connection.webRtcConnected, isFalse);
+
+    connection.setIceConnectionState('completed');
+    expect(connection.webRtcConnected, isTrue);
+
+    connection.setIceConnectionState('failed');
+    expect(connection.webRtcConnected, isFalse);
+
+    connection.setIceConnectionState('connected');
+    expect(connection.webRtcConnected, isTrue);
+
+    connection.setIceConnectionState('closed');
+    expect(connection.webRtcConnected, isFalse);
+  });
+
+  test('setIceConnectionState_triggersThreeSnakesAndSealedFlareOnReconnect', () {
+    // Initial connection with no restart or network issue does not trigger flare.
+    connection.setIceConnectionState('connected');
+    expect(connection.iceRestartVisualStep, equals(0));
+    expect(connection.hasActiveIceSealedFlare, isFalse);
+
+    // Simulate ICE drop + restart in progress at step 1.
+    connection.setIceConnectionState('disconnected');
+    connection.setIceRestartVisualStep(1);
+    expect(connection.iceRestartVisualStep, equals(1));
+
+    // Returning to connected/completed jumps immediately to 3 snakes and starts 300ms flare.
+    connection.setIceConnectionState('connected');
+    expect(connection.iceRestartVisualStep, equals(3));
+    expect(connection.hasActiveIceSealedFlare, isTrue);
+    expect(connection.iceConnectedFlareElapsedSeconds, equals(0.0));
+
+    fakeClock.testTime = fakeClock.testTime.add(const Duration(milliseconds: 150));
+    expect(connection.hasActiveIceSealedFlare, isTrue);
+
+    fakeClock.testTime = fakeClock.testTime.add(const Duration(milliseconds: 160));
+    expect(connection.hasActiveIceSealedFlare, isFalse);
+  });
 }

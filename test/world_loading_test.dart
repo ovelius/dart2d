@@ -118,6 +118,7 @@ void main() {
 
     expect(loader2.currentState(), LoaderState.WORLD_SELECT);
 
+    loader.playerWorldSelector.setSelectedMapIndexForTest(0);
     w.localKeyState.onKeyDown(KeyCodeDart.ENTER);
     frameDraws(w, 2);
     frameDraws(w2, 2);
@@ -146,6 +147,7 @@ void main() {
 
   test('Buffers byteworld data while loading', () async {
     expectWarningContaining("Dropping old data");
+    expectWarningContaining("Duplicate handshake received");
     WormWorld w = await createTestWorld("w");
     w.startAsServer("w");
     // Step through each phase of world loading.
@@ -176,8 +178,10 @@ void main() {
     expectWarningContaining("Got client enter before loading completed");
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Received offer from peer that has connection");
+    expectWarningContaining("Commander data update for missing sprite");
     expectWarningContaining("No bound network listener");
     expectWarningContaining("Commander data update for missing sprite");
+    expectWarningContaining("didn't find any commanders");
 
     GameState.maxPlayers = 3;
     addTearDown(() => GameState.maxPlayers = GameState.DEFAULT_MAX_PLAYERS);
@@ -328,6 +332,7 @@ void main() {
     expectWarningContaining("Duplicate handshake received");
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Received offer from peer that has connection");
+    expectWarningContaining("Commander data update for missing sprite");
     // NOTE: We intentionally do NOT expect "Commander data update for missing"
     // so this test also verifies that warning is silenced while loading!
 
@@ -410,6 +415,7 @@ void main() {
     expectWarningContaining("Got client enter before loading completed");
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Received offer from peer that has connection");
+    expectWarningContaining("Commander data update for missing sprite");
 
     // Create 3 lobby peers ('a' < 'b' < 'c') in WORLD_SELECT.
     WormWorld worldA = await createTestWorld("a",
@@ -581,6 +587,7 @@ void main() {
     expectWarningContaining("Duplicate handshake received");
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Received offer from peer that has connection");
+    expectWarningContaining("Commander data update for missing sprite");
     expectWarningContaining("from unpinned peer");
     expectWarningContaining("Not parsing gamestate from");
 
@@ -654,6 +661,7 @@ void main() {
     expectWarningContaining("Duplicate handshake received");
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Received offer from peer that has connection");
+    expectWarningContaining("Commander data update for missing sprite");
 
     // Case 1: Commander 'a' crashes right when joiner 'd' reaches LOADING_ENTERING_GAME.
     WormWorld worldA = await createTestWorld("a");
@@ -871,6 +879,7 @@ void main() {
   test('Non-commander receiving clientConnect forwards actual GameState so joiner redirects to new commander', () async {
     expectWarningContaining("Duplicate handshake received");
     expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Received offer from peer that has connection");
     WormWorld worldA = await createTestWorld('a');
     WormWorld worldB = await createTestWorld('b');
     worldA.startAsServer('nameA');

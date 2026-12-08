@@ -45,6 +45,10 @@ class Network {
   String? _stableCommanderId;
   double _stableCommanderDurationSeconds = 0.0;
   String _lastPublishedCommanderGameKey = "";
+  double _signalingReconnectWaitSeconds = 0.0;
+  static const double SIGNALING_RECONNECT_TIMEOUT_SECONDS = 5.0;
+  String _lastObservedCommanderId = "";
+  Set<String> _lastProblematicConnectionIds = <String>{};
   // If we are client, this indicates that the commander
   // is unable to ack our data.
   int commanderFramesBehind = 0;
@@ -232,7 +236,7 @@ class Network {
       if (!_sameConnectionIdSet(previousIds, newIds)) {
         gameState.markAsUrgent();
       }
-      _pruneUnreachableDisconnectedPlayers();
+      pruneUnreachableDisconnectedPlayers();
     } else {
       final String commanderId = gameState.gameStateProto.actingCommanderId;
       if (commanderId.isNotEmpty &&
@@ -271,7 +275,7 @@ class Network {
     return false;
   }
 
-  void _pruneUnreachableDisconnectedPlayers() {
+  void pruneUnreachableDisconnectedPlayers() {
     final List<String> toRemove = [];
     for (final PlayerInfoProto p in gameState.playerInfoList()) {
       if (p.connectionId == peer.id) {
@@ -771,8 +775,10 @@ class Network {
     }
     // We examined all connections and found no server. Time to take action.
     if (new Set.from(closeAbleNotServer).containsAll(connections.keys)) {
-      // At the connection cap, drop up to two non-server peers to free slots for new candidates.
-      if (peer.hasMaxAutoConnections()) {
+      // Only drop non-server peers to free slots when there are unprobed peers
+      // left to try; otherwise keep existing lobby connections alive so peers
+      // still in WORLD_SELECT aren't blacklisted before starting a game.
+      if (peer.hasMaxAutoConnections() && peer.hasUnprobedPeers()) {
         for (int i = 0; i < closeAbleNotServer.length; i++) {
           // TODO close by some heuristic here?
           if (i > 1) break;
@@ -932,6 +938,18 @@ class Network {
     }
   }
 
+  void _fallbackToSoloOnNetworkFailure() {
+    _hudMessages.display("Network failure");
+    for (final ConnectionWrapper c in List.of(safeActiveConnections().values)) {
+      c.close("Network failure", sendGoodbye: false);
+      peer.removeClosedConnection(c.id);
+    }
+    _signalingReconnectWaitSeconds = 0.0;
+    if (!isCommander() && peer.id != null) {
+      convertToCommander({}, null);
+    }
+  }
+
   void _clearCommanderGameMetadata() {
     if (_lastPublishedCommanderGameKey.isNotEmpty) {
       _lastPublishedCommanderGameKey = "";
@@ -1018,6 +1036,17 @@ class Network {
   }
 
   void frame(double duration, List<int> removals) {
+    final String currentCommanderId = gameState.gameStateProto.actingCommanderId;
+    if (_lastObservedCommanderId.isNotEmpty &&
+        currentCommanderId.isNotEmpty &&
+        _lastObservedCommanderId != currentCommanderId) {
+      // Clear any in-flight ICE restart state for the previous commander on transfer.
+      peer.connections[_lastObservedCommanderId]?.resetIceRestartState();
+      _signalingReconnectWaitSeconds = 0.0;
+    }
+    if (currentCommanderId.isNotEmpty) {
+      _lastObservedCommanderId = currentCommanderId;
+    }
     _recoverOrphanedCommanderIfNeeded();
     if (isCommander()) {
       _syncCommanderGameMetadata();
@@ -1041,25 +1070,43 @@ class Network {
       }
     }
     peer.tickConnections(duration, removals);
+    _broadcastClientStatusOnProblematicThreshold();
 
     if (!isCommander()) {
       ConnectionWrapper? serverConnection = getServerConnection();
       if (serverConnection != null) {
         commanderFramesBehind = serverConnection.recipientFramesBehind();
-        if (safeActiveConnections().length == 1 &&
+        final Map<String, ConnectionWrapper> active = safeActiveConnections();
+        final bool allConnectionsStalled = active.isNotEmpty &&
+            active.values
+                .every((ConnectionWrapper c) => c.isProblematicFramesBehind());
+        if (allConnectionsStalled &&
             serverConnection.isValidGameConnection() &&
-            !serverConnection.twoPeerIceRestartAttempted &&
             commanderFramesBehind >=
                 serverConnection.twoPeerIceRestartThreshold()) {
           if (!peer.connectedToServer()) {
-            peer.reconnect();
-            // Wait for signaling to reconnect before starting ICE restart so
-            // ICE_RESTART_OFFER isn't dropped while disconnected.
-            serverConnection.markSignalingActivity();
+            if (peer.getLastError() != null ||
+                _signalingReconnectWaitSeconds >=
+                    SIGNALING_RECONNECT_TIMEOUT_SECONDS) {
+              _fallbackToSoloOnNetworkFailure();
+            } else {
+              if (_signalingReconnectWaitSeconds == 0.0) {
+                peer.reconnect();
+              }
+              _signalingReconnectWaitSeconds += duration;
+              // Wait for signaling to reconnect before starting ICE restart so
+              // ICE_RESTART_OFFER isn't dropped while disconnected.
+              serverConnection.markSignalingActivity();
+            }
           } else {
-            serverConnection.markTwoPeerIceRestartAttempted();
-            serverConnection.restartIceWithTurn();
+            _signalingReconnectWaitSeconds = 0.0;
+            if (!serverConnection.twoPeerIceRestartAttempted) {
+              serverConnection.markTwoPeerIceRestartAttempted();
+              serverConnection.restartIceWithTurn();
+            }
           }
+        } else {
+          _signalingReconnectWaitSeconds = 0.0;
         }
       }
     }
@@ -1472,9 +1519,35 @@ class Network {
         ..id = c.id
         ..latencyMillis = c
             .expectedLatency()
-            .inMilliseconds);
+            .inMilliseconds
+        ..frameLagMillis = c.frameLagMillis());
     }
     return clientStatusData;
+  }
+
+  Set<String> _currentProblematicConnectionIds() => <String>{
+        for (final ConnectionWrapper c in safeActiveConnections().values)
+          if (c.isValidGameConnection() && c.isProblematicFramesBehind()) c.id,
+      };
+
+  /// Urgently sends [ClientStatusData] (including [frameLagMillis]) to all
+  /// working connections whenever any peer crosses the 1.5s lag threshold.
+  void _broadcastClientStatusOnProblematicThreshold() {
+    final Set<String> currentProblematic = _currentProblematicConnectionIds();
+    if (_sameConnectionIdSet(_lastProblematicConnectionIds, currentProblematic)) {
+      return;
+    }
+    _lastProblematicConnectionIds = currentProblematic;
+    final ClientStatusData status = _createClientStatusData();
+    if (isCommander() && peer.id != null) {
+      _handleClientStatusData(peer.id!, status);
+      gameState.markAsUrgent();
+    }
+    for (final ConnectionWrapper c in safeActiveConnections().values) {
+      if (c.isValidGameConnection() && !c.isProblematicFramesBehind()) {
+        c.sendSingleUpdate(StateUpdate()..clientStatusData = status);
+      }
+    }
   }
 
   final Map<String, PerformanceGovernor> _remotePeerGovernors =

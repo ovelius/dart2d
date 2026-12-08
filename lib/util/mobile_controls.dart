@@ -191,12 +191,12 @@ class MobileControls {
       height ~/ 2,
     );
 
-    // Bottom-left emoji send & picker buttons, matching the jump/fire button size
-    // and spaced symmetrically to the bottom-right pair.
-    final int emojiRadius = _buttonRadius;
+    // Bottom-left emoji send & picker buttons, ~20% smaller than action buttons.
+    final int emojiRadius = (_buttonRadius * 0.80).round();
+    final int emojiGridStep = (gridStep * 0.80).round();
     final int emojiY = bottomRowY;
     final int emojiSendX = edgeMargin + emojiRadius;
-    final int emojiPickerX = emojiSendX + gridStep;
+    final int emojiPickerX = emojiSendX + emojiGridStep;
     final Point<int> emojiSendPos = Point<int>(emojiSendX, emojiY);
     final Point<int> emojiPickerPos = Point<int>(emojiPickerX, emojiY);
 
@@ -396,7 +396,9 @@ class MobileControls {
     _drawWeaponButtonBackdrop();
     _drawSoundButton();
     _drawScoreButton();
-    _drawDebugButton();
+    if (_configParams.getBool(ConfigParam.SANDBOX)) {
+      _drawDebugButton();
+    }
     _drawEmojiButtons();
     if (_emojiWheelOpen) {
       _drawEmojiWheel();
@@ -586,8 +588,8 @@ class MobileControls {
   }
 
   static const int _EMOJI_GRID_COLS = 4;
-  static const double _EMOJI_CELL_SIZE = 44.0;
-  static const double _EMOJI_CELL_GAP = 6.0;
+  static const double _EMOJI_CELL_SIZE = 35.0;
+  static const double _EMOJI_CELL_GAP = 5.0;
 
   ({double left, double top, double w, double h}) _emojiGridBounds() {
     final Point<int> picker = _buttons[EMOJI_PICKER_BUTTON];
@@ -663,7 +665,7 @@ class MobileControls {
       _canvas.stroke();
     }
 
-    final int sendFontPx = (sendR * 0.90).round().clamp(24, 38);
+    final int sendFontPx = (sendR * 0.90).round().clamp(19, 30);
     _canvas.font = '${sendFontPx}px Arial, sans-serif';
     _canvas.textAlign = "center";
     _canvas.textBaseline = "middle";
@@ -691,7 +693,7 @@ class MobileControls {
     _canvas.lineWidth = _emojiWheelOpen ? 2.6 : 1.8;
     _canvas.stroke();
 
-    final int pickFontPx = (pickR * 0.85).round().clamp(22, 34);
+    final int pickFontPx = (pickR * 0.85).round().clamp(18, 27);
     _canvas.font = 'bold ${pickFontPx}px Arial, sans-serif';
     _canvas.textAlign = "center";
     _canvas.textBaseline = "middle";
@@ -732,7 +734,7 @@ class MobileControls {
         _canvas.stroke();
       }
 
-      _canvas.font = '26px Arial, sans-serif';
+      _canvas.font = '21px Arial, sans-serif';
       _canvas.textAlign = "center";
       _canvas.textBaseline = "middle";
       _canvas.fillStyle = "#ffffff".toJS;
@@ -800,7 +802,8 @@ class MobileControls {
       } else if (hitButton == SOUND_BUTTON) {
         sounds.soundEnabled = !sounds.soundEnabled;
         log.info("Sound enabled ${sounds.soundEnabled}");
-      } else if (hitButton == DEBUG_BUTTON) {
+      } else if (hitButton == DEBUG_BUTTON &&
+          _configParams.getBool(ConfigParam.SANDBOX)) {
         _localKeyState.debug = !_localKeyState.debug;
       } else if (hitButton == EMOJI_SEND_BUTTON) {
         _triggerSendEmoji();

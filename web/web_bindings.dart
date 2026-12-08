@@ -431,7 +431,8 @@ class RtcConnectionFactory extends ConnectionFactory {
       wrapper.setIceConnectionState(connection.iceConnectionState);
       if (connection.iceConnectionState == "checking") {
         // Do nothing...
-      } else if (connection.iceConnectionState == "connected") {
+      } else if (connection.iceConnectionState == "connected" ||
+          connection.iceConnectionState == "completed") {
         wrapper.open();
       } else if (connection.iceConnectionState == 'closed') {
         wrapper.close("ICE closed!");
@@ -449,13 +450,21 @@ class RtcConnectionFactory extends ConnectionFactory {
     }.toJS;
   }
 
-  handleGotAnswer(dynamic connection,  WebRtcDanceProto proto) {
+  handleGotAnswer(dynamic connection, WebRtcDanceProto proto) {
     RTCPeerConnection rtcPeerConnection = connection as RTCPeerConnection;
-    RTCSessionDescriptionInit init = RTCSessionDescriptionInit(type: proto.sdpType, sdp:proto.sdp);
-    rtcPeerConnection.setRemoteDescription(init).toDart.then((_){
+    if (rtcPeerConnection.signalingState != 'have-local-offer') {
+      log.info(
+          "Ignoring duplicate/stale answer in signalingState=${rtcPeerConnection.signalingState}");
+      return;
+    }
+    RTCSessionDescriptionInit init =
+        RTCSessionDescriptionInit(type: proto.sdpType, sdp: proto.sdp);
+    rtcPeerConnection.setRemoteDescription(init).toDart.then((_) {
       for (String candidate in proto.candidates) {
         _addIceCandidateReceived(connection, candidate);
       }
+    }).catchError((Object e) {
+      log.warning("Failed to apply remote answer: $e");
     });
   }
 

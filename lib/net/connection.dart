@@ -78,16 +78,29 @@ class ConnectionWrapper {
   bool get usesTurn => _usesTurn || forceTurnRelayOnly;
   String get iceConnectionState => _iceConnectionState;
 
+  /// Returns true when WebRTC ICE is in a connected state (`connected` or `completed`).
+  bool get webRtcConnected =>
+      _iceConnectionState == 'connected' || _iceConnectionState == 'completed';
+
   void markAsOfferer() {
     _isOfferer = true;
   }
 
   void setIceConnectionState(String state) {
+    final bool wasConnected = webRtcConnected;
     if (_iceConnectionState != state) {
       log.info(
           "ICE state for $id: $_iceConnectionState -> $state (usesTurn=$_usesTurn, relay=${negotiator.turnCandidateGathered})");
     }
     _iceConnectionState = state;
+    if (!wasConnected &&
+        webRtcConnected &&
+        (_iceRestartVisualStep > 0 ||
+            _network.hasNetworkProblem() ||
+            isProblematicFramesBehind())) {
+      setIceRestartVisualStep(3);
+      _iceConnectedFlareAt = _clock.now();
+    }
   }
 
   bool _initialPingSent = false;
@@ -97,12 +110,21 @@ class ConnectionWrapper {
   bool _twoPeerIceRestartAttempted = false;
   int _iceRestartVisualStep = 0;
   DateTime? _iceRestartStepChangedAt;
+  DateTime? _iceConnectedFlareAt;
+  static const double ICE_SEALED_FLARE_SECONDS = 0.30;
   bool get twoPeerIceRestartAttempted => _twoPeerIceRestartAttempted;
   int get iceRestartVisualStep => _iceRestartVisualStep;
   double get iceRestartStepElapsedSeconds => _iceRestartStepChangedAt == null
       ? 1.0
       : _clock.now().difference(_iceRestartStepChangedAt!).inMilliseconds /
           1000.0;
+  double? get iceConnectedFlareElapsedSeconds => _iceConnectedFlareAt == null
+      ? null
+      : _clock.now().difference(_iceConnectedFlareAt!).inMilliseconds / 1000.0;
+  bool get hasActiveIceSealedFlare {
+    final double? elapsed = iceConnectedFlareElapsedSeconds;
+    return elapsed != null && elapsed >= 0.0 && elapsed < ICE_SEALED_FLARE_SECONDS;
+  }
   void setIceRestartVisualStep(int step) {
     final int clamped = step.clamp(0, 3);
     // Keep completed steps locked in place until recovery resets to 0.
@@ -112,10 +134,18 @@ class ConnectionWrapper {
     if (_iceRestartVisualStep != clamped) {
       _iceRestartVisualStep = clamped;
       _iceRestartStepChangedAt = clamped > 0 ? _clock.now() : null;
+      if (clamped == 0) {
+        _iceConnectedFlareAt = null;
+      }
     }
   }
   void markTwoPeerIceRestartAttempted() {
     _twoPeerIceRestartAttempted = true;
+  }
+
+  void resetIceRestartState() {
+    _twoPeerIceRestartAttempted = false;
+    setIceRestartVisualStep(0);
   }
 
   /// Bumps receive timestamps when signaling messages arrive for this
@@ -169,6 +199,10 @@ class ConnectionWrapper {
   int currentKeyFrame() => _connectionFrameHandler.currentKeyFrame();
 
   int recipientFramesBehind() => (_connectionFrameHandler.currentFrame() - lastDeliveredFrame);
+  int frameLagMillis() =>
+      ((recipientFramesBehind() * 1000) /
+              _connectionFrameHandler.currentFrameRate())
+          .round();
   int problematicFramesBehindThreshold() =>
       max(1, (_connectionFrameHandler.currentFrameRate() * PROBLEMATIC_LAG_SECONDS).round());
   int twoPeerIceRestartThreshold() => problematicFramesBehindThreshold() * 2;
@@ -360,8 +394,11 @@ class ConnectionWrapper {
     _lastDataReceiveTime = now;
     _connectionStats.lastReceiveTime = now;
     _twoPeerIceRestartAttempted = false;
-    // Keep all 3 snakes frozen until the network problem clears and ping returns.
-    if (!isProblematicFramesBehind() && !_network.hasNetworkProblem()) {
+    // Keep all 3 snakes frozen until the network problem clears and any
+    // 300ms "connection sealed" flare finishes.
+    if (!isProblematicFramesBehind() &&
+        !_network.hasNetworkProblem() &&
+        !hasActiveIceSealedFlare) {
       setIceRestartVisualStep(0);
     }
     Uint8List list = rawData.asUint8List();
@@ -439,9 +476,10 @@ class ConnectionWrapper {
       log.fine("not handling data ${dataMap}, handshake not received.");
       if (_network.getGameState().isInGame(_network.peer.id!) &&
           !_network.isCommander()) {
-        // TODO figure out why this hack is needed...
-        log.warning(
-            "This is odd since connections is in the gamestate. Overriding!");
+        // Expected for client-to-client mesh links (which never exchange
+        // CommanderGameReply) or after commander role transfer while in-game.
+        log.info(
+            "Connection $id not handshaken while already in gamestate; marking handshake received.");
         _handshakeReceived = true;
       } else {
         return;

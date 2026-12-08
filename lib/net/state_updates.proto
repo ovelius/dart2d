@@ -279,9 +279,15 @@ message ParticleEffects {
   optional Vec2Proto follow_offset = 11;
 }
 
+// Per-peer connection health snapshot reported in ClientStatusData and GameState.
 message ConnectionInfoProto {
+  // Remote peer's connection/Signaling ID.
   optional string id = 1;
+  // Measured round-trip ping latency to this peer in milliseconds.
   optional int32 latency_millis = 2;
+  // Estimated lag behind this peer in milliseconds, computed from unacknowledged
+  // frames: ((currentFrame - lastDeliveredFrame) * 1000 / currentFrameRate).
+  optional int32 frame_lag_millis = 3;
 }
 
 message SpriteUpdate {

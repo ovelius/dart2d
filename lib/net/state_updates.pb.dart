@@ -2171,6 +2171,7 @@ class ConnectionInfoProto extends $pb.GeneratedMessage {
   factory ConnectionInfoProto({
     $core.String? id,
     $core.int? latencyMillis,
+    $core.int? frameLagMillis,
   }) {
     final $result = create();
     if (id != null) {
@@ -2178,6 +2179,9 @@ class ConnectionInfoProto extends $pb.GeneratedMessage {
     }
     if (latencyMillis != null) {
       $result.latencyMillis = latencyMillis;
+    }
+    if (frameLagMillis != null) {
+      $result.frameLagMillis = frameLagMillis;
     }
     return $result;
   }
@@ -2188,6 +2192,7 @@ class ConnectionInfoProto extends $pb.GeneratedMessage {
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ConnectionInfoProto', package: const $pb.PackageName(_omitMessageNames ? '' : 'dart2d_proto'), createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'id')
     ..a<$core.int>(2, _omitFieldNames ? '' : 'latencyMillis', $pb.PbFieldType.O3)
+    ..a<$core.int>(3, _omitFieldNames ? '' : 'frameLagMillis', $pb.PbFieldType.O3)
     ..hasRequiredFields = false
   ;
 
@@ -2229,6 +2234,15 @@ class ConnectionInfoProto extends $pb.GeneratedMessage {
   $core.bool hasLatencyMillis() => $_has(1);
   @$pb.TagNumber(2)
   void clearLatencyMillis() => clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get frameLagMillis => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set frameLagMillis($core.int v) { $_setSignedInt32(2, v); }
+  @$pb.TagNumber(3)
+  $core.bool hasFrameLagMillis() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFrameLagMillis() => clearField(3);
 }
 
 class SpriteUpdate extends $pb.GeneratedMessage {

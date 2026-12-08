@@ -3417,5 +3417,168 @@ void main() {
       expect(peerB.connections.containsKey('p3'), isFalse);
       expect(peerB.connections.containsKey('p4'), isFalse);
     });
+
+    test('Multi-peer all-connections-stalled restarts ICE on commander only via signaling',
+        () async {
+      var worldA = await createTestWorld('a');
+      var worldB = await createTestWorld('b');
+      var worldC = await createTestWorld('c');
+      worldA.startAsServer('nameA');
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.connectTo('a', 'nameC');
+      worldC.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 20; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      final ConnectionWrapper connBA = worldB.network().peer.connections['a']!;
+      final ConnectionWrapper connBC = worldB.network().peer.connections['c']!;
+      expect(connBA.isValidGameConnection(), isTrue);
+      expect(connBC.isValidGameConnection(), isTrue);
+
+      // Disconnect signaling on B and stall ALL of B's connections (both A and C).
+      worldB.network().peer.disconnect();
+      for (int i = 0; i < connBA.twoPeerIceRestartThreshold(); i++) {
+        connBA.tick(KEY_FRAME_DEFAULT / 5, []);
+        connBC.tick(KEY_FRAME_DEFAULT / 5, []);
+      }
+      worldB.network().frame(KEY_FRAME_DEFAULT / 5, []);
+      expect(worldB.network().peer.connectedToServer(), isTrue);
+      expect(connBA.twoPeerIceRestartAttempted, isFalse);
+
+      // Next frame restarts ICE on commander 'a' only (not 'c'), even with >1 peer.
+      worldB.network().frame(KEY_FRAME_DEFAULT / 5, []);
+      expect(connBA.twoPeerIceRestartAttempted, isTrue);
+      expect(connBA.usesTurn, isTrue);
+      expect(connBC.twoPeerIceRestartAttempted, isFalse);
+      expect(connBC.usesTurn, isFalse);
+    });
+
+    test('Signaling reconnect failure during stall shows Network failure and continues solo',
+        () async {
+      expectWarningContaining("Not responding");
+      var worldA = await createTestWorld('a');
+      var worldB = await createTestWorld('b');
+      worldA.startAsServer('nameA');
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 15; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+      final ConnectionWrapper serverConn = worldB.network().getServerConnection()!;
+      expect(worldB.network().isCommander(), isFalse);
+
+      // Stall B and simulate signaling error so reconnect cannot succeed.
+      worldB.network().peer.disconnect();
+      worldB.network().peer.error(null, 'signaling down');
+      for (int i = 0; i < serverConn.twoPeerIceRestartThreshold(); i++) {
+        serverConn.tick(KEY_FRAME_DEFAULT / 5, []);
+      }
+      worldB.network().frame(KEY_FRAME_DEFAULT / 5, []);
+
+      expect(worldB.network().isCommander(), isTrue);
+      expect(worldB.network().safeActiveConnections(), isEmpty);
+      expect(
+          worldB.hudMessages.messages
+              .any((m) => m.message == 'Network failure'),
+          isTrue);
+    });
+
+    test('Graceful commander switch during ICE restart clears old commander visual step',
+        () async {
+      var worldA = await createTestWorld('a');
+      var worldB = await createTestWorld('b');
+      var worldC = await createTestWorld('c');
+      worldA.startAsServer('nameA');
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.connectTo('a', 'nameC');
+      worldC.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 20; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      final ConnectionWrapper connBA = worldB.network().peer.connections['a']!;
+      connBA.setIceRestartVisualStep(2);
+      connBA.markTwoPeerIceRestartAttempted();
+      worldB.network().frame(KEY_FRAME_DEFAULT / 5, []);
+      expect(connBA.iceRestartVisualStep, equals(2));
+
+      // Commander gracefully transfers to 'c'.
+      worldB.network().gameState.gameStateProto.actingCommanderId = 'c';
+      worldB.network().frame(KEY_FRAME_DEFAULT / 5, []);
+      expect(connBA.iceRestartVisualStep, equals(0));
+      expect(connBA.twoPeerIceRestartAttempted, isFalse);
+    });
+
+    test('Commander prunes kept disconnected player once last bridge peer also drops',
+        () async {
+      var worldA = await createTestWorld('a');
+      var worldB = await createTestWorld('b');
+      var worldC = await createTestWorld('c');
+      worldA.startAsServer('nameA');
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.connectTo('a', 'nameC');
+      worldC.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 20; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+      expect(worldA.network().gameState.playerInfoList(), hasLength(3));
+
+      // Drop 'b' on 'a' first: kept in GameState because 'c' still reaches 'b'.
+      worldA.network().peer.connections['b']!.close('Not responding', sendGoodbye: false);
+      worldA.network().peer.removeClosedConnection('b');
+      expect(worldA.network().gameState.isInGame('b'), isTrue);
+
+      // Now drop 'c' (the last bridge peer): 'b' must also be pruned from GameState!
+      worldA.network().peer.connections['c']!.close('Not responding', sendGoodbye: false);
+      worldA.network().peer.removeClosedConnection('c');
+      expect(worldA.network().gameState.isInGame('c'), isFalse);
+      expect(worldA.network().gameState.isInGame('b'), isFalse);
+      expect(worldA.network().gameState.playerInfoList(), hasLength(1));
+    });
+
+    test('Client urgently broadcasts frameLagMillis to working peers when crossing 1.5s threshold',
+        () async {
+      var worldA = await createTestWorld('a');
+      var worldB = await createTestWorld('b');
+      var worldC = await createTestWorld('c');
+      worldA.startAsServer('nameA');
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.connectTo('a', 'nameC');
+      worldC.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 20; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      final ConnectionWrapper connBA = worldB.network().peer.connections['a']!;
+      // Advance connBA past the 1.5s problematic threshold while B <-> C stays healthy.
+      for (int i = 0; i < connBA.problematicFramesBehindThreshold(); i++) {
+        connBA.tick(KEY_FRAME_DEFAULT / 5, []);
+      }
+      expect(connBA.isProblematicFramesBehind(), isTrue);
+      expect(connBA.frameLagMillis(), greaterThanOrEqualTo(1500));
+
+      // B's frame immediately broadcasts ClientStatusData to working peer C.
+      worldB.network().frame(KEY_FRAME_DEFAULT / 5, []);
+      final PlayerInfoProto? bInfoOnC =
+          worldC.network().gameState.playerInfoByConnectionId('b');
+      expect(bInfoOnC, isNotNull);
+      final ConnectionInfoProto aFromBOnC =
+          bInfoOnC!.connectionInfo.firstWhere((c) => c.id == 'a');
+      expect(aFromBOnC.frameLagMillis, greaterThanOrEqualTo(1500));
+    });
   });
 }

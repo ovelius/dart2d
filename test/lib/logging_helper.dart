@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'package:logging/logging.dart' show Logger, Level, LogRecord;
 
 Map<Level, List<String>> _logged = {};
 List<String> _expected = [];
 bool throwIfLoggingUnexpected = true;
+StreamSubscription<LogRecord>? _logSubscription;
 
 logOutputForTest() {
+  _logSubscription?.cancel();
   _logged.clear();
   _expected.clear();
   Logger.root.level = Level.ALL;
-  Logger.root.onRecord.listen((LogRecord rec) {
+  _logSubscription = Logger.root.onRecord.listen((LogRecord rec) {
     String msg = '${rec.loggerName}: ${rec.level.name}: ${rec.time}: ${rec.message}';
     bool expectedWarning = false;
     if (rec.level >= Level.WARNING) {

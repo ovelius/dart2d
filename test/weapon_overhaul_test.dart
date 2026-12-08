@@ -1494,6 +1494,50 @@ void main() {
       droplets.first.draw(scratch.context2D, false);
     });
 
+    test('BluebottleProjectile ignores owner contact and swells angry before exploding on enemy contact', () async {
+      final WormWorld worldA = await createTestWorld('bb4a');
+      final WormWorld worldB = await createTestWorld('bb4b');
+      worldA.startAsServer('owner');
+      worldB.connectTo('bb4a', 'enemy');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 20; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      final LocalPlayerSprite owner = worldA.playerSprite!;
+      final LocalPlayerSprite enemy =
+          worldA.spriteIndex[worldB.playerSprite!.networkId!] as LocalPlayerSprite;
+      final BluebottleProjectile bb =
+          BluebottleProjectile.createWithOwner(worldA, owner, owner.gun);
+      bb.position = new Vec2(250.0, 200.0);
+      worldA.addSprite(bb);
+
+      // Owner contact does not trigger.
+      bb.collide(owner, null, null);
+      expect(bb.triggered, isFalse);
+      expect(bb.remove, isFalse);
+
+      // Non-friendly player contact triggers angry swell-up fuse.
+      enemy.setCenter(bb.centerPoint().add(new Vec2(10.0, 0.0)));
+      bb.collide(enemy, null, null);
+      expect(bb.triggered, isTrue);
+      expect(bb.remove, isFalse);
+
+      // Mid-fuse: swells up and renders angry eyes cleanly.
+      bb.frame(BluebottleProjectile.TRIGGER_FUSE * 0.5, 1);
+      expect(bb.activationProgress, greaterThan(0.4));
+      expect(bb.remove, isFalse);
+      final HTMLCanvasElement scratch = HTMLCanvasElement()
+        ..width = 400
+        ..height = 400;
+      bb.draw(scratch.context2D, false);
+
+      // Completing the fuse detonates.
+      bb.frame(BluebottleProjectile.TRIGGER_FUSE * 0.6, 2);
+      expect(bb.remove, isTrue);
+    });
+
     test('Global explosion damage falloff deals at least 1/3 damage at half radius', () async {
       final WormWorld world = await createTestWorld('fall1');
       world.startAsServer('name1');
