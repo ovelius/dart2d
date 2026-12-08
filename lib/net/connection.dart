@@ -833,15 +833,35 @@ class ConnectionWrapper {
     return !isClosedConnection() && this._handshakeReceived;
   }
 
+  // EMA smoothing factor for RTT samples (collected ~every 50 frames / 2.5-5s
+  // via WebRTC stats, plus occasional pongs). Alpha=0.25 gives a ~4-sample
+  // time constant (~10-20s): damps single-sample jitter spikes to 25% so
+  // projectile fast-forwarding stays stable, while still adapting within
+  // a few samples after a real route change (e.g., ICE restart / TURN switch).
+  static const double LATENCY_EMA_ALPHA = 0.25;
+  bool _hasLatencySample = false;
+  double _emaLatencyMillis = 0.0;
+
   void sampleLatency(Duration latency) {
     if (latency.inMilliseconds < 0) {
       log.warning("None positive latency of $latency ignored");
       return;
     }
-    this._connectionStats.latency = latency;
+    if (!_hasLatencySample) {
+      _hasLatencySample = true;
+      _emaLatencyMillis = latency.inMilliseconds.toDouble();
+    } else {
+      _emaLatencyMillis = _emaLatencyMillis * (1.0 - LATENCY_EMA_ALPHA) +
+          latency.inMilliseconds * LATENCY_EMA_ALPHA;
+    }
+    this._connectionStats.latency =
+        Duration(milliseconds: _emaLatencyMillis.round());
   }
 
   Duration expectedLatency() => _connectionStats.latency;
+  Duration oneWayDelay() => _hasLatencySample
+      ? Duration(milliseconds: (_emaLatencyMillis * 0.5).round())
+      : Duration.zero;
   String get localCandidateType => _connectionStats.localCandidateType;
   String get remoteCandidateType => _connectionStats.remoteCandidateType;
   /// Returns true if either leg uses a TURN relay candidate.

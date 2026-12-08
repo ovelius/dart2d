@@ -773,4 +773,18 @@ void main() {
     fakeClock.testTime = fakeClock.testTime.add(const Duration(milliseconds: 160));
     expect(connection.hasActiveIceSealedFlare, isFalse);
   });
+
+  test('sampleLatency_computesExponentialMovingAverageAndOneWayDelay', () {
+    expect(connection.oneWayDelay(), equals(Duration.zero));
+
+    // First sample initializes EMA directly without bias from initial 6000ms default.
+    connection.sampleLatency(const Duration(milliseconds: 200));
+    expect(connection.expectedLatency(), equals(const Duration(milliseconds: 200)));
+    expect(connection.oneWayDelay(), equals(const Duration(milliseconds: 100)));
+
+    // Subsequent samples apply EMA (alpha = 0.25): 200*0.75 + 100*0.25 = 175ms.
+    connection.sampleLatency(const Duration(milliseconds: 100));
+    expect(connection.expectedLatency(), equals(const Duration(milliseconds: 175)));
+    expect(connection.oneWayDelay(), equals(const Duration(milliseconds: 88)));
+  });
 }

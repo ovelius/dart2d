@@ -3642,6 +3642,21 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
           as Duration);
 
   @override
+  Duration oneWayDelay() =>
+      (super.noSuchMethod(
+            Invocation.method(#oneWayDelay, []),
+            returnValue: _FakeDuration_28(
+              this,
+              Invocation.method(#oneWayDelay, []),
+            ),
+            returnValueForMissingStub: _FakeDuration_28(
+              this,
+              Invocation.method(#oneWayDelay, []),
+            ),
+          )
+          as Duration);
+
+  @override
   _i11.ReliableHelper reliableHelper() =>
       (super.noSuchMethod(
             Invocation.method(#reliableHelper, []),
