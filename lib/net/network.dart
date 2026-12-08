@@ -1080,7 +1080,19 @@ class Network {
         final bool allConnectionsStalled = active.isNotEmpty &&
             active.values
                 .every((ConnectionWrapper c) => c.isProblematicFramesBehind());
-        if (allConnectionsStalled &&
+        final bool commanderStalledForAllPeers =
+            allPeersReportCommanderLagging(serverConnection.id, active);
+        // Single-initiator ICE restart rule (clients only, never commander):
+        // Trigger against serverConnection once we are >= 2x lag (3.0s) AND
+        // either:
+        //   1) allConnectionsStalled: every link on this peer stalled (this
+        //      peer likely changed/lost its own network), or
+        //   2) commanderStalledForAllPeers: we still have healthy peers, and
+        //      every healthy peer also reports frameLagMillis >= 1500ms for the
+        //      commander via urgent ClientStatusData (commander changed network).
+        // If another peer still reaches the commander cleanly, skip ICE
+        // restart so that healthy peer can continue relaying.
+        if ((allConnectionsStalled || commanderStalledForAllPeers) &&
             serverConnection.isValidGameConnection() &&
             commanderFramesBehind >=
                 serverConnection.twoPeerIceRestartThreshold()) {
@@ -1088,7 +1100,12 @@ class Network {
             if (peer.getLastError() != null ||
                 _signalingReconnectWaitSeconds >=
                     SIGNALING_RECONNECT_TIMEOUT_SECONDS) {
-              _fallbackToSoloOnNetworkFailure();
+              // Only fall back to solo "Network failure" if all connections
+              // stalled; if healthy peers remain, let commander time out and
+              // elect a new commander among surviving peers instead.
+              if (allConnectionsStalled) {
+                _fallbackToSoloOnNetworkFailure();
+              }
             } else {
               if (_signalingReconnectWaitSeconds == 0.0) {
                 peer.reconnect();
@@ -1523,6 +1540,34 @@ class Network {
         ..frameLagMillis = c.frameLagMillis());
     }
     return clientStatusData;
+  }
+
+  /// Returns true when at least one non-stalled peer exists in [active] and
+  /// every such peer reports [commanderId] with `frameLagMillis >= 1500ms`
+  /// (indicating the commander itself is stalled for everyone, not just us).
+  bool allPeersReportCommanderLagging(
+      String commanderId, Map<String, ConnectionWrapper> active) {
+    final int thresholdMs =
+        (ConnectionWrapper.PROBLEMATIC_LAG_SECONDS * 1000).round();
+    bool hasHealthyPeer = false;
+    for (final ConnectionWrapper c in active.values) {
+      if (c.id == commanderId ||
+          !c.isValidGameConnection() ||
+          c.isProblematicFramesBehind()) {
+        continue;
+      }
+      hasHealthyPeer = true;
+      final PlayerInfoProto? peerInfo = gameState.playerInfoByConnectionId(c.id);
+      if (peerInfo == null) {
+        return false;
+      }
+      final int idx =
+          peerInfo.connectionInfo.indexWhere((info) => info.id == commanderId);
+      if (idx == -1 || peerInfo.connectionInfo[idx].frameLagMillis < thresholdMs) {
+        return false;
+      }
+    }
+    return hasHealthyPeer;
   }
 
   Set<String> _currentProblematicConnectionIds() => <String>{

@@ -118,11 +118,23 @@ class PeerWrapper {
     } else {
       // 2. Otherwise pick any active bridge peer that reaches dst (lowering
       //    signaling server traffic and healing C<->B via A even offline).
+      final int thresholdMs =
+          (ConnectionWrapper.PROBLEMATIC_LAG_SECONDS * 1000).round();
       for (final ConnectionWrapper c in connections.values) {
         if (c.id == dst ||
             !c.isActiveConnection() ||
             c.isClosedConnection() ||
             c.isProblematicFramesBehind()) {
+          continue;
+        }
+        // Skip bridge peer if it has already reported dst as lagging (>= 1.5s)
+        // so ICE_RESTART_OFFER routes via signaling rather than a stalled path.
+        final PlayerInfoProto? bridgeInfo =
+            _network.gameState.playerInfoByConnectionId(c.id);
+        final bool bridgeSeesDstLagging = bridgeInfo != null &&
+            bridgeInfo.connectionInfo.any(
+                (info) => info.id == dst && info.frameLagMillis >= thresholdMs);
+        if (bridgeSeesDstLagging) {
           continue;
         }
         if (_network.getGameState().isConnected(c.id, dst)) {

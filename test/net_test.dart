@@ -3580,5 +3580,45 @@ void main() {
           bInfoOnC!.connectionInfo.firstWhere((c) => c.id == 'a');
       expect(aFromBOnC.frameLagMillis, greaterThanOrEqualTo(1500));
     });
+
+    test('Healthy clients both ICE-restart commander when all peers report commander lagging',
+        () async {
+      var worldA = await createTestWorld('a');
+      var worldB = await createTestWorld('b');
+      var worldC = await createTestWorld('c');
+      worldA.startAsServer('nameA');
+      worldB.connectTo('a', 'nameB');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      worldC.connectTo('a', 'nameC');
+      worldC.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 20; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      final ConnectionWrapper connBA = worldB.network().peer.connections['a']!;
+      final ConnectionWrapper connCA = worldC.network().peer.connections['a']!;
+
+      // First only B's link to A stalls while C -> A is healthy: B must NOT ICE-restart.
+      for (int i = 0; i < connBA.twoPeerIceRestartThreshold(); i++) {
+        connBA.tick(KEY_FRAME_DEFAULT / 5, []);
+      }
+      worldB.network().frame(KEY_FRAME_DEFAULT / 5, []);
+      expect(connBA.twoPeerIceRestartAttempted, isFalse);
+
+      // Now C's link to A also stalls (commander A changed network; B <-> C stays healthy).
+      for (int i = 0; i < connCA.twoPeerIceRestartThreshold(); i++) {
+        connCA.tick(KEY_FRAME_DEFAULT / 5, []);
+      }
+      // C urgently broadcasts A's lag to B; B sees C also reports A lagging.
+      worldC.network().frame(KEY_FRAME_DEFAULT / 5, []);
+      worldB.network().frame(KEY_FRAME_DEFAULT / 5, []);
+
+      expect(connBA.twoPeerIceRestartAttempted, isTrue);
+      expect(connBA.usesTurn, isTrue);
+      expect(connCA.twoPeerIceRestartAttempted, isTrue);
+      expect(connCA.usesTurn, isTrue);
+    });
   });
 }

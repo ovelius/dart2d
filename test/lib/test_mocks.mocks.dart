@@ -1270,6 +1270,21 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
   );
 
   @override
+  bool allPeersReportCommanderLagging(
+    String? commanderId,
+    Map<String, _i9.ConnectionWrapper>? active,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#allPeersReportCommanderLagging, [
+              commanderId,
+              active,
+            ]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   double governedSelfFpsForNetwork() =>
       (super.noSuchMethod(
             Invocation.method(#governedSelfFpsForNetwork, []),
