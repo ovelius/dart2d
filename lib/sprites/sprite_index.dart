@@ -263,6 +263,17 @@ class SpriteIndex {
     return candidate;
   }
 
+  int get waitingSpriteCount => _waitingSprites.length;
+
+  List<Sprite> waitingSpritesFrom(int startIndex) {
+    if (startIndex >= _waitingSprites.length) {
+      return const <Sprite>[];
+    }
+    return List<Sprite>.from(_waitingSprites.sublist(startIndex));
+  }
+
+  bool removeWaitingSprite(Sprite sprite) => _waitingSprites.remove(sprite);
+
   /**
    * Put the sprite in queue to be added.
    * The networkId of the sprite might be left empty, which means the sprite

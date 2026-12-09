@@ -1,5 +1,6 @@
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/connection.dart';
+import 'package:dart2d/net/negotiator.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:test/test.dart';
@@ -520,5 +521,54 @@ void main() {
       verify(selector.stillFindingGame = false).called(1);
       verifyNever(selector.stillFindingGame = true);
     });
+
+    test('FINDING_SERVER shows WebRTC/waiting status until a connection is actually open', () {
+      localStorage['playerName'] = 'testPlayer';
+      when(mockImageIndex.playerResourcesLoaded()).thenReturn(true);
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(true);
+      when(mockPeerWrapper.getLastError()).thenReturn(null);
+      when(mockPeerWrapper.connectedToServer()).thenReturn(true);
+      when(mockPeerWrapper.hasReceivedActiveIds()).thenReturn(true);
+      when(mockPeerWrapper.connectionsExhausted()).thenReturn(true);
+      when(mockNetwork.hasOpenConnection()).thenReturn(false);
+      when(mockNetwork.findActiveGameConnection()).thenReturn(false);
+      when(mockPeerWrapper.activeIds).thenReturn(['a', 'b']);
+
+      // 0 connections: waiting for peers instead of "Finding game to join... 0/0".
+      when(mockPeerWrapper.connections).thenReturn({});
+      tickAndAssertState(LoaderState.FINDING_SERVER);
+      expect(loader.currentMessage(), equals('Waiting for peers to connect...'));
+
+      // Pending (half-open) connection: show WebRTC ICE status, not "0/1".
+      final MockConnectionWrapper pendingConn = MockConnectionWrapper();
+      when(pendingConn.isClosedConnection()).thenReturn(false);
+      when(pendingConn.closed).thenReturn(false);
+      when(pendingConn.isActiveConnection()).thenReturn(false);
+      when(pendingConn.iceConnectionState).thenReturn('checking');
+      when(pendingConn.usesTurn).thenReturn(false);
+      when(pendingConn.isOfferer).thenReturn(true);
+      when(pendingConn.negotiator).thenReturn(_TestNegotiator());
+      when(mockPeerWrapper.connections).thenReturn({'a': pendingConn});
+
+      tickAndAssertState(LoaderState.FINDING_SERVER);
+      expect(loader.currentMessage(), contains('ICE checking P2P tunnels'));
+      expect(loader.currentMessage(), isNot(contains('Finding game to join')));
+
+      // Once at least one connection is open, count only open connections.
+      final MockConnectionWrapper openConn = MockConnectionWrapper();
+      when(openConn.isClosedConnection()).thenReturn(false);
+      when(openConn.isActiveConnection()).thenReturn(true);
+      when(openConn.initialPongReceived()).thenReturn(false);
+      when(mockPeerWrapper.connections)
+          .thenReturn({'a': pendingConn, 'c': openConn});
+
+      tickAndAssertState(LoaderState.FINDING_SERVER);
+      expect(loader.currentMessage(), equals('Finding game to join... 0/1'));
+    });
   });
+}
+
+class _TestNegotiator extends Fake implements Negotiator {
+  @override
+  IceState get iceState => IceState.GATHERING;
 }

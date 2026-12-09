@@ -32,7 +32,14 @@ class Weapon {
       if (untilNextFire <= 0) {
         untilNextFire = fireDelay;
         shotsLeft--;
+        final int pendingStart =
+            weaponState.world.spriteIndex.waitingSpriteCount;
         fire(weaponState);
+        final double ffSeconds =
+            weaponState.world.fastForwardSecondsForPlayer(weaponState.owner);
+        if (ffSeconds > 0.0) {
+          weaponState.world.fastForwardPendingSprites(pendingStart, ffSeconds);
+        }
         if (shotsLeft <= 0) {
           if (isMysteryWeapon && !weaponState.isSandboxMode) {
             unlocked = false;

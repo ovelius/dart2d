@@ -75,7 +75,6 @@ class PeerWrapper {
     if (this.id == null) {
       throw "Can't create connection until ID is assigned!";
     }
-    _gaReporter.reportEvent("connection_created", "Connection");
     ConnectionWrapper? existingConnection = connections[id];
     if (existingConnection != null) {
       log.warning("Already a connection to ${id}!");
@@ -341,7 +340,6 @@ class PeerWrapper {
    * Callback for a peer connecting to us.
    */
   ConnectionWrapper _createWrapper(String otherPeerId) {
-    _gaReporter.reportEvent("connection_received", "Connection");
     log.info("Got connection from ${otherPeerId}");
     _hudMessages.display("Got connection from ${otherPeerId}");
     if (connections.containsKey(otherPeerId)) {
@@ -502,13 +500,15 @@ class PeerWrapper {
       reconnect();
     }
     // Connection was never open, blacklist the id.
+    final String closeContext =
+        "ice=${wrapper?.iceConnectionState ?? 'unknown'}|turn=${wrapper?.usesTurn ?? false}";
     if (wrapper != null && !wrapper.wasOpen()) {
       _blackListedIds.add(id);
       _closedConnectionPeers.add(id);
-      _gaReporter.reportEvent("closed_never_open", "Connection");
+      _gaReporter.reportEvent("closed_never_open", "Connection", 1, closeContext);
     } else {
       _closedConnectionPeers.add(id);
-      _gaReporter.reportEvent("closed_after_open", "Connection");
+      _gaReporter.reportEvent("closed_after_open", "Connection", 1, closeContext);
     }
     // Close the underlying WebRTC connection.
     try {

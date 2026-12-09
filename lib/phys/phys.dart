@@ -28,19 +28,19 @@ bool collision(MovingSprite sprite1, MovingSprite sprite2, double duration) {
       vel1.x - vel2.x,
       vel1.y - vel2.y);
   
+  final double criticalDistance = sprite1.getRadius() + sprite2.getRadius();
   double deltaVSum = deltaVelocity.sum();
-  deltaVSum *= deltaVSum; 
-  if(deltaVSum < MIN)
-    return false;
+  deltaVSum *= deltaVSum;
+  if (deltaVSum < MIN) {
+    return deltaPosition.sum() < criticalDistance;
+  }
 
-  double timeCheck = 
+  double timeCheck =
       Vec2.dotProduct(deltaPosition, deltaVelocity)
       / Vec2.dotProduct(deltaVelocity, deltaVelocity);
 
   Vec2 deltaRmin = deltaPosition - deltaVelocity.multiply(timeCheck);
   Vec2 deltaRend = deltaPosition - deltaVelocity;
-
-  double criticalDistance = sprite1.getRadius() + sprite2.getRadius();
   
   if (timeCheck < 1.0 && timeCheck > 0.0 && deltaRmin.sum() < criticalDistance) {
     return true;
@@ -109,6 +109,7 @@ class SnapshotInterpolator {
   final List<NetworkSnapshot> _snapshots = [];
   double _clock = 0.0;
   double _interpDelay = 0.065;
+  double? _lastRenderTime;
   Vec2? renderPosition;
   double? renderAngle;
 
@@ -120,6 +121,7 @@ class SnapshotInterpolator {
     if (_snapshots.isEmpty) {
       renderPosition = null;
       renderAngle = null;
+      _lastRenderTime = null;
       _snapshots.add(
           NetworkSnapshot(_clock, Vec2.copy(pos), Vec2.copy(vel), angle));
       return true;
@@ -131,6 +133,7 @@ class SnapshotInterpolator {
       _snapshots.clear();
       renderPosition = null;
       renderAngle = null;
+      _lastRenderTime = null;
       _snapshots.add(
           NetworkSnapshot(_clock, Vec2.copy(pos), Vec2.copy(vel), angle));
       return true;
@@ -166,10 +169,18 @@ class SnapshotInterpolator {
     }
     _clock += duration;
     if (_snapshots.length < 2) {
+      renderPosition = Vec2.copy(_snapshots.first.position);
+      renderAngle = _snapshots.first.angle;
       return;
     }
+    // Keep renderTime monotonic even if _interpDelay grows on jitter so
+    // interpolated sprites never snap backward.
+    double renderTime = _clock - _interpDelay;
+    if (_lastRenderTime != null && renderTime < _lastRenderTime!) {
+      renderTime = _lastRenderTime! + duration * 0.5;
+    }
+    _lastRenderTime = renderTime;
     // Step 1: Before the oldest buffered snapshot, hold at the first snapshot.
-    final double renderTime = _clock - _interpDelay;
     if (renderTime <= _snapshots.first.time) {
       renderPosition = Vec2.copy(_snapshots.first.position);
       renderAngle = _snapshots.first.angle;

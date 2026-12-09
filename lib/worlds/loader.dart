@@ -447,10 +447,7 @@ class Loader {
       setState(LoaderState.WAITING_FOR_PEER_DATA, "Connected! Checking who is online...");
       return;
     }
-    final int onlineCount = (_peerWrapper.activeIds?.length ?? 1) - 1;
-    final String peerLabel = onlineCount <= 0
-        ? "No other peers online yet"
-        : "$onlineCount ${onlineCount == 1 ? 'peer' : 'peers'} online";
+    final (int onlineCount, String peerLabel) = _onlinePeerSummary();
     if (!_network.hasOpenConnection() && !_peerWrapper.connectionsExhausted()) {
       setState(LoaderState.CONNECTING_TO_PEER,
           buildConnectingStatusMessage(onlineCount, peerLabel));
@@ -459,6 +456,14 @@ class Loader {
     if (!_imageIndex.finishedLoadingImages()) {
       _loadImagesStage(duration);
     }
+  }
+
+  (int, String) _onlinePeerSummary() {
+    final int onlineCount = (_peerWrapper.activeIds?.length ?? 1) - 1;
+    final String peerLabel = onlineCount <= 0
+        ? "No other peers online yet"
+        : "$onlineCount ${onlineCount == 1 ? 'peer' : 'peers'} online";
+    return (onlineCount, peerLabel);
   }
 
   String buildConnectingStatusMessage(int onlineCount, String peerLabel) {
@@ -554,18 +559,30 @@ class Loader {
   bool loadedAsServer() => _currentState == LoaderState.LOADED_AS_SERVER;
 
   String _findingGameStatus() {
-    int connectionCount = 0;
+    int activeCount = 0;
+    int pendingCount = 0;
     int connectionPongCount = 0;
     for (ConnectionWrapper connection in _network.peer.connections.values) {
       if (connection.isClosedConnection()) {
         continue;
       }
-      if (connection.isActiveConnection() && connection.initialPongReceived()) {
-        connectionPongCount++;
+      if (connection.isActiveConnection()) {
+        activeCount++;
+        if (connection.initialPongReceived()) {
+          connectionPongCount++;
+        }
+      } else {
+        pendingCount++;
       }
-      connectionCount++;
     }
-    return "Finding game to join... $connectionPongCount/$connectionCount";
+    if (activeCount == 0) {
+      if (pendingCount > 0) {
+        final (int onlineCount, String peerLabel) = _onlinePeerSummary();
+        return buildConnectingStatusMessage(onlineCount, peerLabel);
+      }
+      return "Waiting for peers to connect...";
+    }
+    return "Finding game to join... $connectionPongCount/$activeCount";
   }
 
   void _loaderGameStateTick([double duration = 0.01]) {

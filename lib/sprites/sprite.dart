@@ -29,6 +29,20 @@ enum NetworkType {
   REMOTE_FORWARD
 }
 
+enum MovementType {
+  /// Pure ballistic flight (velocity + gravity until impact).
+  /// Remote clients simulate directly without snapshot interpolation delay.
+  BALLISTIC,
+
+  /// Ballistic in air, but bounces or crawls unpredictably on terrain contact.
+  /// Uses snapshot interpolation on remote clients.
+  BOUNCING,
+
+  /// Player input, AI homing/steering, or commander-driven patrol motion.
+  /// Uses snapshot interpolation on remote clients.
+  DYNAMIC,
+}
+
 class Sprite {
   static const int FLAG_FULL_FRAME = 1;
   static const int FLAG_COMMANDER_DATA = 2;

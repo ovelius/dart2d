@@ -624,7 +624,7 @@ class PlayerWorldSelector {
     _syncNameBoxOverlay(false);
     String spriteName = PLAYER_SPRITES[_selectedPlayerSprite];
     _localStorage['playerSprite'] = spriteName;
-    _gaReporter.reportEvent(spriteName, "PlayerSelect");
+    _gaReporter.reportEvent("player_select", "Lobby", 1, spriteName);
     if (!_pushedWorldSelectHistory && _botName.isEmpty) {
       window.history.pushState({'view': 'world_select'}.jsify(), '');
       _pushedWorldSelectHistory = true;
@@ -671,7 +671,7 @@ class PlayerWorldSelector {
       _remoteSelectionWallTime = null;
       _remoteSelectionTickSeconds = 0.0;
       _loadSelectedWorldMap(mapFullName);
-      _gaReporter.reportEvent(theme.key, "WorldSelect");
+      _gaReporter.reportEvent("world_select", "Lobby", 1, theme.key);
       _mapTileRects = null;
 
       StateUpdate mapSelected = StateUpdate()

@@ -17,11 +17,15 @@ final Logger log = new Logger('WormWorldMain');
 
 late DateTime lastStep;
 late WormWorld world;
-late GaReporter gaReporter;
+GaReporter? gaReporter;
 
 void main() {
   configureDependencies();
-  init();
+  runZonedGuarded(init, (Object error, StackTrace stack) {
+    print('Uncaught Dart error: $error\n$stack');
+    gaReporter?.reportError('uncaught_dart', error,
+        stackTrace: stack, fatal: true);
+  });
 }
 
 bool _isIosDevice() {
@@ -72,6 +76,14 @@ void init() {
         .time}: ${rec
         .message}';
     print(msg);
+    if (rec.level >= Level.SEVERE) {
+      gaReporter?.reportError(
+        rec.loggerName,
+        rec.error ?? rec.message,
+        stackTrace: rec.stackTrace,
+        fatal: false,
+      );
+    }
   });
   document.querySelector("#sendMsg")!.onClick.listen((e) {
     var message = (document.querySelector("#chatMsg") as HTMLInputElement).value;

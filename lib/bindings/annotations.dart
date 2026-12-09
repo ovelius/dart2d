@@ -66,7 +66,53 @@ abstract class SoundFactory {
 }
 
 abstract class GaReporter {
+  static const int MAX_ERRORS_PER_SESSION = 10;
+  static const int MAX_ERROR_DESCRIPTION_CHARS = 100;
+
+  final Set<String> _reportedErrorKeys = <String>{};
+
   reportEvent(String action, [String category, int count, String label]);
+
+  /// Reports an error or uncaught exception via GA4 `exception` events,
+  /// deduplicating repeated errors and truncating to GA4's 100-char limit.
+  void reportError(String source, Object error,
+      {StackTrace? stackTrace, bool fatal = false}) {
+    if (_reportedErrorKeys.length >= MAX_ERRORS_PER_SESSION) {
+      return;
+    }
+    final String description =
+        formatErrorDescription(source, error, stackTrace: stackTrace);
+    final String key = '${fatal ? '1' : '0'}:$description';
+    if (!_reportedErrorKeys.add(key)) {
+      return;
+    }
+    reportEvent(
+      'exception',
+      fatal ? 'fatal' : 'error',
+      fatal ? 1 : 0,
+      description,
+    );
+  }
+
+  static String formatErrorDescription(String source, Object error,
+      {StackTrace? stackTrace}) {
+    final String msg = error.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+    String text = source.isEmpty ? msg : '$source: $msg';
+    if (stackTrace != null) {
+      final String firstFrame = stackTrace
+          .toString()
+          .split('\n')
+          .map((String line) => line.trim())
+          .firstWhere((String line) => line.isNotEmpty, orElse: () => '');
+      if (firstFrame.isNotEmpty && text.length + 3 < MAX_ERROR_DESCRIPTION_CHARS) {
+        text = '$text @ $firstFrame';
+      }
+    }
+    if (text.length > MAX_ERROR_DESCRIPTION_CHARS) {
+      return text.substring(0, MAX_ERROR_DESCRIPTION_CHARS);
+    }
+    return text;
+  }
 }
 
 class PeerGameInfo {

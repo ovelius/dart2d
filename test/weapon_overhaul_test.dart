@@ -1617,5 +1617,221 @@ void main() {
       expect(world.cameraShakeTrauma, equals(0.0));
       expect(world.currentCameraShakeOffset(), equals(Vec2.ZERO));
     });
+
+    test('Remote client projectile fast-forwards by clamped one-way delay on fire', () async {
+      final WormWorld worldA = await createTestWorld('ffa');
+      final WormWorld worldB = await createTestWorld('ffb');
+      worldA.startAsServer('commander');
+      worldB.connectTo('ffa', 'client');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 20; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      final LocalPlayerSprite commanderPlayer = worldA.playerSprite!;
+      final LocalPlayerSprite remotePlayer =
+          worldA.spriteIndex[worldB.playerSprite!.networkId!] as LocalPlayerSprite;
+      final ConnectionWrapper connB = worldA.network().peer.connections['ffb']!;
+
+      // Clear terrain and move commanderPlayer out of the firing line so the
+      // dart flies freely across the 88px test map during fast-forward.
+      worldA.byteWorld.clearAt(
+          new Vec2(worldA.byteWorld.width * 0.5, worldA.byteWorld.height * 0.5),
+          worldA.byteWorld.width.toDouble());
+      commanderPlayer.position = new Vec2(0.0, 0.0);
+      commanderPlayer.velocity = new Vec2(0.0, 0.0);
+      remotePlayer.position = new Vec2(0.0, 40.0);
+      remotePlayer.velocity = new Vec2(0.0, 0.0);
+      remotePlayer.angle = 0.0;
+      remotePlayer.gun.angle = 0.0;
+      worldA.frameDraw(0.001);
+      remotePlayer.position = new Vec2(0.0, 40.0);
+      remotePlayer.gun.angle = 0.0;
+      remotePlayer.gun.position = remotePlayer.centerPoint();
+
+      // Commander has 0ms fast-forward.
+      expect(worldA.fastForwardSecondsForPlayer(commanderPlayer), equals(0.0));
+
+      // First sample 8ms RTT -> 4ms one-way (< 5ms threshold) -> 0ms fast-forward.
+      connB.sampleLatency(const Duration(milliseconds: 8));
+      expect(worldA.fastForwardSecondsForPlayer(remotePlayer), equals(0.0));
+
+      // Fire with 0ms fast-forward and record baseline spawn position.
+      final WeaponState ws = remotePlayer.weaponState!;
+      ws.selectedWeaponIndex =
+          ws.weapons.indexWhere((Weapon w) => w.name == 'Dart gun');
+      final int baselineStart = worldA.spriteIndex.waitingSpriteCount;
+      ws.fire();
+      final List<Sprite> baselineSpawned =
+          worldA.spriteIndex.waitingSpritesFrom(baselineStart);
+      expect(baselineSpawned, hasLength(1));
+      final double baselineX = baselineSpawned.first.position.x;
+      worldA.spriteIndex.removeWaitingSprite(baselineSpawned.first);
+
+      // Push EMA up to ~80ms RTT -> ~40ms one-way delay (stays within 88px map).
+      for (int i = 0; i < 25; i++) {
+        connB.sampleLatency(const Duration(milliseconds: 80));
+      }
+      final double ff40 = worldA.fastForwardSecondsForPlayer(remotePlayer);
+      expect(ff40, closeTo(0.04, 0.002));
+
+      ws.getSelectedWeapon().untilNextFire = 0.0;
+      final int ffStart = worldA.spriteIndex.waitingSpriteCount;
+      ws.fire();
+      final List<DartProjectile> ffSpawned = worldA.spriteIndex
+          .waitingSpritesFrom(ffStart)
+          .whereType<DartProjectile>()
+          .toList();
+      expect(ffSpawned, hasLength(1));
+      expect(ffSpawned.first.position.x, greaterThan(baselineX + 10.0));
+
+      // High RTT (500ms -> 250ms one-way) is clamped to 100ms max.
+      for (int i = 0; i < 30; i++) {
+        connB.sampleLatency(const Duration(milliseconds: 500));
+      }
+      expect(worldA.fastForwardSecondsForPlayer(remotePlayer),
+          equals(WormWorld.MAX_PROJECTILE_FAST_FORWARD_MILLIS / 1000.0));
+    });
+
+    test('Projectile fast-forward checks collision at spawn point before advancing', () async {
+      final WormWorld worldA = await createTestWorld('ffca');
+      final WormWorld worldB = await createTestWorld('ffcb');
+      worldA.startAsServer('commander');
+      worldB.connectTo('ffca', 'client');
+      worldB.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 20; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      final LocalPlayerSprite commanderPlayer = worldA.playerSprite!;
+      final LocalPlayerSprite remotePlayer =
+          worldA.spriteIndex[worldB.playerSprite!.networkId!] as LocalPlayerSprite;
+      final ConnectionWrapper connB = worldA.network().peer.connections['ffcb']!;
+      for (int i = 0; i < 20; i++) {
+        connB.sampleLatency(const Duration(milliseconds: 160));
+      }
+
+      // Clear terrain and position commanderPlayer directly at the dart spawn point
+      // (owner.size.sum() / 2 in front of owner.centerPoint()).
+      worldA.byteWorld.clearAt(
+          new Vec2(worldA.byteWorld.width * 0.5, worldA.byteWorld.height * 0.5),
+          worldA.byteWorld.width.toDouble());
+      remotePlayer.position = new Vec2(10.0, 40.0);
+      remotePlayer.velocity = new Vec2(0.0, 0.0);
+      remotePlayer.angle = 0.0;
+      remotePlayer.gun.angle = 0.0;
+      final Vec2 dartSpawnCenter = remotePlayer
+          .centerPoint()
+          .add(new Vec2(remotePlayer.size.sum() / 2, 0.0));
+      commanderPlayer.setCenter(dartSpawnCenter);
+      commanderPlayer.velocity = new Vec2(0.0, 0.0);
+      // Sync spatial grid with updated positions.
+      worldA.frameDraw(0.001);
+      remotePlayer.position = new Vec2(10.0, 40.0);
+      remotePlayer.gun.angle = 0.0;
+      commanderPlayer.setCenter(remotePlayer
+          .centerPoint()
+          .add(new Vec2(remotePlayer.size.sum() / 2, 0.0)));
+
+      final int healthBefore = commanderPlayer.health;
+      final WeaponState ws = remotePlayer.weaponState!;
+      ws.selectedWeaponIndex =
+          ws.weapons.indexWhere((Weapon w) => w.name == 'Dart gun');
+      final int startIdx = worldA.spriteIndex.waitingSpriteCount;
+      ws.fire();
+
+      // Should hit commanderPlayer at the spawn point rather than tunneling past.
+      expect(commanderPlayer.health, lessThan(healthBefore));
+      expect(
+        worldA.spriteIndex.waitingSpritesFrom(startIdx).whereType<DartProjectile>(),
+        isEmpty,
+      );
+    });
+
+    test('MovementType skips interpolation for ballistic projectiles and keeps SnapshotInterpolator monotonic', () async {
+      final WormWorld world = await createTestWorld('interp1');
+      world.startAsServer('host');
+      world.frameDraw(0.05);
+
+      // Predictable ballistic projectile skips SnapshotInterpolator completely.
+      final DartProjectile dart = DartProjectile(
+        world,
+        10.0,
+        20.0,
+        world.imageIndex().getImageIdByName('dart.png'),
+        world.imageIndex(),
+      );
+      dart.networkType = NetworkType.REMOTE;
+      expect(dart.movementType, equals(MovementType.BALLISTIC));
+      expect(dart.usesNetworkInterpolation, isFalse);
+
+      dart.pushNetworkSnapshot(Vec2(10.0, 20.0), Vec2(400.0, 0.0), 0.0);
+      expect(dart.hasNetworkSnapshots, isFalse);
+      dart.frame(0.02, 1);
+      expect(dart.renderPosition.x, closeTo(18.0, 1e-6));
+      expect(dart.renderPosition.x, equals(dart.position.x));
+
+      final HTMLCanvasElement scratch = HTMLCanvasElement()
+        ..width = 400
+        ..height = 400;
+      // Ballistic drawWithInterpolation uses simulated position directly.
+      dart.drawWithInterpolation(scratch.context2D, false);
+      expect(dart.position.x, closeTo(18.0, 1e-6));
+
+      // Bouncing / dynamic sprites use SnapshotInterpolator with monotonic renderTime.
+      final BananaCake cake = BananaCake(
+        world,
+        0.0,
+        0.0,
+        world.imageIndex().getImageIdByName('cake.png'),
+        world.imageIndex(),
+      );
+      expect(cake.movementType, equals(MovementType.BOUNCING));
+      expect(cake.usesNetworkInterpolation, isTrue);
+      cake.networkType = NetworkType.REMOTE;
+      cake.pushNetworkSnapshot(Vec2(0.0, 0.0), Vec2(100.0, 0.0), 0.0);
+      cake.frame(0.025, 1);
+      cake.pushNetworkSnapshot(Vec2(5.0, 0.0), Vec2(100.0, 0.0), 0.0);
+      cake.frame(0.02, 1);
+      final double cakeAuthX = cake.position.x;
+      cake.drawWithInterpolation(scratch.context2D, false);
+      // Authoritative position is preserved after drawWithInterpolation.
+      expect(cake.position.x, equals(cakeAuthX));
+
+      final SnapshotInterpolator interp = SnapshotInterpolator();
+      interp.push(Vec2(0.0, 0.0), Vec2(100.0, 0.0), 0.0);
+      // 1-snapshot hold: renderPosition stays at S0 instead of jumping ahead and snapping back.
+      interp.advance(0.025);
+      final double x1 = interp.renderPosition!.x;
+      expect(x1, equals(0.0));
+      interp.advance(0.025);
+      expect(interp.renderPosition!.x, equals(0.0));
+
+      // 2nd snapshot arrives: renderPosition never moves backward.
+      interp.push(Vec2(5.0, 0.0), Vec2(100.0, 0.0), 0.0);
+      double prevX = x1;
+      for (int i = 0; i < 6; i++) {
+        interp.advance(0.02);
+        expect(interp.renderPosition!.x, greaterThanOrEqualTo(prevX));
+        prevX = interp.renderPosition!.x;
+      }
+
+      // Late 3rd snapshot increases _interpDelay: renderPosition still moves monotonically forward.
+      interp.push(Vec2(17.0, 0.0), Vec2(100.0, 0.0), 0.0);
+      for (int i = 0; i < 4; i++) {
+        interp.advance(0.02);
+        expect(interp.renderPosition!.x, greaterThanOrEqualTo(prevX));
+        prevX = interp.renderPosition!.x;
+      }
+
+      // Teleport jump (> 180px) resets interpolation history and snaps to new position.
+      final bool snapped = interp.push(Vec2(300.0, 0.0), Vec2(0.0, 0.0), 0.0);
+      expect(snapped, isTrue);
+      expect(interp.renderPosition, isNull);
+      interp.advance(0.02);
+      expect(interp.renderPosition!.x, equals(300.0));
+    });
   });
 }

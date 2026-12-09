@@ -2503,8 +2503,41 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   );
 
   @override
+  double fastForwardSecondsForPlayer(_i10.LocalPlayerSprite? owner) =>
+      (super.noSuchMethod(
+            Invocation.method(#fastForwardSecondsForPlayer, [owner]),
+            returnValue: 0.0,
+            returnValueForMissingStub: 0.0,
+          )
+          as double);
+
+  @override
+  void fastForwardPendingSprites(int? startIndex, double? totalSeconds) =>
+      super.noSuchMethod(
+        Invocation.method(#fastForwardPendingSprites, [
+          startIndex,
+          totalSeconds,
+        ]),
+        returnValueForMissingStub: null,
+      );
+
+  @override
   void collisionCheck(int? networkId, dynamic duration) => super.noSuchMethod(
     Invocation.method(#collisionCheck, [networkId, duration]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void checkSpriteCollisions(
+    _i10.MovingSprite? sprite,
+    double? duration, {
+    bool? dedupeById = true,
+  }) => super.noSuchMethod(
+    Invocation.method(
+      #checkSpriteCollisions,
+      [sprite, duration],
+      {#dedupeById: dedupeById},
+    ),
     returnValueForMissingStub: null,
   );
 
@@ -4157,6 +4190,15 @@ class MockSpriteIndex extends _i1.Mock implements _i10.SpriteIndex {
   );
 
   @override
+  int get waitingSpriteCount =>
+      (super.noSuchMethod(
+            Invocation.getter(#waitingSpriteCount),
+            returnValue: 0,
+            returnValueForMissingStub: 0,
+          )
+          as int);
+
+  @override
   _i10.MovingSprite? CreateSpriteFromNetwork(
     _i4.WormWorld? world,
     int? networkId,
@@ -4197,6 +4239,24 @@ class MockSpriteIndex extends _i1.Mock implements _i10.SpriteIndex {
             returnValueForMissingStub: null,
           )
           as bool?);
+
+  @override
+  List<_i10.Sprite> waitingSpritesFrom(int? startIndex) =>
+      (super.noSuchMethod(
+            Invocation.method(#waitingSpritesFrom, [startIndex]),
+            returnValue: <_i10.Sprite>[],
+            returnValueForMissingStub: <_i10.Sprite>[],
+          )
+          as List<_i10.Sprite>);
+
+  @override
+  bool removeWaitingSprite(_i10.Sprite? sprite) =>
+      (super.noSuchMethod(
+            Invocation.method(#removeWaitingSprite, [sprite]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
 
   @override
   void addSprite(_i10.Sprite? sprite) => super.noSuchMethod(
@@ -4865,6 +4925,24 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   bool get friendlyFireCanHit =>
       (super.noSuchMethod(
             Invocation.getter(#friendlyFireCanHit),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  _i10.MovementType get movementType =>
+      (super.noSuchMethod(
+            Invocation.getter(#movementType),
+            returnValue: _i10.MovementType.BALLISTIC,
+            returnValueForMissingStub: _i10.MovementType.BALLISTIC,
+          )
+          as _i10.MovementType);
+
+  @override
+  bool get usesNetworkInterpolation =>
+      (super.noSuchMethod(
+            Invocation.getter(#usesNetworkInterpolation),
             returnValue: false,
             returnValueForMissingStub: false,
           )

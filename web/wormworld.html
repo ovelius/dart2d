@@ -157,12 +157,41 @@
       if (typeof gtag !== 'function') return;
       var eventName = String(action || '').trim().replace(/\s+/g, '_');
       if (!eventName) return;
+      if (eventName === 'exception') {
+        gtag('event', 'exception', {
+          description: String(label || category || 'unknown').slice(0, 100),
+          fatal: value === 1
+        });
+        return;
+      }
       var params = {};
       if (category != null) params.event_category = category;
       if (label != null) params.event_label = label;
       if (value != null) params.value = value;
       gtag('event', eventName, params);
     }
+
+    (function () {
+      var reported = Object.create(null);
+      var count = 0;
+      function reportJsCrash(desc) {
+        if (count >= 10) return;
+        var text = String(desc || 'unknown').replace(/\s+/g, ' ').trim().slice(0, 100);
+        if (!text || reported[text]) return;
+        reported[text] = true;
+        count++;
+        reportAnalyticsEvent('exception', 'js_error', 1, text);
+      }
+      window.addEventListener('error', function (ev) {
+        var loc = ev && ev.filename ? (' @ ' + ev.filename.split('/').pop() + ':' + ev.lineno) : '';
+        reportJsCrash((ev && ev.message ? ev.message : 'Script error') + loc);
+      });
+      window.addEventListener('unhandledrejection', function (ev) {
+        var r = ev && ev.reason;
+        var msg = r && r.message ? r.message : String(r || 'Unhandled rejection');
+        reportJsCrash('Promise: ' + msg);
+      });
+    })();
   </script>
 </head>
 

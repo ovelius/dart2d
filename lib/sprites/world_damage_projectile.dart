@@ -41,6 +41,9 @@ void _recordTrailPoint(List<Vec2> trail, Vec2 center, int maxTrail) {
 }
 
 class BananaCake extends WorldDamageProjectile {
+  @override
+  MovementType get movementType => MovementType.BOUNCING;
+
   double _age = 0.0;
   double _bounceSquash = 0.0;
   double _prevVelX = 0.0;
@@ -501,6 +504,9 @@ class BananaClusterProjectile extends WorldDamageProjectile {
 /// detonates AND launches panicked cartoon cats that jump out and sprint across
 /// the world until they hit a wall or explode 2 seconds later.
 class CatLitterBox extends WorldDamageProjectile {
+  @override
+  MovementType get movementType => MovementType.BOUNCING;
+
   static const int CAT_COUNT = 4;
   double _age = 0.0;
   double _bounceSquash = 0.0;
@@ -926,6 +932,9 @@ class CatLitterBox extends WorldDamageProjectile {
 /// Jumps out of the box, lands on terrain, and sprints horizontally across
 /// slopes until it smashes into a wall (or an enemy) or detonates 2 seconds later!
 class RunningCatProjectile extends WorldDamageProjectile {
+  @override
+  MovementType get movementType => MovementType.DYNAMIC;
+
   static const double FUSE_SECONDS = 2.0;
   static const double RUN_SPEED = 220.0;
   static const int WALKABLE_STEP_HEIGHT = 8;
@@ -1255,6 +1264,9 @@ class RunningCatProjectile extends WorldDamageProjectile {
 /// pipes with dynamic nitro flames, wind-swept eyestalks, and proper upright
 /// orientation regardless of whether fired left or right!
 class SnailProjectile extends WorldDamageProjectile {
+  @override
+  MovementType get movementType => MovementType.BOUNCING;
+
   static const double TRAIL_CARVE_RADIUS = 13.5;
   static const double CARVE_STEP_DISTANCE = 5.0;
   int snailVariant = 0;
@@ -3769,6 +3781,9 @@ class DartImpactEffect extends MovingSprite {
 }
 
 class WorldDamageProjectile extends MovingSprite {
+  @override
+  MovementType get movementType => MovementType.BALLISTIC;
+
   // Visible for testing.
   static Random random = new Random();
 

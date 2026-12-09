@@ -218,34 +218,108 @@ class WormWorld extends World {
     target?.showEmoji(emoji);
   }
   
+  // Skip projectile fast-forward below 5ms one-way delay (localhost/LAN or no
+  // RTT sample yet): at <5ms a projectile moves ~1-2px, well under a 60fps frame.
+  static const int MIN_PROJECTILE_FAST_FORWARD_MILLIS = 5;
+  // Cap fast-forward at 100ms one-way delay (200ms RTT) so normal internet play
+  // is compensated without letting laggy links teleport projectiles on spawn.
+  static const int MAX_PROJECTILE_FAST_FORWARD_MILLIS = 100;
+  // Sub-step fast-forward in <= 60fps (~16.67ms) slices with per-step collision
+  // checks so fast projectiles (~500 px/s) don't tunnel through worms or thin walls.
+  static const double MAX_FAST_FORWARD_STEP_SECONDS = 1.0 / 60.0;
+
+  double fastForwardSecondsForPlayer(LocalPlayerSprite owner) {
+    final String ownerId = owner.info.connectionId;
+    if (ownerId.isEmpty || ownerId == _network.peer.id) {
+      return 0.0;
+    }
+    final ConnectionWrapper? conn = _network.peer.connections[ownerId];
+    if (conn == null) {
+      return 0.0;
+    }
+    final int oneWayMillis = conn.oneWayDelay().inMilliseconds;
+    if (oneWayMillis < MIN_PROJECTILE_FAST_FORWARD_MILLIS) {
+      return 0.0;
+    }
+    return min(oneWayMillis, MAX_PROJECTILE_FAST_FORWARD_MILLIS) / 1000.0;
+  }
+
+  /// Fast-forwards newly fired sprites queued since [startIndex] by up to
+  /// [totalSeconds] in sub-steps of [MAX_FAST_FORWARD_STEP_SECONDS], checking
+  /// collisions at the spawn point first and after each sub-step.
+  void fastForwardPendingSprites(int startIndex, double totalSeconds) {
+    if (totalSeconds <= 0.0) {
+      return;
+    }
+    final List<Sprite> spawned = spriteIndex.waitingSpritesFrom(startIndex);
+    if (spawned.isEmpty) {
+      return;
+    }
+    // Check collision at the spawn point before advancing.
+    for (final Sprite s in spawned) {
+      if (s is MovingSprite && !s.remove) {
+        checkSpriteCollisions(s, 0.0, dedupeById: false);
+      }
+    }
+    double remaining = totalSeconds;
+    while (remaining > 0.0) {
+      final double step = min(remaining, MAX_FAST_FORWARD_STEP_SECONDS);
+      remaining -= step;
+      bool anyAlive = false;
+      for (final Sprite s in spawned) {
+        if (s is! MovingSprite || s.remove) {
+          continue;
+        }
+        anyAlive = true;
+        s.frame(step, 1, gravity);
+        checkSpriteCollisions(s, step, dedupeById: false);
+      }
+      if (!anyAlive) {
+        break;
+      }
+    }
+    for (final Sprite s in spawned) {
+      if (s is MovingSprite && s.remove) {
+        spriteIndex.removeWaitingSprite(s);
+      }
+    }
+  }
+
   void collisionCheck(int networkId, duration) {
     Sprite? sprite = spriteIndex[networkId];
-    
-    if(sprite is MovingSprite) {
-      if (sprite.collision) {
-        if (_network.isCommander() || sprite.networkType == NetworkType.LOCAL) {
-          for (var otherSprite in _spatialGrid.query(sprite)) {
-            if (otherSprite is MovingSprite) {
-              // Allow a local Rope to attach to any active MovingSprite (players, powerups, projectiles, etc.),
-              // even when otherSprite.collision is false (e.g. non-commander clients disable collision on
-              // remote players because they lack collision authority for them).
-              if (!otherSprite.collision &&
-                  !(sprite is Rope &&
-                      (otherSprite is! LocalPlayerSprite ||
-                          otherSprite.inGame()))) {
-                continue;
-              }
-              // Avoid duplicate checks, but only if server.
-              if (_network.isCommander() && (sprite.networkId ?? 0) >= (otherSprite.networkId ?? 0)) {
-                continue;
-              }
-              if (collision(sprite, otherSprite, duration)) {
-                sprite.collide(otherSprite, null, null);
-                otherSprite.collide(sprite, null, null);
-              }
+    if (sprite is MovingSprite) {
+      checkSpriteCollisions(sprite, duration.toDouble(), dedupeById: true);
+    }
+  }
+
+  void checkSpriteCollisions(MovingSprite sprite, double duration,
+      {bool dedupeById = true}) {
+    if (sprite.collision) {
+      if (_network.isCommander() || sprite.networkType == NetworkType.LOCAL) {
+        for (var otherSprite in _spatialGrid.query(sprite)) {
+          if (otherSprite is MovingSprite && !identical(otherSprite, sprite)) {
+            // Allow a local Rope to attach to any active MovingSprite (players, powerups, projectiles, etc.),
+            // even when otherSprite.collision is false (e.g. non-commander clients disable collision on
+            // remote players because they lack collision authority for them).
+            if (!otherSprite.collision &&
+                !(sprite is Rope &&
+                    (otherSprite is! LocalPlayerSprite ||
+                        otherSprite.inGame()))) {
+              continue;
+            }
+            // Avoid duplicate checks, but only if server.
+            if (dedupeById &&
+                _network.isCommander() &&
+                (sprite.networkId ?? 0) >= (otherSprite.networkId ?? 0)) {
+              continue;
+            }
+            if (collision(sprite, otherSprite, duration)) {
+              sprite.collide(otherSprite, null, null);
+              otherSprite.collide(sprite, null, null);
             }
           }
         }
+      }
 
         int worldCollisionAngles = _worldCollisionAngles(sprite);
         if (worldCollisionAngles != 0) {
@@ -278,7 +352,6 @@ class WormWorld extends World {
           sprite.remove = true;
         }
       }
-    }
   }
 
   int _worldCollisionAngles(Sprite sprite) {

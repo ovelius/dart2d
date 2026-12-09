@@ -149,7 +149,13 @@ Future signalOpen(WormWorld w, [List<String> existingPeers = const[]]) {
 
 @Injectable(as: GaReporter)
 class FakeGaReporter extends GaReporter {
-  reportEvent(String action, [String? category, int count = 1, String? label]) {
+  static final List<({String action, String? category, int? count, String? label})>
+      recordedEvents = [];
+
+  @override
+  reportEvent(String action, [String? category, int? count = 1, String? label]) {
+    recordedEvents.add(
+        (action: action, category: category, count: count, label: label));
     print("Reported event $action $category $label");
   }
 }

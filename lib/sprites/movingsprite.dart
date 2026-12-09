@@ -94,6 +94,9 @@ class MovingSprite extends Sprite {
 
   final SnapshotInterpolator _interpolator = SnapshotInterpolator();
 
+  MovementType get movementType => MovementType.DYNAMIC;
+  bool get usesNetworkInterpolation => movementType != MovementType.BALLISTIC;
+
   /// Exposes the current interpolated render position (if active) for tests/inspection.
   Vec2 get renderPosition => _interpolator.renderPosition ?? position;
   double? get interpolatedAngle => _interpolator.renderAngle;
@@ -112,7 +115,9 @@ class MovingSprite extends Sprite {
     position = pos;
     velocity = vel;
     angle = newAngle;
-    _interpolator.push(pos, vel, newAngle);
+    if (usesNetworkInterpolation) {
+      _interpolator.push(pos, vel, newAngle);
+    }
   }
 
   /// Records only an angle snapshot (e.g. for attached child sprites like [PlayerGunSprite])
@@ -127,7 +132,10 @@ class MovingSprite extends Sprite {
   void drawWithInterpolation(CanvasRenderingContext2D context, bool debug) {
     final Vec2? interpPos = _interpolator.renderPosition;
     final double? interpAngle = _interpolator.renderAngle;
-    if (interpPos != null && interpAngle != null && remoteControlled()) {
+    if (usesNetworkInterpolation &&
+        interpPos != null &&
+        interpAngle != null &&
+        remoteControlled()) {
       final Vec2 savedPos = position;
       final double savedAngle = angle;
       position = interpPos;
@@ -159,7 +167,9 @@ class MovingSprite extends Sprite {
       duration = 0.2;
     }
 
-    if (remoteControlled() && _interpolator.hasSnapshots) {
+    if (usesNetworkInterpolation &&
+        remoteControlled() &&
+        _interpolator.hasSnapshots) {
       final Vec2? effectiveGravity =
           (gravity != null && (flags & Sprite.FLAG_NO_GRAVITY) == 0)
               ? gravity.multiply(gravityAffect)

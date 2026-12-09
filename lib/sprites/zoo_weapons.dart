@@ -18,6 +18,9 @@ import 'package:web/web.dart';
 /// [ARM_TIME], snoozes with a blinking beacon, and puffs up to detonate with a
 /// radial burst of [HedgehogQuillProjectile] needles when an enemy approaches.
 class HedgehogMine extends WorldDamageProjectile {
+  @override
+  MovementType get movementType => MovementType.BOUNCING;
+
   static const double ARM_TIME = 1.0;
   static const double TRIGGER_FUSE = 0.55;
   static const double PROXIMITY_RADIUS = 92.0;
@@ -565,6 +568,9 @@ class HedgehogQuillProjectile extends WorldDamageProjectile {
 /// straight through solid terrain carving a walkable tunnel before detonating
 /// after [MAX_DRILL_TIME] (from hitting terrain the first time) or on hitting a player.
 class MoleDrillProjectile extends WorldDamageProjectile {
+  @override
+  MovementType get movementType => MovementType.DYNAMIC;
+
   static const double LAUNCH_SPEED = 320.0;
   static const double AIR_GRAVITY = 0.85;
   static const double DRILL_SPEED = 150.0;
@@ -962,6 +968,9 @@ class MoleDrillProjectile extends WorldDamageProjectile {
 /// visible countdown timer, then shatters into [BEE_COUNT] buzzing
 /// [HomingBeeProjectile]s that chase nearby enemy players.
 class AngryBeehive extends WorldDamageProjectile {
+  @override
+  MovementType get movementType => MovementType.BOUNCING;
+
   static const int BEE_COUNT = 5;
   static const int BEE_DAMAGE = 11;
   static const double FUSE_SECONDS = 4.0;
@@ -1186,6 +1195,9 @@ class AngryBeehive extends WorldDamageProjectile {
 /// nearest active enemy player and can be swatted by [DartProjectile] or roasted
 /// by Coffee Burn (`health = 1`).
 class HomingBeeProjectile extends WorldDamageProjectile {
+  @override
+  MovementType get movementType => MovementType.DYNAMIC;
+
   static const double BEE_SPEED = 215.0;
   static const double TURN_RATE = 6.2;
   static const double HOMING_RANGE = 440.0;
@@ -1877,6 +1889,9 @@ class FlareDestroyedFizzleEffect extends MovingSprite {
 /// Chubby aviator bomber pigeon that swoops horizontally across the sky, drops
 /// a [PigeonDroppingBomb] at [dropX], and banks upward out of the battlefield.
 class BomberPigeonProjectile extends WorldDamageProjectile {
+  @override
+  MovementType get movementType => MovementType.DYNAMIC;
+
   static const double FLIGHT_SPEED = 260.0;
 
   double dirX = 1.0;
@@ -2458,6 +2473,9 @@ class ChickenProjectile extends WorldDamageProjectile {
 /// through terrain at half speed toward locked targets, and stops for 0.5s to
 /// deliver an animated 80-damage chomp!
 class HunterSharkProjectile extends WorldDamageProjectile {
+  @override
+  MovementType get movementType => MovementType.DYNAMIC;
+
   static const int SPRITE_FRAMES = 5;
   static const int BARE_EYES_FRAME = 1;
   static const double SHARK_WIDTH = 56.0;

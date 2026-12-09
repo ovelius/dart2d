@@ -689,7 +689,7 @@ class Network {
   }
 
   void reportNetworkEvent(String action) {
-    _gaReporter.reportEvent("network", action);
+    _gaReporter.reportEvent(action, "Network");
   }
 
   void completePendingCommandTransferIfMatched() {

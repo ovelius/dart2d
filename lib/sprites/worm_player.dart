@@ -1430,7 +1430,6 @@ class LocalPlayerSprite extends MovingSprite {
         attackerInfo.recordDamageDealt(dealtToOther);
       }
       if (health <= 0) {
-        world.gaReporter().reportEvent("player_killed", "Frags");
         world
             .network()
             .gameState
@@ -1445,7 +1444,7 @@ class LocalPlayerSprite extends MovingSprite {
         if (_killer != null && _killer != info) {
           _killer!.score++;
           _killer!.recordKillWithMod(mod.index);
-          world.gaReporter().reportEvent("player_frags", "Frags");
+          world.gaReporter().reportEvent("weapon_kill", "Balance", 1, mod.name);
           world.checkWinner(killer!);
         }
         spawnIn = RESPAWN_TIME;
@@ -1504,7 +1503,9 @@ class LocalPlayerSprite extends MovingSprite {
         final String message = selfKillMessage(info.name, mod);
         _killedByMessage = message;
         world.displayHudMessageAndSendToNetwork(message);
-        world.gaReporter().reportEvent("self_kill", "Frags");
+        world
+            .gaReporter()
+            .reportEvent("weapon_self_kill", "Balance", 1, mod.name);
       } else {
         final String message = killedMessage(info.name, killer!.name, mod);
         _killedByMessage = message;
