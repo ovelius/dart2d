@@ -418,6 +418,30 @@ void main() {
       controls.touchUp(7);
     });
 
+    test('Desktop mode keeps weapon selector overlay open when Jump, Rope, or Fire is pressed', () async {
+      testTouchSupported = false;
+      final WormWorld world = await createTestWorld('a');
+      world.startAsServer('a');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+
+      final MobileControls controls = getIt<MobileControls>();
+      expect(controls.isTouchSupported, isFalse);
+
+      final LocalPlayerSprite player = world.playerSprite!;
+      final WeaponState weaponState = player.weaponState!;
+      weaponState.nextWeapon();
+      expect(weaponState.changeTime, greaterThan(0.5));
+
+      for (final int key in <int>[KeyCodeDart.W, KeyCodeDart.E, KeyCodeDart.F]) {
+        world.localKeyState.onKeyDown(key);
+        player.frame(0.016, 1);
+        world.localKeyState.onKeyUp(key);
+        expect(weaponState.changeTime, greaterThan(0.4),
+            reason: 'Desktop key $key must not dismiss weapon selector overlay');
+      }
+    });
+
     test('Lobby touch character & map selection works and ignores touches once in game', () async {
       final WormWorld world = await createTestWorld(
         'a',
@@ -811,6 +835,15 @@ void main() {
       expect(controls.sounds.soundEnabled, isFalse);
       expect(controls.handleSoundButtonClick(soundPos.x, soundPos.y), isTrue);
       expect(controls.sounds.soundEnabled, isTrue);
+
+      final Point<int> scorePos =
+          controls.buttonLocation(MobileControls.SCORE_BUTTON);
+      expect(world.hudMessages.shouldDrawTable(), isFalse);
+      expect(controls.handleSoundButtonClick(scorePos.x, scorePos.y), isTrue);
+      expect(world.hudMessages.shouldDrawTable(), isTrue);
+      expect(controls.handleSoundButtonClick(scorePos.x, scorePos.y), isTrue);
+      expect(world.hudMessages.shouldDrawTable(), isFalse);
+
       expect(controls.handleSoundButtonClick(0, 0), isFalse);
       expect(controls.isTouchSupported, isFalse);
     });

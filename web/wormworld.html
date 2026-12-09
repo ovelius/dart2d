@@ -3,13 +3,27 @@
 
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>WormWorld RTC</title>
   <style>
     html,
     body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
       overscroll-behavior: none;
+    }
+
+    #container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
     }
 
     :fullscreen #fs,
@@ -78,9 +92,12 @@
     #container:fullscreen #canvas,
     #container:-webkit-full-screen #canvas,
     #canvas:fullscreen,
-    #canvas:-webkit-full-screen {
-      width: 100vw;
-      height: 100vh;
+    #canvas:-webkit-full-screen,
+    body.ios-device #canvas {
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
       object-fit: fill;
     }
 
@@ -206,12 +223,6 @@
       <input id="player-name-input" type="text" maxlength="24" placeholder="Enter your name" autocomplete="off" />
       <button id="player-name-random" type="button" title="Random name" aria-label="Random name">&#x1F3B2;</button>
     </div>
-    <br />
-  </div>
-
-  <div id="chat">
-    <input id="chatMsg" />
-    <input type="button" id="sendMsg" value="Send" />
   </div>
   <script type="text/javascript">
 
@@ -409,15 +420,16 @@
       var ua = navigator.userAgent.toLowerCase();
       var isAndroid = ua.indexOf('android') > -1;
       var isIOS = isIosDevice();
+      if (isIOS) {
+        document.body.classList.add('ios-device');
+      }
       var isMobileOrTouch = isAndroid || isIOS || isTouchDevice();
       var fsEl = document.getElementById('fs');
       var orEl = document.getElementById('or');
-      var chatEl = document.getElementById('chat');
       if (!isMobileOrTouch) {
         if (fsEl) fsEl.style.display = 'none';
         if (orEl) orEl.style.display = 'none';
       } else {
-        if (chatEl) chatEl.style.display = 'none';
         checkOrientation();
         function onViewportOrFullscreenChange() {
           checkOrientation();

@@ -419,6 +419,8 @@ class RtcConnectionFactory extends ConnectionFactory {
           negotiator.sdpReceived(desc.sdp, desc.type);
         });
       });
+    }).catchError((Object e) {
+      log.warning("Failed to apply remote offer for ${negotiator.otherId}: $e");
     });
     return connection;
   }

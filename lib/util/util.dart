@@ -43,3 +43,9 @@ String formatBytes(int bytes) {
   }
   return "${bytes} B";
 }
+
+/// Returns true when the page is served from a local/debug origin
+/// (`localhost` or port `8080`).
+bool isDebugLocation(String hostname, String port) {
+  return hostname.trim().toLowerCase() == 'localhost' || port.trim() == '8080';
+}

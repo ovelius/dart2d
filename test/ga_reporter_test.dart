@@ -1,5 +1,6 @@
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/sprites/sprites.dart';
+import 'package:dart2d/util/util.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:test/test.dart';
 
@@ -153,6 +154,17 @@ void main() {
             e.label == Mod.BANANA.name),
         isTrue,
       );
+    });
+
+    test('isDebugLocation detects localhost and port 8080', () {
+      expect(isDebugLocation('localhost', ''), isTrue);
+      expect(isDebugLocation('LocalHost', '80'), isTrue);
+      expect(isDebugLocation('192.168.1.42', '8080'), isTrue);
+      expect(isDebugLocation('wormworld.org', '8080'), isTrue);
+
+      expect(isDebugLocation('wormworld.org', ''), isFalse);
+      expect(isDebugLocation('wormworld.org', '443'), isFalse);
+      expect(isDebugLocation('192.168.1.42', '443'), isFalse);
     });
   });
 }

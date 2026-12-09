@@ -176,10 +176,12 @@ class WeaponState {
       weaponState.world.addSprite(sprite);
     }),
     new Weapon("Chicken shooter", 0, 6, 2.0, 1.0, (WeaponState weaponState) {
-      weaponState.world.playSoundAtSprite(weaponState.owner, Sound.SHOTGUN);
       for (int i = 0; i < 8; i++) {
         ChickenProjectile sprite = new ChickenProjectile.createWithOwner(
             weaponState.world, weaponState.owner, 7, weaponState.owner.gun);
+        if (i == 0) {
+          sprite.spawn_sound = Sound.SHOTGUN;
+        }
         double sum = sprite.velocity.sum();
         sprite.velocity.x = sprite.velocity.x + random.nextDouble() * sum / 4;
         sprite.velocity.y = sprite.velocity.y + random.nextDouble() * sum / 4;

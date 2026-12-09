@@ -178,7 +178,7 @@ class Particles extends MovingSprite {
     if (followOffset != null) {
       particle.followOffset = followOffset!.toProto();
     }
-    if (follow != null) {
+    if (follow?.networkId != null) {
       particle.followId = follow!.networkId!;
     }
     return particle;

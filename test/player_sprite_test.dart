@@ -542,4 +542,51 @@ void main() {
     expect(modWeaponIconIndex(Mod.DROWNING.index), isNull);
     expect(modDisplayNameFromIndex(-1), equals("Unknown"));
   });
+
+  test("Particles.toNetworkUpdate skips followId when follow sprite has no networkId", () {
+    final MovingSprite unnetworkedFollow =
+        MovingSprite(Vec2(10.0, 20.0), Vec2(1.0, 1.0), SpriteType.CUSTOM);
+    expect(unnetworkedFollow.networkId, isNull);
+
+    final Particles unnetworkedParticles = Particles(
+      mockCommanderWormWorld,
+      unnetworkedFollow,
+      Vec2(10.0, 20.0),
+      Vec2.ZERO,
+      count: 2,
+    );
+    final ParticleEffects withoutFollowId =
+        unnetworkedParticles.toNetworkUpdate();
+    expect(withoutFollowId.hasFollowId(), isFalse);
+
+    unnetworkedFollow.networkId = 42;
+    final ParticleEffects withFollowId =
+        unnetworkedParticles.toNetworkUpdate();
+    expect(withFollowId.followId, equals(42));
+  });
+
+  test("Chicken shooter sets spawn_sound Sound.SHOTGUN on first projectile so clients hear it too", () {
+    final MockImageIndex mockImageIndex = MockImageIndex();
+    when(mockImageIndex.getImageIdByName(any)).thenReturn(0);
+    final HTMLImageElement dummyImg = HTMLImageElement()
+      ..width = 12
+      ..height = 10;
+    when(mockImageIndex.getImageById(any)).thenReturn(dummyImg);
+    when(mockCommanderWormWorld.imageIndex()).thenReturn(mockImageIndex);
+
+    final WeaponState ws = commanderSprite.weaponState!;
+    ws.selectedWeaponIndex =
+        ws.weapons.indexWhere((w) => w.name == "Chicken shooter");
+    ws.getSelectedWeapon().untilNextFire = 0.0;
+    ws.getSelectedWeapon().fireButton(ws);
+
+    final List<ChickenProjectile> chickens =
+        verify(mockCommanderWormWorld.addSprite(captureAny))
+            .captured
+            .whereType<ChickenProjectile>()
+            .toList();
+    expect(chickens, hasLength(8));
+    expect(chickens.first.spawn_sound, equals(Sound.SHOTGUN));
+    expect(chickens.skip(1).every((c) => c.spawn_sound == null), isTrue);
+  });
 }

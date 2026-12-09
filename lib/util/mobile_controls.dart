@@ -313,6 +313,14 @@ class MobileControls {
       log.info("Sound enabled ${sounds.soundEnabled}");
       return true;
     }
+    if (_isButtonHit(SCORE_BUTTON, x, y)) {
+      if (_localKeyState.keyIsDown(KeyCodeDart.SHIFT)) {
+        _localKeyState.onKeyUp(KeyCodeDart.SHIFT);
+      } else {
+        _localKeyState.onKeyDown(KeyCodeDart.SHIFT);
+      }
+      return true;
+    }
     if (_isButtonHit(EMOJI_SEND_BUTTON, x, y)) {
       _triggerSendEmoji();
       return true;
@@ -361,6 +369,7 @@ class MobileControls {
     if (!_isTouchSupported) {
       _canvas.save();
       _drawSoundButton();
+      _drawScoreButton();
       _drawEmojiButtons();
       if (_emojiWheelOpen) {
         _drawEmojiWheel();
@@ -538,7 +547,8 @@ class MobileControls {
 
   void _drawScoreButton() {
     final Point<int> btn = _buttons[SCORE_BUTTON];
-    final bool pressed = buttonIsDown(SCORE_BUTTON);
+    final bool pressed =
+        buttonIsDown(SCORE_BUTTON) || _localKeyState.keyIsDown(KeyCodeDart.SHIFT);
     final double r = _buttonRadii[SCORE_BUTTON].toDouble();
 
     _canvas.save();

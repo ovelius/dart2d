@@ -39,48 +39,91 @@ class Bot {
   }
 
   tick(double duration) {
-    if (_controlledSprite == null && !_findPlayerSprite()) {
-      return;
+    if (!_hasValidControlledSprite()) {
+      _resetControlledState();
+      if (!_findPlayerSprite()) {
+        return;
+      }
     }
 
     _maybeJump();
     _verifyTarget();
 
-    _aimAndWalkToTarget();
-    _localKeyState.onKeyDown(KeyCodeDart.F);
-  
+    if (_currentTargetSprite != null) {
+      _aimAndWalkToTarget();
+      _localKeyState.onKeyDown(KeyCodeDart.F);
+    } else {
+      _releaseCombatAndMoveKeys();
+    }
+
     _weaponChangeTime -= duration;
     _changeTargetTime -= duration;
     if (_weaponChangeTime < 0.0) {
       _localKeyState.onKeyDown(KeyCodeDart.Q);
       _localKeyState.onKeyUp(KeyCodeDart.Q);
-      _weaponChangeTime = WEAPON_CHANGE_TIME + _random.nextDouble() * WEAPON_CHANGE_SKEW;
+      _weaponChangeTime =
+          WEAPON_CHANGE_TIME + _random.nextDouble() * WEAPON_CHANGE_SKEW;
     }
+  }
+
+  bool _hasValidControlledSprite() {
+    final LocalPlayerSprite? sprite = _controlledSprite;
+    if (sprite == null || sprite.remove || !sprite.inGame()) {
+      return false;
+    }
+    final PlayerInfoProto? info = _selfPlayerInfoProvider.getSelfInfo();
+    if (info == null || !info.inGame) {
+      return false;
+    }
+    return identical(_spriteIndex[info.spriteId], sprite);
+  }
+
+  void _resetControlledState() {
+    _controlledSprite = null;
+    _currentTargetSprite = null;
+    _stuckFrames = 0;
+    _stuckAt = null;
+    _releaseAllKeys();
+  }
+
+  void _releaseCombatAndMoveKeys() {
+    _localKeyState.onKeyUp(KeyCodeDart.A);
+    _localKeyState.onKeyUp(KeyCodeDart.D);
+    _localKeyState.onKeyUp(KeyCodeDart.UP);
+    _localKeyState.onKeyUp(KeyCodeDart.DOWN);
+    _localKeyState.onKeyUp(KeyCodeDart.F);
+  }
+
+  void _releaseAllKeys() {
+    _releaseCombatAndMoveKeys();
+    _localKeyState.onKeyUp(KeyCodeDart.W);
+    _localKeyState.onKeyUp(KeyCodeDart.Q);
   }
 
   bool _findPlayerSprite() {
     PlayerInfoProto? info = _selfPlayerInfoProvider.getSelfInfo();
-    if (info == null) {
+    if (info == null || !info.inGame) {
       return false;
     }
     Sprite? sprite = _spriteIndex[info.spriteId];
-    if (sprite is! LocalPlayerSprite) {
+    if (sprite is! LocalPlayerSprite || sprite.remove || !sprite.inGame()) {
       return false;
     }
     _controlledSprite = sprite;
     log.info("Found controller target ${_controlledSprite}");
     _stuckAt = new Vec2.copy(_controlledSprite!.position);
+    _stuckFrames = 0;
     return true;
   }
 
   void _maybeJump() {
     Vec2 stuck = _stuckAt! - _controlledSprite!.position;
-    if (stuck.sum() < 10) {
+    if (stuck.x.abs() + stuck.y.abs() < 10) {
       _stuckFrames++;
     } else {
       _stuckFrames = 0;
       _localKeyState.onKeyUp(KeyCodeDart.W);
-      _stuckAt = _controlledSprite!.position;
+      _stuckAt = new Vec2.copy(_controlledSprite!.position);
     }
 
     if (_stuckFrames > 7) {
@@ -102,7 +145,7 @@ class Bot {
         log.info("Selected target ${_currentTargetSprite} delta position: ${_controlledSprite!.position - _currentTargetSprite!.position}");
       }
     } else if (_changeTargetTime < 0) {
-      _changeTargetTime += CHANGE_TARGET_TIME;
+      _changeTargetTime = CHANGE_TARGET_TIME;
       _currentTargetSprite = _findNewTarget();
     }
   }
@@ -112,8 +155,10 @@ class Bot {
     double shortestDistance = double.infinity;
     for (PlayerInfoProto info in _network.getGameState().playerInfoList()) {
       Sprite? candidate = _spriteIndex[info.spriteId];
-      if (candidate is! LocalPlayerSprite || !candidate.inGame()
-          || candidate.networkId == _controlledSprite!.networkId) {
+      if (candidate is! LocalPlayerSprite ||
+          candidate.remove ||
+          !candidate.inGame() ||
+          candidate.networkId == _controlledSprite!.networkId) {
         continue;
       }
       double dst = _controlledSprite!.distanceTo(candidate);

@@ -565,6 +565,40 @@ void main() {
       tickAndAssertState(LoaderState.FINDING_SERVER);
       expect(loader.currentMessage(), equals('Finding game to join... 0/1'));
     });
+
+    test('CONNECTING_TO_GAME times out unresponsive serverConnection and returns to FINDING_SERVER', () {
+      final MockConnectionWrapper connection1 = MockConnectionWrapper();
+      when(connection1.id).thenReturn('a');
+      when(connection1.isValidGameConnection()).thenReturn(false);
+
+      localStorage['playerName'] = 'playerA';
+      localStorage['playerSprite'] = 'duck98.png';
+      when(mockPeerWrapper.connectedToServer()).thenReturn(true);
+      when(mockPeerWrapper.hasReceivedActiveIds()).thenReturn(true);
+      when(mockPeerWrapper.connections).thenReturn({});
+      when(mockNetwork.hasOpenConnection()).thenReturn(true);
+      when(mockNetwork.safeActiveConnections()).thenReturn({'a': connection1});
+      when(mockImageIndex.imagesIndexed()).thenReturn(true);
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(true);
+      when(mockImageIndex.imageIsLoaded(ImageIndex.WORLD_IMAGE_INDEX))
+          .thenReturn(false);
+      when(mockNetwork.findActiveGameConnection()).thenReturn(true);
+      when(mockNetwork.getServerConnection()).thenReturn(connection1);
+
+      loader.loaderTick(0.01);
+      expect(loader.currentState(), equals(LoaderState.CONNECTING_TO_GAME));
+
+      // Still connecting before the timeout threshold.
+      loader.loaderTick(Loader.CONNECTING_TO_GAME_TIMEOUT_SECONDS * 0.5);
+      expect(loader.currentState(), equals(LoaderState.CONNECTING_TO_GAME));
+      verifyNever(connection1.close(any));
+
+      // Exceeding timeout closes the stuck connection and returns to FINDING_SERVER.
+      expectWarningContaining('Timed out connecting to game');
+      loader.loaderTick(Loader.CONNECTING_TO_GAME_TIMEOUT_SECONDS * 0.6);
+      expect(loader.currentState(), equals(LoaderState.FINDING_SERVER));
+      verify(connection1.close('Connecting to game timed out')).called(1);
+    });
   });
 }
 

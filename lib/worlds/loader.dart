@@ -96,6 +96,8 @@ const CLIENT_CONNECT_RETRY_TIMER = 0.5;
 
 @Singleton(scope: 'world')
 class Loader {
+  static const double CONNECTING_TO_GAME_TIMEOUT_SECONDS = 8.0;
+
   final Logger log = new Logger('Loader');
   final List<int> GAME_STATE_RESOURCES =
       new List.filled(1, ImageIndex.WORLD_IMAGE_INDEX);
@@ -127,6 +129,7 @@ class Loader {
   LoaderState? _backgroundLoadState;
   bool _completed = false;
   double _nextClientConnectSendTime = 0.0;
+  double _connectingToGameElapsed = 0.0;
   String? _activeJoinCommanderId = null;
   String? _lastClientEnterCommanderId = null;
   double _nextClientEnterSendTime = 0.0;
@@ -337,6 +340,7 @@ class Loader {
       _pendingSeedLogOps = null;
       _loadedViaSeedLog = false;
       _nextClientConnectSendTime = 0.0;
+      _connectingToGameElapsed = 0.0;
       _activeJoinCommanderId = null;
       _lastClientEnterCommanderId = null;
       _nextClientEnterSendTime = 0.0;
@@ -619,6 +623,7 @@ class Loader {
       log.info(
           "Commander changed from $_activeJoinCommanderId to ${serverConnection.id} while in $_currentState");
       _nextClientConnectSendTime = 0.0;
+      _connectingToGameElapsed = 0.0;
       _lastClientEnterCommanderId = null;
       _nextClientEnterSendTime = 0.0;
       if (!_imageIndex.imageIsLoaded(ImageIndex.WORLD_IMAGE_INDEX) &&
@@ -708,6 +713,22 @@ class Loader {
 
   void _connectToGameAndLoadGameState(double duration, ConnectionWrapper serverConnection) {
     if (!serverConnection.isValidGameConnection()) {
+      if (_currentState != LoaderState.CONNECTING_TO_GAME) {
+        _connectingToGameElapsed = 0.0;
+      }
+      _connectingToGameElapsed += duration;
+      if (_connectingToGameElapsed >= CONNECTING_TO_GAME_TIMEOUT_SECONDS) {
+        log.warning(
+            "Timed out connecting to game on ${serverConnection.id} after "
+            "${_connectingToGameElapsed.toStringAsFixed(1)}s; closing connection.");
+        _connectingToGameElapsed = 0.0;
+        _nextClientConnectSendTime = 0.0;
+        _activeJoinCommanderId = null;
+        bufferedByteWorldOps.clear();
+        serverConnection.close("Connecting to game timed out");
+        setState(LoaderState.FINDING_SERVER, _findingGameStatus());
+        return;
+      }
       _nextClientConnectSendTime -= duration;
       if (_currentState != LoaderState.CONNECTING_TO_GAME
          || _nextClientConnectSendTime < 0) {
@@ -719,6 +740,7 @@ class Loader {
       // Keep buffers empty, we're not loading world yet.
       bufferedByteWorldOps.clear();
     } else if (!_byteWorld.byteWorldReady()) {
+      _connectingToGameElapsed = 0.0;
       _chunkHelper.requestSpecificNetworkData(
           {serverConnection.id : serverConnection}, duration,
           GAME_STATE_RESOURCES);

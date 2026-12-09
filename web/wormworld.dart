@@ -25,6 +25,9 @@ void main() {
     print('Uncaught Dart error: $error\n$stack');
     gaReporter?.reportError('uncaught_dart', error,
         stackTrace: stack, fatal: true);
+    if (isDebugLocation(window.location.hostname, window.location.port)) {
+      _haltAndRenderCrash('Uncaught Dart error', error, stack);
+    }
   });
 }
 
@@ -64,12 +67,13 @@ void init() {
   setPageLifecycleListeners(world);
 
   final Sounds sounds = getIt<Sounds>();
-  window.addEventListener(
-      'touchstart', ((Event _) => sounds.unlockAudio()).toJS);
-  window.addEventListener(
-      'pointerdown', ((Event _) => sounds.unlockAudio()).toJS);
-  window.addEventListener(
-      'keydown', ((Event _) => sounds.unlockAudio()).toJS);
+  final JSFunction unlockAudioHandler = ((Event _) => sounds.unlockAudio()).toJS;
+  window.addEventListener('touchstart', unlockAudioHandler);
+  window.addEventListener('touchend', unlockAudioHandler);
+  window.addEventListener('pointerdown', unlockAudioHandler);
+  window.addEventListener('mouseup', unlockAudioHandler);
+  window.addEventListener('click', unlockAudioHandler);
+  window.addEventListener('keydown', unlockAudioHandler);
 
   Logger.root.onRecord.listen((LogRecord rec) {
     String msg = '${rec.loggerName}: ${rec.level.name}: ${rec
@@ -84,11 +88,6 @@ void init() {
         fatal: false,
       );
     }
-  });
-  document.querySelector("#sendMsg")!.onClick.listen((e) {
-    var message = (document.querySelector("#chatMsg") as HTMLInputElement).value;
-    world.displayHudMessageAndSendToNetwork(
-        "${window.localStorage.getItem('playerName')}: ${message}");
   });
 
   // Register non-passive touch listeners and map viewport touch coordinates to
@@ -260,19 +259,67 @@ void step() {
     int newStepMillis = max(1, TIMEOUT_MILLIS - frameTimeMillis);
     _scheduleNextStep(newStepMillis);
   } catch (e, stack) {
-    _reloadScheduledOnCrash = true;
-    ++_scheduledStepId;
-    _fallbackStepTimer?.cancel();
-    _fallbackStepTimer = null;
     log.severe("Main game loop crashed: $e\n$stack");
     try {
-      gaReporter.reportEvent(
-          "game_loop_crash", "$e ${sanitizeStack(stack)}");
+      gaReporter?.reportError("game_loop_crash", e,
+          stackTrace: stack, fatal: true);
     } catch (_) {}
-    Timer(const Duration(seconds: 1), () {
-      window.location.reload();
-    });
+    if (isDebugLocation(window.location.hostname, window.location.port)) {
+      _haltAndRenderCrash("Main game loop crashed", e, stack);
+    } else {
+      _reloadScheduledOnCrash = true;
+      ++_scheduledStepId;
+      _fallbackStepTimer?.cancel();
+      _fallbackStepTimer = null;
+      Timer(const Duration(seconds: 1), () {
+        window.location.reload();
+      });
+    }
   }
+}
+
+void _haltAndRenderCrash(String title, Object error, StackTrace stack) {
+  _reloadScheduledOnCrash = true;
+  ++_scheduledStepId;
+  _fallbackStepTimer?.cancel();
+  _fallbackStepTimer = null;
+  try {
+    for (final conn in world.network().peer.connections.values.toList()) {
+      conn.close("Crash");
+    }
+  } catch (_) {}
+
+  final HTMLElement? existing =
+      document.getElementById('crash-overlay') as HTMLElement?;
+  if (existing != null) {
+    return;
+  }
+  final HTMLDivElement overlay = HTMLDivElement()
+    ..id = 'crash-overlay'
+    ..style.position = 'fixed'
+    ..style.inset = '0'
+    ..style.zIndex = '999999'
+    ..style.backgroundColor = 'rgba(18, 12, 16, 0.94)'
+    ..style.color = '#ff8a80'
+    ..style.fontFamily = 'monospace'
+    ..style.fontSize = '14px'
+    ..style.padding = '24px'
+    ..style.overflow = 'auto'
+    ..style.whiteSpace = 'pre-wrap'
+    ..style.userSelect = 'text';
+  final HTMLHeadingElement heading = HTMLHeadingElement.h2()
+    ..textContent = '$title (${window.location.hostname})'
+    ..style.margin = '0 0 12px 0'
+    ..style.color = '#ff5252';
+  final HTMLPreElement body = document.createElement('pre') as HTMLPreElement
+    ..textContent = '$error\n\n$stack'
+    ..style.margin = '0'
+    ..style.whiteSpace = 'pre-wrap'
+    ..style.wordBreak = 'break-word'
+    ..style.color = '#f8fafc';
+  overlay.append(heading);
+  overlay.append(body);
+  document.body?.append(overlay);
 }
 
 String sanitizeStack(StackTrace s) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:dart2d/res/crc32.dart';
@@ -141,13 +142,40 @@ class Sounds implements NetworkResourceStore {
     return _audioContext;
   }
 
-  /// Resumes the shared [AudioContext] (must be called from a user gesture on
-  /// iOS Safari so subsequent Web Audio playback is unlocked).
+  /// Resumes the shared [AudioContext] and plays a 1-sample silent buffer from
+  /// a user gesture (`touchend`/`click`/`mouseup`/`keydown`) so iOS Safari
+  /// unlocks Web Audio output, and opts into `'playback'` audioSession when
+  /// available so the hardware silent switch does not mute game audio.
   void unlockAudio() {
+    _configurePlaybackAudioSession();
     final AudioContext? ctx = _ensureAudioContext();
-    if (ctx != null && ctx.state != 'running') {
-      ctx.resume();
+    if (ctx == null) {
+      return;
     }
+    if (ctx.state != 'running') {
+      try {
+        ctx.resume();
+      } catch (_) {}
+      try {
+        final AudioBuffer silent = ctx.createBuffer(1, 1, 22050);
+        final AudioBufferSourceNode src = ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(ctx.destination);
+        src.start();
+      } catch (_) {}
+    }
+  }
+
+  void _configurePlaybackAudioSession() {
+    try {
+      final JSObject nav = window.navigator as JSObject;
+      if (nav.has('audioSession')) {
+        final JSAny? session = nav['audioSession'];
+        if (session != null && session.typeofEquals('object')) {
+          (session as JSObject)['type'] = 'playback'.toJS;
+        }
+      }
+    } catch (_) {}
   }
 
   final Map<Sound, int> _playCountsForTest = <Sound, int>{};
@@ -193,7 +221,9 @@ class Sounds implements NetworkResourceStore {
     if (!multiPlay && playId == null) {
       final AudioBufferSourceNode? prev = _singleChannelSources.remove(sound.url);
       if (prev != null) {
-        prev.stop();
+        try {
+          prev.stop();
+        } catch (_) {}
       }
     }
     if (playId != null) {
@@ -251,7 +281,9 @@ class Sounds implements NetworkResourceStore {
     final AudioBufferSourceNode? activeBufferSource =
         _uniqueBufferSources.remove(playId);
     if (activeBufferSource != null) {
-      activeBufferSource.stop();
+      try {
+        activeBufferSource.stop();
+      } catch (_) {}
     }
     HTMLAudioElement? existing = _uniquePlays[playId];
     if (existing != null) {

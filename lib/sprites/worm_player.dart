@@ -1200,9 +1200,7 @@ class LocalPlayerSprite extends MovingSprite {
     }
 
     if (keyIsDown("Jump")) {
-      if (weaponState != null && weaponState!.changeTime > 0) {
-        weaponState!.changeTime = 0.0;
-      }
+      _dismissWeaponSelectorOnActionIfTouch();
       if (_jetPackSec > 0) {
         velocity.y -= 700 * duration;
         if (_jetParticles != null && _jetParticles!.remove) {
@@ -1232,9 +1230,7 @@ class LocalPlayerSprite extends MovingSprite {
     }
 
     if (keyIsDown("Rope")) {
-      if (weaponState != null && weaponState!.changeTime > 0) {
-        weaponState!.changeTime = 0.0;
-      }
+      _dismissWeaponSelectorOnActionIfTouch();
       _fireRope();
     }
 
@@ -1344,14 +1340,20 @@ class LocalPlayerSprite extends MovingSprite {
     return true;
   }
 
+  void _dismissWeaponSelectorOnActionIfTouch() {
+    if (_mobileControls?.isTouchSupported == true &&
+        weaponState != null &&
+        weaponState!.changeTime > 0) {
+      weaponState!.changeTime = 0.0;
+    }
+  }
+
   bool checkShouldFire() {
     if (!world.network().isCommander()) {
       return false;
     }
     if (keyIsDown("Fire") && inGame()) {
-      if (weaponState != null && weaponState!.changeTime > 0) {
-        weaponState!.changeTime = 0.0;
-      }
+      _dismissWeaponSelectorOnActionIfTouch();
       weaponState?.fire();
     }
     return true;
