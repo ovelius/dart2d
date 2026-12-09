@@ -1,17 +1,11 @@
 library test_peer;
 
-import 'dart:convert';
 
-import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:injectable/injectable.dart';
 
 import 'test_connection.dart';
-import 'package:dart2d/worlds/worlds.dart';
-import 'package:dart2d/net/net.dart';
-import 'test_env.dart';
 import 'dart:async';
 import 'package:dart2d/bindings/annotations.dart';
-import 'test_injector.dart';
 
 String serverChannelPeerId = "";
 // Existing world peers.

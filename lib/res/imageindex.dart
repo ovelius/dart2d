@@ -1,4 +1,4 @@
-library imageindex;
+﻿library imageindex;
 
 import 'dart:async';
 import 'package:dart2d/bindings/annotations.dart';
@@ -10,7 +10,7 @@ import 'package:dart2d/res/resources.dart';
 import 'package:dart2d/res/image_hashes.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:injectable/injectable.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger;
 import 'package:web/web.dart';
 
 // Required for selecting player.
@@ -147,7 +147,6 @@ class ImageIndex implements NetworkResourceStore {
   }
 
   dynamic getImageById(int id) {
-    assert(images[id] != null);
     return images[id];
   }
 

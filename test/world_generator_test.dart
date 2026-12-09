@@ -8,13 +8,11 @@ import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:dart2d/worlds/worlds.dart';
-import 'package:mockito/mockito.dart';
 import 'package:test/test.dart';
 import 'package:web/web.dart';
 
 import 'lib/test_injector.dart';
 import 'lib/test_lib.dart';
-import 'lib/test_mocks.mocks.dart';
 
 int _countOpaquePixels(HTMLCanvasElement canvas,
     {int startX = 0, int? endX, int startY = 0, int? endY}) {

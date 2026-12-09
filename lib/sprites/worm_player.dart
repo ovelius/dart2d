@@ -1,4 +1,4 @@
-import 'dart:js_interop';
+﻿import 'dart:js_interop';
 
 import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -13,7 +13,7 @@ import 'package:dart2d/util/mobile_controls.dart';
 import 'package:dart2d/worlds/worlds.dart';
 import 'package:dart2d/worlds/world_util.dart';
 import 'package:dart2d/phys/vec2.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger;
 import 'package:web/web.dart';
 
 import '../res/sounds.dart';
@@ -871,7 +871,7 @@ class LocalPlayerSprite extends MovingSprite {
 
     // 3. Floating world-space comic callout above remote players so opponents see it too!
     if (!_ownedByThisWorld() && isSuper) {
-      const String badge = "⚡ SUPERBINGO! ⚡";
+      const String badge = "âš¡ SUPERBINGO! âš¡";
       context.font = '900 12px "Trebuchet MS", Arial, sans-serif';
       context.textAlign = "center";
       context.textBaseline = "middle";

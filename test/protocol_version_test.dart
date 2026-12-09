@@ -1,6 +1,5 @@
 import 'package:dart2d/net/connection.dart';
 import 'package:dart2d/net/network.dart';
-import 'package:dart2d/net/state_updates.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/util/gamestate.dart';
 import 'package:dart2d/worlds/worm_world.dart';

@@ -1,6 +1,5 @@
 library worlds;
 
-import "worlds.dart";
 
 export 'byteworld.dart';
 export 'loader.dart';

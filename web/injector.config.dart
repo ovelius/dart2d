@@ -189,7 +189,7 @@ extension GetItInjectableX on _i174.GetIt {
               gh<_i883.ImageIndex>(),
               gh<_i835.Network>(),
               gh<_i835.ChunkHelper>(),
-              gh<_i401.ByteWorld>(),
+              gh<_i114.ByteWorld>(),
             ));
         gh.singleton<_i112.WormWorld>(() => _i112.WormWorld(
               gh<_i64.Network>(),

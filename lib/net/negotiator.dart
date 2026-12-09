@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:logging/logging.dart' show Logger;

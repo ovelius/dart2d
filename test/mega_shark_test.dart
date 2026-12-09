@@ -12,7 +12,6 @@ import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:test/test.dart';
 
-import 'lib/test_env.dart';
 import 'lib/test_injector.dart';
 import 'lib/test_lib.dart';
 

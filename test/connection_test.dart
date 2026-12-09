@@ -3,14 +3,13 @@ import 'dart:js_interop';
 import 'package:clock/clock.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:test/test.dart';
-import 'package:web/helpers.dart';
+import 'package:web/web.dart';
 import 'lib/test_factories.dart';
 import 'lib/test_lib.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:mockito/mockito.dart';
-import 'dart:io';
 import 'lib/test_mocks.mocks.dart';
 
 class FakeClock extends Clock {

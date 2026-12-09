@@ -418,7 +418,7 @@ class MapKeysMatcher extends Matcher {
       return false;
     }
     for (String key in _keys) {
-      if (!data!.containsKey(key)) {
+      if (!data.containsKey(key)) {
         return false;
       }
     }

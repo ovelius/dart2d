@@ -1,25 +1,17 @@
-library dart2d;
+﻿library dart2d;
 
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
-import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/sprites/sprites.dart';
-import 'package:dart2d/util/keystate.dart';
 import 'package:dart2d/util/util.dart';
-import 'package:dart2d/worlds/loader.dart';
 import 'package:dart2d/worlds/worlds.dart';
-import 'package:dart2d/worlds/player_world_selector.dart';
-import 'package:dart2d/worlds/world_themes.dart';
-import 'package:mockito/mockito.dart';
 import 'package:test/test.dart';
 import 'lib/test_injector.dart';
 import 'lib/test_lib.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
-import 'package:dart2d/worlds/worm_world.dart';
+import 'package:logging/logging.dart' show Logger, Level;
 import 'package:dart2d/net/net.dart';
 
-import 'lib/test_mocks.mocks.dart';
 
 void main() {
   setUpAll(() {

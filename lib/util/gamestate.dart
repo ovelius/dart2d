@@ -1,4 +1,4 @@
-library gamestate;
+﻿library gamestate;
 
 
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -7,7 +7,7 @@ import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/keystate.dart';
 import 'package:fixnum/src/int64.dart';
 import 'package:injectable/injectable.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger;
 import 'package:dart2d/net/helpers.dart';
 import 'package:uuid/uuid.dart';
 

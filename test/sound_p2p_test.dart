@@ -1,15 +1,11 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
-import 'package:dart2d/net/chunk_helper.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/res/crc32.dart';
-import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/util/util.dart';
-import 'package:dart2d/worlds/byteworld.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:mockito/mockito.dart';
 import 'package:test/test.dart';

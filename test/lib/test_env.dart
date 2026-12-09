@@ -1,7 +1,5 @@
 import 'package:dart2d/net/net.dart';
-import 'package:dart2d/sprites/sprite_index.dart';
 import 'package:dart2d/worlds/worlds.dart';
-import 'package:dart2d/util/util.dart';
 import 'package:injectable/injectable.dart';
 import 'package:web/web.dart';
 import 'test_factories.dart';
@@ -12,7 +10,6 @@ import 'package:dart2d/res/crc32.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'test_injector.dart';
-import 'test_mocks.mocks.dart';
 import 'test_peer.dart';
 import 'test_connection.dart';
 

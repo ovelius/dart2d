@@ -1,4 +1,4 @@
-import 'dart:js_interop';
+﻿import 'dart:js_interop';
 
 import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -6,7 +6,7 @@ import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger;
 import 'package:dart2d/net/connection.dart';
 import 'package:web/web.dart';
 import 'worm_world.dart';
@@ -152,10 +152,10 @@ void drawControlHelper(CanvasRenderingContext2D context, num controlHelperTime,
 
     // Arrow keys cluster (Left & Right greyed out since unused).
     final double arrowX = wasdX + step * 3 + 22.0;
-    _drawKeyCap(context, arrowX + step, clusterTop, keySize, "↑", active: true);
-    _drawKeyCap(context, arrowX, clusterTop + step, keySize, "←", active: false);
-    _drawKeyCap(context, arrowX + step, clusterTop + step, keySize, "↓", active: true);
-    _drawKeyCap(context, arrowX + step * 2, clusterTop + step, keySize, "→", active: false);
+    _drawKeyCap(context, arrowX + step, clusterTop, keySize, "â†‘", active: true);
+    _drawKeyCap(context, arrowX, clusterTop + step, keySize, "â†", active: false);
+    _drawKeyCap(context, arrowX + step, clusterTop + step, keySize, "â†“", active: true);
+    _drawKeyCap(context, arrowX + step * 2, clusterTop + step, keySize, "â†’", active: false);
 
     context.font = 'bold 12px "Trebuchet MS", Arial, sans-serif';
     _drawCartoonText(context, "Aim", arrowX + step + 6.0, clusterTop + step * 2 + 24.0,
@@ -1208,7 +1208,7 @@ void _drawKittenEasterEgg(
   ctx.font = 'bold 10px "Trebuchet MS", Arial, sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("meow! ♥", 0, -35.8);
+  ctx.fillText("meow! â™¥", 0, -35.8);
 
   ctx.restore();
 }

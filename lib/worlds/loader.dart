@@ -1,5 +1,4 @@
-import 'dart:convert';
-import 'dart:js_interop';
+﻿import 'dart:convert';
 import 'dart:math';
 
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -8,15 +7,12 @@ import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/negotiator.dart';
 import 'package:dart2d/util/fps_counter.dart';
-import 'package:dart2d/worlds/byteworld.dart';
 import 'package:dart2d/worlds/worlds.dart';
 import 'package:web/web.dart';
-import 'package:clock/clock.dart';
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:injectable/injectable.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger;
 import 'loader_animation.dart';
-import 'player_world_selector.dart';
 
 /// Loading stages gating entry into gameplay in [WormWorld].
 ///
@@ -260,13 +256,13 @@ class Loader {
             bgMessage = "Connected! Checking who is online...";
           } else {
             bgMessage = _missingGameNoticeRemaining > 0.0
-                ? "Game not found — checking ongoing games..."
+                ? "Game not found â€” checking ongoing games..."
                 : _findingGameStatus();
           }
         } else if (foundGame && _network.fallbackFromMissingTargetGame()) {
           _missingGameNoticeRemaining = 1.5;
           _playerWorldSelector.stillFindingGame = true;
-          bgMessage = "Game not found — checking ongoing games...";
+          bgMessage = "Game not found â€” checking ongoing games...";
         } else {
           _playerWorldSelector.stillFindingGame = false;
           // Once "Create New Game" has appeared, never lock the player back in "Finding game...".
@@ -473,7 +469,7 @@ class Loader {
   String buildConnectingStatusMessage(int onlineCount, String peerLabel) {
     final int tryingCount = _peerWrapper.connections.length;
     if (tryingCount == 0) {
-      return "$peerLabel · Scouting peers & spinning up WebRTC...";
+      return "$peerLabel Â· Scouting peers & spinning up WebRTC...";
     }
     final ConnectionWrapper conn = _peerWrapper.connections.values.firstWhere(
       (ConnectionWrapper c) => !c.closed,
@@ -487,21 +483,21 @@ class Loader {
     final String ice = conn.iceConnectionState;
     final IceState negState = conn.negotiator.iceState;
     if (conn.usesTurn && conn.negotiator.turnCandidateGathered) {
-      return "$effectiveLabel ($countTag) · TURN relay locked in! [ICE:$ice]";
+      return "$effectiveLabel ($countTag) Â· TURN relay locked in! [ICE:$ice]";
     }
     if (conn.usesTurn) {
-      return "$effectiveLabel ($countTag) · Direct path blocked — summoning TURN relay [ICE:$ice]...";
+      return "$effectiveLabel ($countTag) Â· Direct path blocked â€” summoning TURN relay [ICE:$ice]...";
     }
     if (ice == 'checking') {
-      return "$effectiveLabel ($countTag) · ICE checking P2P tunnels [ICE:$ice]...";
+      return "$effectiveLabel ($countTag) Â· ICE checking P2P tunnels [ICE:$ice]...";
     }
     if (negState == IceState.GATHER_COMPLETED) {
-      return "$effectiveLabel ($countTag) · SDP & ICE candidates swapped [ICE:$ice]...";
+      return "$effectiveLabel ($countTag) Â· SDP & ICE candidates swapped [ICE:$ice]...";
     }
     if (conn.isOfferer) {
-      return "$effectiveLabel ($countTag) · Sending WebRTC OFFER (ICE:$ice)...";
+      return "$effectiveLabel ($countTag) Â· Sending WebRTC OFFER (ICE:$ice)...";
     }
-    return "$effectiveLabel ($countTag) · Answering WebRTC OFFER (ICE:$ice)...";
+    return "$effectiveLabel ($countTag) Â· Answering WebRTC OFFER (ICE:$ice)...";
   }
 
   /**

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:js_interop';
-import 'dart:math';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:dart2d/bindings/annotations.dart';
@@ -371,7 +370,7 @@ class RtcConnectionFactory extends ConnectionFactory {
       localInit.sdp = desc!.sdp;
       localInit.type = desc.type;
       connection.setLocalDescription(localInit).toDart.then((_) {
-        negotiator.sdpReceived(desc!.sdp, desc.type);
+        negotiator.sdpReceived(desc.sdp, desc.type);
       });
     });
     return connection;

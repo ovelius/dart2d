@@ -4,8 +4,6 @@ import 'package:dart2d/util/util.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:test/test.dart';
 
-import 'lib/test_env.dart';
-import 'lib/test_factories.dart';
 import 'lib/test_injector.dart';
 import 'lib/test_lib.dart';
 

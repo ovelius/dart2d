@@ -1,5 +1,5 @@
-import 'package:dart2d/sprites/sprites.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+﻿import 'package:dart2d/sprites/sprites.dart';
+import 'package:logging/logging.dart' show Logger;
 
 // 15 server frames per second.
 const TARGET_SERVER_FRAMES_PER_SECOND = 15;

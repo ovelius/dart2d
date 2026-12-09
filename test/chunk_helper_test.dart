@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
-import 'package:mockito/annotations.dart';
 import 'package:test/test.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/worlds/byteworld.dart';

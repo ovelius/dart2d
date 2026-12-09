@@ -1,10 +1,10 @@
-import 'dart:math';
+﻿import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/sprites/mods.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:injectable/injectable.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger;
 import 'dart:core';
 
 /// Deterministic tie-breaker for commander election and split-commander
@@ -56,7 +56,6 @@ class ConnectionStats {
 
   Clock _clock;
   late DateTime _attemptOpenTime;
-  DateTime? _openTime = null;
   late DateTime lastSendTime;
   late DateTime lastReceiveTime;
 
@@ -76,7 +75,6 @@ class ConnectionStats {
 
   void open() {
     final DateTime now = _clock.now();
-    _openTime = now;
     lastReceiveTime = now;
     lastSendTime = now;
   }

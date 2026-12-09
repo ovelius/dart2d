@@ -1,6 +1,5 @@
 library net;
 
-import "net.dart";
 
 export 'network.dart';
 export 'game_state_update_handler.dart';

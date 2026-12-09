@@ -24,7 +24,6 @@ void main() {
   late MockGameState mockGameState;
   late MockPlayerWorldSelector selector;
   late MockByteWorld byteWorld;
-  late MockWormWorld wormWorld;
   late LocalStorage localStorage;
   late StreamController<int> streamController;
   void tickAndAssertState(LoaderState state) {

@@ -1,4 +1,4 @@
-import 'dart:js_interop';
+﻿import 'dart:js_interop';
 
 import 'package:clock/clock.dart';
 import 'package:dart2d/net/connection.dart';
@@ -8,7 +8,7 @@ import 'package:dart2d/util/util.dart';
 import 'package:dart2d/worlds/world.dart';
 import 'package:dart2d/worlds/world_listener.dart';
 import 'package:injectable/injectable.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger;
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/sprites/sprites.dart';
@@ -18,7 +18,6 @@ import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/net/chunk_helper.dart';
 import 'package:dart2d/net/network.dart';
 import 'package:dart2d/net/helpers.dart';
-import 'package:dart2d/net/state_updates.dart';
 import 'package:web/web.dart';
 import '../net/state_updates.pb.dart';
 import 'byteworld.dart';
@@ -1142,19 +1141,6 @@ class WormWorld extends World {
   }
 
   int _activeDebrisEffectCount() => _frameDebrisEffectCount;
-
-  /**
-   * Reduce the amount of particles if FPS is too low.
-   */
-  int _particleCountFromFps() {
-    if (_drawFps.fps() < 25) {
-      return 0;
-    }
-    if (_drawFps.fps() < 40) {
-      return 10;
-    }
-    return 20;
-  }
 
   void fillRectAt(Vec2 pos, Vec2 size, String colorString,  [bool fromNetwork = false]) {
     byteWorld.fillRectAt(pos, size, colorString);

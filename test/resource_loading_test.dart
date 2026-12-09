@@ -1,4 +1,4 @@
-library dart2d;
+﻿library dart2d;
 
 import 'package:clock/clock.dart';
 import 'package:dart2d/res/imageindex.dart';
@@ -7,9 +7,8 @@ import 'package:test/test.dart';
 import 'lib/test_factories.dart';
 import 'lib/test_injector.dart';
 import 'lib/test_lib.dart';
-import 'lib/fake_canvas.dart';
 import 'package:dart2d/net/net.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger, Level;
 import 'package:dart2d/worlds/worlds.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/util.dart';

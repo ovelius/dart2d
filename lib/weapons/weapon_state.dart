@@ -75,7 +75,6 @@ class WeaponState {
   String _longestWeaponName = "";
   int selectedWeaponIndex = 2;
   int _lastStarterWeaponIndex = 2;
-  double _anglePerWeapon = 0.0;
   bool _remoteSandboxActive = false;
 
   // Mario Kart-style mystery weapon roulette + handicap bingo state.
@@ -158,7 +157,6 @@ class WeaponState {
         }
       }
     });
-    _anglePerWeapon =  (pi * 2)/weapons.length;
   }
 
   Weapon getSelectedWeapon() => weapons[selectedWeaponIndex];
@@ -769,22 +767,6 @@ class WeaponState {
         .clamp(92.0, WHEEL_SIZE.toDouble());
   }
 
-  Point<int> _clampedWheelCenter(Point<int> center) {
-    final int w = _viewportWidth();
-    final int h = _viewportHeight();
-    if (w <= 0 || h <= 0) {
-      return center;
-    }
-    final int margin = (_effectiveWheelRadius() + ICON_SIZE_HALF + 8.0).ceil();
-    final int cx = w > margin * 2
-        ? center.x.clamp(margin, w - margin)
-        : w ~/ 2;
-    final int cy = h > margin * 2
-        ? center.y.clamp(margin, h - margin)
-        : h ~/ 2;
-    return Point<int>(cx, cy);
-  }
-
   weaponStateSelector(Point<int> delta) {
     final List<int> avail = availableWeaponIndices();
     if (avail.isEmpty) {
@@ -1035,7 +1017,7 @@ class WeaponState {
     final double vx = dirX * profile.launchSpeed;
     final double vy = dirY * profile.launchSpeed;
 
-    final double worldGravityY = world.gravity.y as double;
+    final double worldGravityY = world.gravity.y;
     final double gy = worldGravityY * profile.gravityAffect;
 
     const double dt = 0.025;
@@ -1085,7 +1067,7 @@ class WeaponState {
     double vx = dirX * profile.launchSpeed;
     double vy = dirY * profile.launchSpeed;
 
-    final double worldGravityY = world.gravity.y as double;
+    final double worldGravityY = world.gravity.y;
     final double gy = worldGravityY * profile.gravityAffect;
 
     const double dt = 0.008;

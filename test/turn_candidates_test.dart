@@ -1,21 +1,15 @@
 import 'dart:js_interop';
 
 import 'package:clock/clock.dart';
-import 'package:dart2d/net/connection.dart';
-import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/negotiator.dart';
 import 'package:dart2d/net/net.dart';
-import 'package:dart2d/net/peer.dart';
-import 'package:dart2d/net/state_updates.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/util/config_params.dart';
-import 'package:dart2d/worlds/loader.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:test/test.dart';
 import 'package:web/web.dart';
 
 import 'lib/test_env.dart';
-import 'lib/test_factories.dart';
 import 'lib/test_injector.dart';
 
 void main() {

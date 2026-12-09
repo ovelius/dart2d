@@ -1,9 +1,9 @@
-library keystate;
+﻿library keystate;
 
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:injectable/injectable.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger, Level;
 
 @Singleton(scope: 'world')
 class KeyState {

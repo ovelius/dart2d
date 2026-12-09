@@ -1,4 +1,4 @@
-import 'dart:js_interop';
+﻿import 'dart:js_interop';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -9,7 +9,7 @@ import 'lib/test_lib.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/worlds/worlds.dart';
 import 'package:dart2d/worlds/world_util.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger, Level;
 import 'package:dart2d/weapons/abstractweapon.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:dart2d/phys/vec2.dart';
@@ -31,9 +31,9 @@ void main() {
 
   group('World creation test', () {
     test('TestCreateWorld!', () async {
-      WormWorld a = await createTestWorld('a');
-      WormWorld b = await createTestWorld('b');
-      WormWorld c = await createTestWorld('c');
+      await createTestWorld('a');
+      await createTestWorld('b');
+      await createTestWorld('c');
     });
   });
 
@@ -2076,7 +2076,7 @@ void main() {
           reason: "Camper hiding behind bunker wall should take bunker-buster damage");
 
       // Regression 1: Deep mountain (> 250px thick) where Mole drills for the full
-      // MAX_DRILL_TIME (25+ carve ticks) — must NOT die to its own carve ticks and
+      // MAX_DRILL_TIME (25+ carve ticks) â€” must NOT die to its own carve ticks and
       // MUST detonate a full 60px-radius chamber at the end!
       for (final WormWorld w in [worldA, worldB]) {
         w.byteWorld.fillRectAt(Vec2(240.0, 30.0), Vec2(250.0, 240.0), "rgb(110, 85, 60)");
@@ -2098,7 +2098,7 @@ void main() {
       expect(deepMole.health, equals(25),
           reason: "Mole must not lose health to its own tunnel-carving steps");
       final int endX = deepMole.centerPoint().x.round();
-      // Tunnel radius is 24.5px, whereas final explosion radius is 60px — verify
+      // Tunnel radius is 24.5px, whereas final explosion radius is 60px â€” verify
       // terrain 42px vertically above the final center was cleared by the blast!
       expect(worldA.byteWorld.isSolid(endX, 150 - 42), isFalse,
           reason: "Mole must detonate a full 60px blast chamber at end of deep tunnel");
@@ -2184,7 +2184,7 @@ void main() {
           .single;
       expect(hiveA.showCounter, isTrue);
       expect(hiveA.explodeAfter, isNotNull);
-      // Drop onto solid ground at y = 240 — verify it bounces like CatLitterBox instead of exploding on impact!
+      // Drop onto solid ground at y = 240 â€” verify it bounces like CatLitterBox instead of exploding on impact!
       hiveA.setCenter(Vec2(180.0, 224.0));
       hiveA.velocity = Vec2(40.0, 140.0);
       for (int i = 0; i < 3; i++) {

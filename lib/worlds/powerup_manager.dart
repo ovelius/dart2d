@@ -1,7 +1,7 @@
-import 'package:dart2d/sprites/sprites.dart';
+﻿import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:injectable/injectable.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger;
 import 'byteworld.dart';
 import 'dart:math';
 

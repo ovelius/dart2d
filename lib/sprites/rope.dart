@@ -8,8 +8,6 @@ import 'package:dart2d/worlds/byteworld.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:web/web.dart';
 
-import 'movingsprite.dart';
-import 'sprite.dart';
 
 class Rope extends MovingSprite {
   @override

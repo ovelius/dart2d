@@ -4,9 +4,7 @@ import 'dart:js_interop';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/phys/vec2.dart';
-import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/worlds/worm_world.dart';
-import 'package:dart2d/net/state_updates.dart';
 import 'dart:math';
 import 'package:web/web.dart';
 

@@ -26,7 +26,7 @@ class HudMessage {
   double age = 0.0;
   double? displayY;
   final String? senderId;
-  final ImageElement? playerImage;
+  final HTMLImageElement? playerImage;
   final int playerFrames;
   late final _HudTone tone;
 
@@ -119,7 +119,7 @@ class HudMessages {
 
   /// Displays or stacks an emoji reaction HUD message for [senderId].
   void displayEmoji(String senderId, String playerName, String emoji,
-      {ImageElement? playerImage,
+      {HTMLImageElement? playerImage,
       int playerFrames = 1,
       double period = DEFAULT_DURATION}) {
     for (int i = messages.length - 1; i >= 0; i--) {
@@ -345,7 +345,7 @@ class HudMessages {
 
     // 5. Left comic icon badge (single player sprite frame for chat/emoji, tone badge otherwise).
     if (m.playerImage != null) {
-      final ImageElement img = m.playerImage!;
+      final HTMLImageElement img = m.playerImage!;
       final double frameW = img.width / max(1, m.playerFrames);
       context.drawImage(
           img, 0, 0, frameW, img.height, 9.0, pillH / 2.0 - 10.0, 20.0, 20.0);

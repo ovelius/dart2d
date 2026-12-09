@@ -13,7 +13,6 @@ is the projectile a frame behind??
 20: Client-side camera shake when remote damage reduces local player health over network sync (currently fires on commander takeDamage & explosions).
 21: Dynamic WebAudio pan/volume updates for moving looping sprites (e.g. Snake cloud) instead of freezing pan/volume at sound start.
 safeActiveConnections().length == 1).
-23: Clean up unused imports/fields (115 analyzer warnings/info notices across lib/ and test/).
 
 --- Biggest source code issues ---
 24: Split monolithic files by domain/feature:

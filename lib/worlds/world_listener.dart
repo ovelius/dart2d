@@ -1,6 +1,6 @@
-import 'package:dart2d/net/state_updates.pb.dart';
+﻿import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:injectable/injectable.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger;
 import 'package:dart2d/util/hud_messages.dart';
 import 'package:dart2d/util/mobile_controls.dart';
 import 'package:dart2d/phys/vec2.dart';

@@ -1,6 +1,5 @@
 library test_lib;
 
-import 'dart:async';
 
 export 'fake_canvas.dart';
 export 'matchers.dart';

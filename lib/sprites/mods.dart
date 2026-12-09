@@ -1,5 +1,5 @@
-import 'dart:math';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+﻿import 'dart:math';
+import 'package:logging/logging.dart' show Logger;
 
 final Logger log_ = new Logger('Mod');
 final Random _modRandom = new Random();

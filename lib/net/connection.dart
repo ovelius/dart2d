@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:dart2d/net/negotiator.dart';
@@ -7,14 +7,12 @@ import 'package:fixnum/fixnum.dart';
 import 'dart:typed_data';
 import 'package:clock/clock.dart';
 
-import 'package:dart2d/net/network.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/util/util.dart';
-import 'package:logging/logging.dart' show Logger, Level, LogRecord;
+import 'package:logging/logging.dart' show Logger, Level;
 import 'package:web/web.dart';
 import 'dart:math';
 import 'dart:core';
-import 'helpers.dart';
 
 
 List<RTCIceServer> getTurnIceServers() => [
@@ -455,7 +453,7 @@ class ConnectionWrapper {
         for (dynamic handler in _packetListenerBindings.handlerFor(updateType)) {
           try {
             handler(this, update);
-          } catch (e,s) {
+          } catch (e) {
             log.severe("'${this.id}': Error handling type ${updateType} data ${update.toDebugString()}, error: $e");
             if (THROW_SEND_ERRORS_FOR_TEST) {
               throw e;
@@ -759,7 +757,7 @@ class ConnectionWrapper {
       _sendFailures = 0;
       _firstSendFailureTime = null;
       _sendFailureTickSeconds = 0.0;
-    } catch (e, s) {
+    } catch (e) {
       if (THROW_SEND_ERRORS_FOR_TEST) {
         log.severe("Error sending ${data}!");
         throw e;

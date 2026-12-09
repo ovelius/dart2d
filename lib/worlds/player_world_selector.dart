@@ -7,9 +7,6 @@ import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart' show Logger;
 import 'package:web/web.dart';
 
-import '../net/connection.dart';
-import '../net/helpers.dart';
-import '../net/network.dart';
 import 'world_generator.dart';
 import 'world_themes.dart';
 import 'package:dart2d/util/util.dart';
@@ -388,20 +385,6 @@ class PlayerWorldSelector {
 
   bool _rectContains(Rectangle<double> r, int x, int y) {
     return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-  }
-
-  bool _onPoint(Point<int> p, int x, int y, double scaledWidth) {
-    return _onPointRect(p, x, y, scaledWidth, scaledWidth);
-  }
-
-  bool _onPointRect(
-      Point<int> p, int x, int y, double scaledWidth, double scaledHeight) {
-    if (x >= p.x && x <= p.x + scaledWidth) {
-      if (y >= p.y && y <= p.y + scaledHeight) {
-        return true;
-      }
-    }
-    return false;
   }
 
   double _effectiveLocalSelectionElapsedSeconds() {
@@ -1083,7 +1066,6 @@ class PlayerWorldSelector {
   }
 
   List<Point<int>>? _spritePositions = null;
-  double _scale = 1.0;
   int _maxWidth = -1;
 
   void _partitionSprites() {
@@ -1111,7 +1093,6 @@ class PlayerWorldSelector {
     final double gridH = cardH * rows + gapY * (rows - 1);
     final double startX = (_width - gridW) * 0.5;
     final double startY = topMargin + (availH - gridH) * 0.5;
-    _scale = min(cardW, cardH) / _maxWidth;
 
     for (int i = 0; i < PLAYER_SPRITES.length; i++) {
       final int col = i % cols;
