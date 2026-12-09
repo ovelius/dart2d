@@ -405,7 +405,8 @@ void main() {
       // Tick loader into FINDING_SERVER while the connection is half-open.
       world.loader.loaderTick(0.01);
       expect(world.loader.currentState(), equals(LoaderState.FINDING_SERVER));
-      expect(world.loader.currentMessage(), equals('Finding game to join... 0/1'));
+      expect(world.loader.currentMessage(), contains('WebRTC OFFER'));
+      expect(world.loader.currentMessage(), isNot(contains('Finding game to join')));
 
       // Advance past OpenTimeout + TURN extensions (14s+) so tickConnections prunes it.
       now = now.add(const Duration(seconds: 20));

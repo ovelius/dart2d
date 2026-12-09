@@ -1220,7 +1220,7 @@ class LocalPlayerSprite extends MovingSprite {
         }
       } else if (onGround) {
         velocity.y += JUMP_VELOCITY;
-        world.playSound(Sound.JUMP);
+        world.playSoundAtSprite(this, Sound.JUMP);
         onGround = false;
       }
     }

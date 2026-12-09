@@ -192,6 +192,12 @@ class SpriteIndex {
         ? NetworkType.REMOTE_FORWARD
         : NetworkType.REMOTE;
     sprite.networkId = networkId;
+    if (data.hasPosition()) {
+      sprite.position = Vec2.fromProto(data.position);
+    }
+    if (data.hasSize()) {
+      sprite.size = Vec2.fromProto(data.size);
+    }
     world.addSprite(sprite);
     if (sprite is Powerup) {
       world.powerupManager()?.trackPowerup(sprite);

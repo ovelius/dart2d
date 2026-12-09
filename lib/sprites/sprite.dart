@@ -43,6 +43,14 @@ enum MovementType {
   DYNAMIC,
 }
 
+enum DrawLayer {
+  /// Standard world pass (players, terrain entities, powerups, projectiles).
+  WORLD,
+
+  /// Post-world overlay pass drawn on top of [WORLD] sprites (e.g. [Rope]).
+  OVERLAY,
+}
+
 class Sprite {
   static const int FLAG_FULL_FRAME = 1;
   static const int FLAG_COMMANDER_DATA = 2;
@@ -50,6 +58,8 @@ class Sprite {
   static const int FLAG_NO_MOVEMENTS = 8;
 
   static const int UNLIMITED_LIFETIME = -1;
+  DrawLayer get drawLayer => DrawLayer.WORLD;
+
   // Position, size, image and rendered angle.
   Vec2 position = new Vec2();
   // Access via getRadius()

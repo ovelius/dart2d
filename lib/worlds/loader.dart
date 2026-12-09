@@ -459,7 +459,7 @@ class Loader {
   }
 
   (int, String) _onlinePeerSummary() {
-    final int onlineCount = (_peerWrapper.activeIds?.length ?? 1) - 1;
+    final int onlineCount = max(0, (_peerWrapper.activeIds?.length ?? 1) - 1);
     final String peerLabel = onlineCount <= 0
         ? "No other peers online yet"
         : "$onlineCount ${onlineCount == 1 ? 'peer' : 'peers'} online";
@@ -475,25 +475,29 @@ class Loader {
       (ConnectionWrapper c) => !c.closed,
       orElse: () => _peerWrapper.connections.values.first,
     );
-    final String countTag = "$tryingCount/$onlineCount";
+    final String countTag =
+        onlineCount > 0 ? "$tryingCount/$onlineCount" : "$tryingCount";
+    final String effectiveLabel = (onlineCount <= 0 && tryingCount > 0)
+        ? "$tryingCount ${tryingCount == 1 ? 'peer' : 'peers'}"
+        : peerLabel;
     final String ice = conn.iceConnectionState;
     final IceState negState = conn.negotiator.iceState;
     if (conn.usesTurn && conn.negotiator.turnCandidateGathered) {
-      return "$peerLabel ($countTag) · TURN relay locked in! [ICE:$ice]";
+      return "$effectiveLabel ($countTag) · TURN relay locked in! [ICE:$ice]";
     }
     if (conn.usesTurn) {
-      return "$peerLabel ($countTag) · Direct path blocked — summoning TURN relay [ICE:$ice]...";
+      return "$effectiveLabel ($countTag) · Direct path blocked — summoning TURN relay [ICE:$ice]...";
     }
     if (ice == 'checking') {
-      return "$peerLabel ($countTag) · ICE checking P2P tunnels [ICE:$ice]...";
+      return "$effectiveLabel ($countTag) · ICE checking P2P tunnels [ICE:$ice]...";
     }
     if (negState == IceState.GATHER_COMPLETED) {
-      return "$peerLabel ($countTag) · SDP & ICE candidates swapped [ICE:$ice]...";
+      return "$effectiveLabel ($countTag) · SDP & ICE candidates swapped [ICE:$ice]...";
     }
     if (conn.isOfferer) {
-      return "$peerLabel ($countTag) · Sending WebRTC OFFER (ICE:$ice)...";
+      return "$effectiveLabel ($countTag) · Sending WebRTC OFFER (ICE:$ice)...";
     }
-    return "$peerLabel ($countTag) · Answering WebRTC OFFER (ICE:$ice)...";
+    return "$effectiveLabel ($countTag) · Answering WebRTC OFFER (ICE:$ice)...";
   }
 
   /**

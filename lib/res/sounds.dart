@@ -150,12 +150,16 @@ class Sounds implements NetworkResourceStore {
     }
   }
 
+  final Map<Sound, int> _playCountsForTest = <Sound, int>{};
+  int getPlayCountForTest(Sound sound) => _playCountsForTest[sound] ?? 0;
+
   Future playSound(Sound sound,
       {double volume = 1.0,
       bool multiPlay = false,
       String? playId = null,
       double pan = 0.0}) {
     if (!soundEnabled) return Future.value(null);
+    _playCountsForTest[sound] = (_playCountsForTest[sound] ?? 0) + 1;
 
     final AudioBuffer? buffer = _audioBuffers[sound.url];
     final AudioContext? ctx = buffer != null ? _ensureAudioContext() : null;

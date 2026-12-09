@@ -5241,6 +5241,15 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   );
 
   @override
+  _i10.DrawLayer get drawLayer =>
+      (super.noSuchMethod(
+            Invocation.getter(#drawLayer),
+            returnValue: _i10.DrawLayer.WORLD,
+            returnValueForMissingStub: _i10.DrawLayer.WORLD,
+          )
+          as _i10.DrawLayer);
+
+  @override
   Map<String, int> getControls() =>
       (super.noSuchMethod(
             Invocation.method(#getControls, []),

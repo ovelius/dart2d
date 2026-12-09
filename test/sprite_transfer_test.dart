@@ -1589,7 +1589,7 @@ void main() {
       for (final p in [playerA, playerBOnA, playerBOnB]) {
         p.collision = false;
         p.flags |= Sprite.FLAG_NO_GRAVITY;
-        p.position = Vec2(2.0, 2.0);
+        p.position = Vec2(0.0, 0.0);
         p.velocity = Vec2.ZERO;
       }
 
@@ -1597,7 +1597,7 @@ void main() {
       final List<Powerup> spawnedOnA = [];
       double xPos = 15.0;
       for (final PowerUpType type in PowerUpType.values) {
-        Powerup p = Powerup(Vec2(xPos, 45.0), type, worldA.imageIndex())
+        Powerup p = Powerup(Vec2(xPos, 62.0), type, worldA.imageIndex())
           ..velocity = Vec2.ZERO
           ..flags = Sprite.FLAG_NO_GRAVITY;
         worldA.addSprite(p);

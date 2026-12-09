@@ -573,16 +573,35 @@ class WormWorld extends World {
       _canvas.save();
       _canvas.translate(-viewPoint.x + shakeOffset.x, -viewPoint.y + shakeOffset.y);
     }
+    // Pass 1: step physics/collisions for all sprites and draw DrawLayer.WORLD
+    // sprites in ID order. Non-WORLD sprites (e.g. Rope on DrawLayer.OVERLAY)
+    // are deferred so a target with a higher networkId cannot paint over them.
+    final List<MovingSprite> overlaySprites = <MovingSprite>[];
     for (int networkId in spriteIndex.spriteIds()) {
       MovingSprite sprite = spriteIndex[networkId] as MovingSprite;
       if (!freeze && !_network.hasNetworkProblem()) {
         sprite.frame(duration, frames, gravity);
       }
-      if(shouldDraw(sprite))
-        sprite.drawWithInterpolation(_canvas, localKeyState.debug);
+      if (shouldDraw(sprite)) {
+        if (sprite.drawLayer != DrawLayer.WORLD) {
+          overlaySprites.add(sprite);
+        } else {
+          sprite.drawWithInterpolation(_canvas, localKeyState.debug);
+        }
+      }
       collisionCheck(networkId, duration);
       if (sprite.remove) {
         removeSprite(sprite.networkId!);
+      }
+    }
+    // Pass 2: draw deferred overlay sprites (sorted by DrawLayer) after all
+    // WORLD sprites so attached elements like Rope always appear on top of both
+    // their owner and any latched target regardless of networkId order.
+    if (overlaySprites.isNotEmpty) {
+      overlaySprites.sort((MovingSprite a, MovingSprite b) =>
+          a.drawLayer.index.compareTo(b.drawLayer.index));
+      for (final MovingSprite sprite in overlaySprites) {
+        sprite.drawWithInterpolation(_canvas, localKeyState.debug);
       }
     }
     _drawSpawnTargetBeacon(_canvas);

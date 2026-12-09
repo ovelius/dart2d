@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:clock/clock.dart';
+
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -1833,5 +1835,94 @@ void main() {
       interp.advance(0.02);
       expect(interp.renderPosition!.x, equals(300.0));
     });
+
+    test('CreateSpriteFromNetwork uses sprite position for spawn_sound instead of (0, 0)', () async {
+      final WormWorld world = await createTestWorld('sndpos');
+      final Sounds sounds = getIt<Sounds>();
+
+      world.startAsServer('host');
+      world.frameDraw(0.05);
+      final ConnectionWrapper conn = ConnectionWrapper(
+        world.network(),
+        world.hudMessages,
+        'remote',
+        world.packetListenerBindings,
+        ConfigParams({}),
+        ConnectionFrameHandler(ConfigParams({})),
+        Clock(),
+      );
+
+      final int before = sounds.getPlayCountForTest(Sound.DARTGUN);
+
+      // Listener at (2000, 2000): far from (0, 0), right next to (2020, 2000).
+      world.playerSprite!.position = Vec2(2000.0, 2000.0);
+      final SpriteUpdate nearUpdate = SpriteUpdate()
+        ..position = Vec2(2020.0, 2000.0).toProto()
+        ..size = Vec2(20.0, 6.0).toProto()
+        ..spawnSound = Sound.DARTGUN.index;
+      world.spriteIndex.CreateSpriteFromNetwork(
+          world, 5001, SpriteConstructor.DART, conn, nearUpdate);
+      expect(sounds.getPlayCountForTest(Sound.DARTGUN), equals(before + 1));
+
+      // Listener at (0, 0): far from (2020, 2000) -> spawn_sound must stay silent.
+      world.playerSprite!.position = Vec2(0.0, 0.0);
+      final SpriteUpdate farUpdate = SpriteUpdate()
+        ..position = Vec2(2020.0, 2000.0).toProto()
+        ..size = Vec2(20.0, 6.0).toProto()
+        ..spawnSound = Sound.DARTGUN.index;
+      world.spriteIndex.CreateSpriteFromNetwork(
+          world, 5002, SpriteConstructor.DART, conn, farUpdate);
+      expect(sounds.getPlayCountForTest(Sound.DARTGUN), equals(before + 1));
+    });
+
+    test('Rope drawLayer renders after attached target even when target has higher networkId', () async {
+      final WormWorld world = await createTestWorld('ropelayer');
+      world.startAsServer('host');
+      world.frameDraw(0.05);
+
+      final List<String> drawOrder = <String>[];
+      final _OrderRecordingSprite target =
+          _OrderRecordingSprite(Vec2(100.0, 100.0), Vec2(40.0, 40.0), drawOrder)
+            ..networkId = 9000
+            ..networkType = NetworkType.LOCAL_ONLY;
+      final _OrderRecordingRope rope =
+          _OrderRecordingRope(world, world.playerSprite!, drawOrder)
+            ..networkId = 50
+            ..networkType = NetworkType.LOCAL_ONLY
+            ..locked = true
+            ..lockedOnOther = target;
+
+      expect(target.drawLayer, equals(DrawLayer.WORLD));
+      expect(rope.drawLayer, equals(DrawLayer.OVERLAY));
+
+      world.addSprite(rope);
+      world.addSprite(target);
+      world.frameDraw(0.01);
+
+      expect(drawOrder, equals(<String>['target', 'rope']));
+    });
   });
+}
+
+class _OrderRecordingSprite extends MovingSprite {
+  final List<String> drawOrder;
+  _OrderRecordingSprite(Vec2 pos, Vec2 size, this.drawOrder)
+      : super(pos, size, SpriteType.RECT);
+
+  @override
+  draw(CanvasRenderingContext2D context, bool debug) {
+    drawOrder.add('target');
+  }
+}
+
+class _OrderRecordingRope extends Rope {
+  final List<String> drawOrder;
+  _OrderRecordingRope(WormWorld world, LocalPlayerSprite owner, this.drawOrder)
+      : super.createWithOwner(world, owner, 0.0, 0.0);
+
+  @override
+  draw(CanvasRenderingContext2D context, bool debug) {
+    drawOrder.add('rope');
+    super.draw(context, debug);
+  }
 }

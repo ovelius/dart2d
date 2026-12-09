@@ -12,6 +12,9 @@ import 'movingsprite.dart';
 import 'sprite.dart';
 
 class Rope extends MovingSprite {
+  @override
+  DrawLayer get drawLayer => DrawLayer.OVERLAY;
+
   late WormWorld world;
   bool locked = false;
   bool invisibleOutsideCanvas = false;
@@ -118,8 +121,15 @@ class Rope extends MovingSprite {
     if (owner == null) {
       return;
     }
-    final Vec2 start = owner!.centerPoint();
-    final Vec2 hookCenter = centerPoint();
+    final Vec2 start = owner!.renderPosition + owner!.size.multiply(0.5);
+    final Vec2 hookCenter = (locked && lockedOnOther != null)
+        ? (_lockedOffset != null
+            ? lockedOnOther!.renderPosition +
+                _lockedOffset! +
+                size.multiply(0.5)
+            : lockedOnOther!.renderPosition +
+                lockedOnOther!.size.multiply(0.5))
+        : centerPoint();
     final double dx = hookCenter.x - start.x;
     final double dy = hookCenter.y - start.y;
     final double dist = sqrt(dx * dx + dy * dy);
