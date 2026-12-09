@@ -63,11 +63,14 @@ void main() {
 
       final Bot bot = getIt<Bot>();
 
-      // No opponent yet -> keys remain released.
+      // No opponent yet -> fire/aim keys stay released while bot explores.
       bot.tick(0.016);
       expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.F), isFalse);
-      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.D), isFalse);
-      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.A), isFalse);
+      expect(
+        world.localKeyState.keysDown.containsKey(KeyCodeDart.D) ||
+            world.localKeyState.keysDown.containsKey(KeyCodeDart.A),
+        isTrue,
+      );
 
       // Add an opponent to the right -> bot walks right (D) and fires (F).
       final LocalPlayerSprite enemy = spawnPlayerInWorld(
@@ -82,11 +85,10 @@ void main() {
       expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.A), isFalse);
       expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.F), isTrue);
 
-      // Opponent dies/leaves -> bot releases combat and movement keys.
+      // Opponent dies/leaves -> bot stops firing.
       enemy.remove = true;
       bot.tick(0.016);
       expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.F), isFalse);
-      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.D), isFalse);
     });
 
     test('re-acquires new player sprite across multiple games without locking up', () async {
@@ -146,6 +148,10 @@ void main() {
       bot.tick(0.016);
       expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.A), isTrue);
       expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.D), isFalse);
+      // Gun starts pointing right (0.0) while enemy2 is left -> aims first, then fires once aligned.
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.F), isFalse);
+      game2Self.gun.angle = 3.141592653589793;
+      bot.tick(0.016);
       expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.F), isTrue);
     });
 
@@ -183,6 +189,85 @@ void main() {
       self.position.x += 20;
       bot.tick(0.016);
       expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.W), isFalse);
+    });
+
+    test('limits vision range and adapts difficulty to score difference', () async {
+      final WormWorld world = await createTestWorld('a');
+      world.startAsServer('a');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+
+      final LocalPlayerSprite self = world.playerSprite!;
+      self.position = Vec2(100, 100);
+      final LocalPlayerSprite farEnemy = spawnPlayerInWorld(
+        world,
+        connectionId: 'b',
+        spriteId: 2000,
+        position: Vec2(1400, 100),
+      );
+      final PlayerInfoProto selfInfo = getIt<SelfPlayerInfoProvider>().getSelfInfo()!;
+      final PlayerInfoProto enemyInfo =
+          world.network().getGameState().playerInfoByConnectionId('b')!;
+
+      final Bot bot = getIt<Bot>();
+      expect(bot.computeDifficulty(), equals(0.5));
+
+      // Opponent at 1300px away is beyond sight range -> bot does not fire.
+      bot.tick(0.016);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.F), isFalse);
+
+      // Bot far ahead (+4) -> difficulty drops to 0.0 (shorter 500px sight).
+      selfInfo.score = 6;
+      enemyInfo.score = 2;
+      expect(bot.computeDifficulty(), equals(0.0));
+      farEnemy.position = Vec2(750, 100); // 650px away: outside 500px sight.
+      bot.tick(0.016);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.F), isFalse);
+
+      // Bot far behind (-4) -> difficulty rises to 1.0 (850px sight, true aim).
+      selfInfo.score = 1;
+      enemyInfo.score = 5;
+      expect(bot.computeDifficulty(), equals(1.0));
+      bot.tick(0.016);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.F), isTrue);
+    });
+
+    test('seeks useful nearby powerups and prefers mystery weapons', () async {
+      final WormWorld world = await createTestWorld('a');
+      world.startAsServer('a');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+
+      final LocalPlayerSprite self = world.playerSprite!;
+      self.position = Vec2(400, 100);
+      self.health = LocalPlayerSprite.MAX_HEALTH;
+
+      // Full-health HEALTH powerup to the left is ignored; POWERUP to the right is sought.
+      final Powerup fullHealth =
+          Powerup(Vec2(260, 100), PowerUpType.HEALTH, world.imageIndex())
+            ..networkId = 5000;
+      final Powerup mysteryBox =
+          Powerup(Vec2(560, 100), PowerUpType.POWERUP, world.imageIndex())
+            ..networkId = 5001;
+      world.spriteIndex[5000] = fullHealth;
+      world.spriteIndex[5001] = mysteryBox;
+
+      final Bot bot = getIt<Bot>();
+      bot.tick(0.016);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.D), isTrue);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.A), isFalse);
+
+      // Once holding an unlocked mystery weapon, bot keeps it across weapon-change ticks.
+      final int mysteryIdx =
+          self.weaponState!.weapons.indexWhere((w) => w.isMysteryWeapon);
+      self.weaponState!.weapons[mysteryIdx].unlocked = true;
+      self.weaponState!.weapons[mysteryIdx].shotsLeft = 3;
+      self.weaponState!.selectedWeaponIndex = mysteryIdx;
+
+      for (int i = 0; i < 10; i++) {
+        bot.tick(0.5);
+      }
+      expect(self.weaponState!.selectedWeaponIndex, equals(mysteryIdx));
     });
   });
 }
