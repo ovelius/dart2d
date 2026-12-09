@@ -12,14 +12,12 @@ is the projectile a frame behind??
 17: Copy / Share Invite Link button in lobby & HUD for #!game=<uuid>&peer=<id> (and clear #! hash on match end).
 20: Client-side camera shake when remote damage reduces local player health over network sync (currently fires on commander takeDamage & explosions).
 21: Dynamic WebAudio pan/volume updates for moving looping sprites (e.g. Snake cloud) instead of freezing pan/volume at sound start.
-22: Revisit TURN ICE restart on both ends (lib/net/connection.dart:694) and 6-player churn auto-heal.
-    - Add ICE restarts for games with 3+ players (currently 2-player ICE restart only triggers when safeActiveConnections().length == 1).
+safeActiveConnections().length == 1).
 23: Clean up unused imports/fields (115 analyzer warnings/info notices across lib/ and test/).
 
 --- Biggest source code issues ---
 24: Split monolithic files by domain/feature:
     - lib/worlds/world_generator.dart (13,265 lines) -> split per theme/biome & rendering helpers.
-    - lib/weapons/weapon_state.dart (2,696 lines) -> separate weapon registry, HUD/wheel UI, and procedural icon painters.
 25: Untangle WormWorld (1,389 lines) / Network (1,531 lines) / PlayerWorldSelector (1,490 lines) circular dependencies and separate rendering from simulation/networking.
 27: Separate Canvas2D rendering code from sprite physics/state classes (zoo_weapons, death_effect, loader_animation) for cleaner testing and LOD scaling.
 

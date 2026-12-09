@@ -1,0 +1,287 @@
+﻿part of 'weapon_state.dart';
+
+  void _drawWeaponIconAt(
+    CanvasRenderingContext2D context,
+    ImageIndex imageIndex,
+    int index,
+    num x,
+    num y, [
+    int tileSize = WeaponState.ICON_TILE_SIZE,
+    HTMLImageElement? iconImages,
+  ]) {
+    if (index == WeaponState.SHARK_ICON_INDEX) {
+      _drawSharkWeaponIcon(
+          context, imageIndex, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      return;
+    }
+    if (index == WeaponState.DRAGON_ICON_INDEX) {
+      _drawDragonWeaponIcon(
+          context, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      return;
+    }
+    if (index == WeaponState.BLUEBOTTLE_ICON_INDEX) {
+      _drawBluebottleWeaponIcon(
+          context, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      return;
+    }
+    final HTMLImageElement sheet =
+        iconImages ?? imageIndex.getImageByName("weapon_icons.png");
+    if ((index + 1) * 128 <= sheet.width && sheet.height >= 128) {
+      context.drawImage(sheet,
+          index * 128, 0, 128, 128,
+          x, y,
+          tileSize, tileSize);
+    } else {
+      context.save();
+      context.fillStyle = "#424b54".toJS;
+      context.beginPath();
+      context.roundRect(x, y, tileSize, tileSize, 10.0.toJS);
+      context.fill();
+      context.restore();
+    }
+  }
+
+void _drawSharkWeaponIcon(CanvasRenderingContext2D context,
+      ImageIndex imgIdx, double x, double y, double size) {
+    final double cx = x + size * 0.5;
+    final double cy = y + size * 0.5;
+    final double r = size * 0.44;
+    context.save();
+    final CanvasGradient bg =
+        context.createRadialGradient(cx, cy - r * 0.25, 2.0, cx, cy, r);
+    bg.addColorStop(0.0, "#66e8ff");
+    bg.addColorStop(1.0, "#0e4d78");
+    context.fillStyle = bg;
+    context.strokeStyle = "#ffe97a".toJS;
+    context.lineWidth = max(1.5, size * 0.045);
+    context.beginPath();
+    context.arc(cx, cy, r, 0.0, pi * 2.0);
+    context.fill();
+    context.stroke();
+
+    final int? sharkId = imgIdx.imageByName["shark.png"];
+    if (sharkId != null && sharkId >= 0 && sharkId < imgIdx.images.length) {
+      final HTMLImageElement sharkImg = imgIdx.getImageById(sharkId);
+      if (sharkImg.width > 0 && sharkImg.height > 0) {
+        final double srcW = HunterSharkProjectile.frameWidthForImage(sharkImg);
+        final double drawW = size * 0.84;
+        final double drawH = drawW * (sharkImg.height / srcW);
+        context.drawImage(
+          sharkImg,
+          0,
+          0,
+          srcW,
+          sharkImg.height,
+          cx - drawW * 0.5,
+          cy - drawH * 0.5,
+          drawW,
+          drawH,
+        );
+      }
+    }
+    context.restore();
+  }
+
+void _drawDragonWeaponIcon(
+      CanvasRenderingContext2D context, double x, double y, double size) {
+    final double cx = x + size * 0.5;
+    final double cy = y + size * 0.5;
+    final double r = size * 0.44;
+    context.save();
+    final CanvasGradient bg =
+        context.createRadialGradient(cx + r * 0.15, cy, 2.0, cx, cy, r);
+    bg.addColorStop(0.0, "#fb923c");
+    bg.addColorStop(0.55, "#b91c1c");
+    bg.addColorStop(1.0, "#450a0a");
+    context.fillStyle = bg;
+    context.strokeStyle = "#ffe97a".toJS;
+    context.lineWidth = max(1.5, size * 0.045);
+    context.beginPath();
+    context.arc(cx, cy, r, 0.0, pi * 2.0);
+    context.fill();
+    context.stroke();
+
+    // Clip artwork inside the badge.
+    context.beginPath();
+    context.arc(cx, cy, r * 0.94, 0.0, pi * 2.0);
+    context.clip();
+
+    // Normalized coordinate space centered on (cx, cy), scaled by s.
+    context.translate(cx, cy);
+    final double s = size / 64.0;
+    context.scale(s, s);
+
+    // Blazing fire breath cone shooting from dragon jaws to the right!
+    final CanvasGradient flameGrad = context.createLinearGradient(-2, 2, 26, 0);
+    flameGrad.addColorStop(0.0, "#fef08a");
+    flameGrad.addColorStop(0.45, "#f97316");
+    flameGrad.addColorStop(1.0, "#dc2626");
+    context.fillStyle = flameGrad;
+    context.beginPath();
+    context.moveTo(-2, 0);
+    context.quadraticCurveTo(10, -10, 26, -7);
+    context.quadraticCurveTo(18, -1, 27, 3);
+    context.quadraticCurveTo(16, 8, 23, 13);
+    context.quadraticCurveTo(8, 12, -2, 6);
+    context.closePath();
+    context.fill();
+
+    // White-hot inner flame tongue.
+    context.fillStyle = "#fffbeb".toJS;
+    context.beginPath();
+    context.moveTo(-1, 2);
+    context.quadraticCurveTo(8, -2, 16, 1);
+    context.quadraticCurveTo(8, 6, -1, 4);
+    context.closePath();
+    context.fill();
+
+    // Dragon swept golden horns.
+    context.fillStyle = "#fde047".toJS;
+    context.strokeStyle = "#1e1b18".toJS;
+    context.lineWidth = 1.6;
+    context.beginPath();
+    context.moveTo(-14, -10);
+    context.lineTo(-24, -22);
+    context.lineTo(-9, -14);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    // Dragon head & open jaws (crimson-red scales).
+    context.fillStyle = "#ef4444".toJS;
+    context.beginPath();
+    context.moveTo(-22, 16);
+    context.quadraticCurveTo(-24, -6, -12, -14);
+    context.quadraticCurveTo(-2, -16, 4, -7);
+    context.lineTo(1, -2);
+    context.lineTo(-8, 1);
+    context.lineTo(2, 8);
+    context.quadraticCurveTo(-6, 15, -14, 14);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    // White fangs & fierce glowing yellow eye.
+    context.fillStyle = "#ffffff".toJS;
+    context.beginPath();
+    context.moveTo(-2, -3);
+    context.lineTo(0, 1);
+    context.lineTo(2, -3);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = "#fde047".toJS;
+    context.beginPath();
+    context.ellipse(-9, -7, 3.2, 2.0, -0.3, 0, pi * 2.0);
+    context.fill();
+    context.fillStyle = "#111827".toJS;
+    context.beginPath();
+    context.arc(-8.5, -7, 1.1, 0, pi * 2.0);
+    context.fill();
+
+    context.restore();
+  }
+
+void _drawBluebottleWeaponIcon(
+      CanvasRenderingContext2D context, double x, double y, double size) {
+    final double cx = x + size * 0.5;
+    final double cy = y + size * 0.5;
+    final double r = size * 0.44;
+    context.save();
+    final CanvasGradient bg =
+        context.createRadialGradient(cx, cy - r * 0.2, 2.0, cx, cy, r);
+    bg.addColorStop(0.0, "#38bdf8");
+    bg.addColorStop(0.55, "#1d4ed8");
+    bg.addColorStop(1.0, "#0f172a");
+    context.fillStyle = bg;
+    context.strokeStyle = "#7dd3fc".toJS;
+    context.lineWidth = max(1.5, size * 0.045);
+    context.beginPath();
+    context.arc(cx, cy, r, 0.0, pi * 2.0);
+    context.fill();
+    context.stroke();
+
+    context.beginPath();
+    context.arc(cx, cy, r * 0.94, 0.0, pi * 2.0);
+    context.clip();
+
+    context.translate(cx, cy);
+    final double s = size / 64.0;
+    context.scale(s, s);
+
+    // Trailing blue-violet tentacles with dark contrast outlines.
+    context.lineCap = "round";
+    for (int i = -2; i <= 2; i++) {
+      final double bx = i * 5.2;
+      context.strokeStyle = "#081229".toJS;
+      context.lineWidth = i == 0 ? 4.0 : 3.2;
+      context.beginPath();
+      context.moveTo(bx, 2);
+      context.quadraticCurveTo(bx + (i.isEven ? 3 : -3), 12, bx + i * 1.2, 22);
+      context.stroke();
+
+      context.strokeStyle = i.isEven ? "#38bdf8".toJS : "#c084fc".toJS;
+      context.lineWidth = i == 0 ? 2.2 : 1.6;
+      context.beginPath();
+      context.moveTo(bx, 2);
+      context.quadraticCurveTo(bx + (i.isEven ? 3 : -3), 12, bx + i * 1.2, 22);
+      context.stroke();
+    }
+
+    // Translucent high-contrast bluebottle dome.
+    final CanvasGradient bellGrad =
+        context.createRadialGradient(-4, -10, 2, 0, -4, 18);
+    bellGrad.addColorStop(0.0, "#a5f3fc");
+    bellGrad.addColorStop(0.5, "#0ea5e9");
+    bellGrad.addColorStop(1.0, "#1e3a8a");
+    context.fillStyle = bellGrad;
+    context.strokeStyle = "#081229".toJS;
+    context.lineWidth = 2.2;
+    context.beginPath();
+    context.arc(0, -3, 15, pi, 0.0, false);
+    context.quadraticCurveTo(15, 5, 10, 5);
+    context.quadraticCurveTo(5, 2, 0, 5);
+    context.quadraticCurveTo(-5, 2, -10, 5);
+    context.quadraticCurveTo(-15, 5, -15, -3);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    // Top sail crest with dark outline.
+    context.fillStyle = "#c026d3".toJS;
+    context.strokeStyle = "#081229".toJS;
+    context.lineWidth = 1.8;
+    context.beginPath();
+    context.ellipse(0, -17, 9, 4.0, -0.1, 0, pi * 2.0);
+    context.fill();
+    context.stroke();
+
+    // Crisp cartoon eyes matching the BluebottleProjectile.
+    for (final double ex in <double>[-4.6, 4.6]) {
+      context.fillStyle = "#ffffff".toJS;
+      context.strokeStyle = "#081229".toJS;
+      context.lineWidth = 1.4;
+      context.beginPath();
+      context.ellipse(ex, -4.2, 2.7, 3.3, 0.0, 0, pi * 2.0);
+      context.fill();
+      context.stroke();
+
+      context.fillStyle = "#081229".toJS;
+      context.beginPath();
+      context.arc(ex + 0.4, -3.9, 1.4, 0, pi * 2.0);
+      context.fill();
+
+      context.fillStyle = "#ffffff".toJS;
+      context.beginPath();
+      context.arc(ex - 0.3, -4.9, 0.65, 0, pi * 2.0);
+      context.fill();
+    }
+
+    // Glossy highlight bubble.
+    context.fillStyle = "rgba(255, 255, 255, 0.9)".toJS;
+    context.beginPath();
+    context.ellipse(-6.5, -11.0, 3.4, 1.7, -0.45, 0, pi * 2.0);
+    context.fill();
+
+    context.restore();
+  }
