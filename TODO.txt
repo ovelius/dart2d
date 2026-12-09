@@ -19,7 +19,6 @@ is the projectile a frame behind??
 --- Biggest source code issues ---
 24: Split monolithic files by domain/feature:
     - lib/worlds/world_generator.dart (13,265 lines) -> split per theme/biome & rendering helpers.
-    - lib/sprites/zoo_weapons.dart (4,002 lines) & lib/sprites/world_damage_projectile.dart (3,986 lines) -> split into one file per weapon/projectile family.
     - lib/weapons/weapon_state.dart (2,696 lines) -> separate weapon registry, HUD/wheel UI, and procedural icon painters.
 25: Untangle WormWorld (1,389 lines) / Network (1,531 lines) / PlayerWorldSelector (1,490 lines) circular dependencies and separate rendering from simulation/networking.
 27: Separate Canvas2D rendering code from sprite physics/state classes (zoo_weapons, death_effect, loader_animation) for cleaner testing and LOD scaling.
