@@ -23,6 +23,7 @@ enum Mod {
   SHARK,
   SKUNK,
   BLUEBOTTLE,
+  PENCIL_YETI,
   DROWNING,
   LAVA,
   UNKNOWN,
@@ -129,6 +130,16 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killer popped a jellyfish right in $killed's face!",
     (killed, killer) => "$killed got stung by $killer's floating bluebottle!",
   ],
+  Mod.PENCIL_YETI: [
+    (killed, killer) => "$killed got scribbled out by $killer's ugly Yeti!",
+    (killed, killer) => "$killer's sketchy Yeti chewed up $killed!",
+    (killed, killer) => "$killed was erased by $killer's Pencil Twist!",
+    (killed, killer) => "$killer forgot a stencil and drew a Yeti that ate $killed!",
+    (killed, killer) => "$killed became a snack in $killer's 2B pencil masterpiece!",
+    (killed, killer) => "$killer's stick-figure Yeti thought $killed looked delicious!",
+    (killed, killer) => "$killed couldn't outrun $killer's abominable doodle!",
+    (killed, killer) => "$killer traced outside the lines and unleashed a Yeti on $killed!",
+  ],
   Mod.DROWNING: [
     (killed, killer) => "$killed got knocked into the deep blue by $killer!",
     (killed, killer) => "$killer sent $killed sleeping with the fishes!",
@@ -159,9 +170,21 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.SHARK: (p) => "$p got mistaken for bait by their own Mega Shark!",
   Mod.SKUNK: (p) => "$p forgot a gas mask for their own Skunk cloud!",
   Mod.BLUEBOTTLE: (p) => "$p popped their own BlueBottle Popper!",
+  Mod.PENCIL_YETI: (p) => _yetiSelfMessages[_modRandom.nextInt(_yetiSelfMessages.length)](p),
   Mod.DROWNING: (p) => _drowningSelfMessages[_modRandom.nextInt(_drowningSelfMessages.length)](p),
   Mod.LAVA: (p) => _lavaSelfMessages[_modRandom.nextInt(_lavaSelfMessages.length)](p),
 };
+
+final List<String Function(String player)> _yetiSelfMessages = [
+  (p) => "$p got eaten by their own sketchy drawing!",
+  (p) => "$p should've used a stencil—their ugly Yeti ate them instead!",
+  (p) => "$p's art teacher gave an F, and their Yeti gave a chomp!",
+  (p) => "$p drew a Yeti so bad it decided to eat its creator!",
+  (p) => "$p tried to shade a Yeti and got swallowed whole!",
+  (p) => "$p's abominable doodle turned on its artist!",
+  (p) => "$p clearly skipped art class—their own Yeti ate them!",
+  (p) => "$p forgot the eraser and got chewed up by their own sketch!",
+];
 
 final List<String Function(String player)> _drowningSelfMessages = [
   (p) => "$p forgot their floaties!",
@@ -218,6 +241,7 @@ const Map<Mod, String> _modDisplayNames = <Mod, String>{
   Mod.SHARK: "Mega Shark",
   Mod.SKUNK: "Skunk cloud",
   Mod.BLUEBOTTLE: "BlueBottle Popper",
+  Mod.PENCIL_YETI: "Pencil twist",
   Mod.DROWNING: "Water",
   Mod.LAVA: "Lava",
   Mod.UNKNOWN: "Unknown",
@@ -254,6 +278,7 @@ const Map<Mod, int> _modWeaponIconIndices = <Mod, int>{
   Mod.SHARK: 15,
   Mod.COFFEE: 16,
   Mod.BLUEBOTTLE: 17,
+  Mod.PENCIL_YETI: 18,
 };
 
 /// Returns the weapon icon index for [modIndex], or `null` for non-weapon mods

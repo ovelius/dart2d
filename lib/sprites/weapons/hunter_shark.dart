@@ -528,13 +528,13 @@ class HunterSharkProjectile extends WorldDamageProjectile {
 
     // 3. Distinct golden-white sunflare when sunglasses snap onto the face!
     if (flareT > 0.0 && flareT < 1.0) {
-      _drawLensFlare(context, -6.0, -6.5, flareT, isRed: false, scale: 1.0);
+      drawLensFlare(context, -6.0, -6.5, flareT, isRed: false, scale: 1.0);
     }
 
     // 4. Slightly smaller red lens flare on the shark when locking onto a new target!
     final double lockFlareT = lockFlareProgress;
     if (_lockFlareRemaining > 0.0 && lockFlareT > 0.0 && lockFlareT < 1.0) {
-      _drawLensFlare(context, -6.0, -6.5, lockFlareT, isRed: true, scale: 0.72);
+      drawLensFlare(context, -6.0, -6.5, lockFlareT, isRed: true, scale: 0.72);
     }
 
     context.restore();
@@ -547,7 +547,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
       final Sprite? targetSprite = world.spriteIndex[_lockedTargetId!];
       if (targetSprite is LocalPlayerSprite && targetSprite.inGame()) {
         final Vec2 tc = targetSprite.centerPoint();
-        _drawLensFlare(context, tc.x, tc.y, lockFlareT, isRed: true, scale: 0.72);
+        drawLensFlare(context, tc.x, tc.y, lockFlareT, isRed: true, scale: 0.72);
       }
     }
 
@@ -556,7 +556,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
     }
   }
 
-  void _drawLensFlare(
+  static void drawLensFlare(
     CanvasRenderingContext2D context,
     double x,
     double y,

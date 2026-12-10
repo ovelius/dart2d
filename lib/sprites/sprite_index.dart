@@ -42,6 +42,8 @@ enum SpriteConstructor {
   WHALE,
   SPACE_ROCK,
   BLUEBOTTLE,
+  PENCIL_YETI,
+  PENCIL_YETI_ERASE,
 }
 
 /**
@@ -152,6 +154,12 @@ class SpriteIndex {
     SpriteConstructor.BLUEBOTTLE:
         (WormWorld world, int spriteId, String connectionId) =>
             new BluebottleProjectile.remote(world),
+    SpriteConstructor.PENCIL_YETI:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new PencilYetiProjectile(world, 0.0, 0.0, 0, world.imageIndex()),
+    SpriteConstructor.PENCIL_YETI_ERASE:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new PencilYetiEraseEffect(world, 0.0, 0.0),
   };
 
   static MovingSprite? fromWorldByIndex(WormWorld world, int spriteId,

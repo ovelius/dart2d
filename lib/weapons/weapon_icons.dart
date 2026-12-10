@@ -19,6 +19,10 @@
           context, x.toDouble(), y.toDouble(), tileSize.toDouble());
       return;
     }
+    if (index == WeaponState.PENCIL_YETI_ICON_INDEX) {
+      _drawPencilYetiWeaponIcon(context, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      return;
+    }
     if (index == WeaponState.BLUEBOTTLE_ICON_INDEX) {
       _drawBluebottleWeaponIcon(
           context, x.toDouble(), y.toDouble(), tileSize.toDouble());
@@ -282,6 +286,62 @@ void _drawBluebottleWeaponIcon(
     context.beginPath();
     context.ellipse(-6.5, -11.0, 3.4, 1.7, -0.45, 0, pi * 2.0);
     context.fill();
+
+    context.restore();
+  }
+
+  void _drawPencilYetiWeaponIcon(
+      CanvasRenderingContext2D context, double x, double y, double tileSize) {
+    final double scale = tileSize / WeaponState.ICON_TILE_SIZE;
+    context.save();
+    context.translate(x + tileSize * 0.5, y + tileSize * 0.5);
+    context.scale(scale, scale);
+    context.rotate(-0.68);
+
+    // Bold diagonal #2 wooden pencil centered in the icon tile.
+    // Graphite tip.
+    context.fillStyle = "#1f2430".toJS;
+    context.beginPath();
+    context.moveTo(-25, 0);
+    context.lineTo(-18, -4.5);
+    context.lineTo(-18, 4.5);
+    context.closePath();
+    context.fill();
+
+    // Wood cone.
+    context.fillStyle = "#f2c68d".toJS;
+    context.strokeStyle = "#2b2d42".toJS;
+    context.lineWidth = 1.6;
+    context.beginPath();
+    context.moveTo(-18, -4.5);
+    context.lineTo(-8, -7.5);
+    context.lineTo(-8, 7.5);
+    context.lineTo(-18, 4.5);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    // Yellow hexagonal shaft + highlight stripe.
+    context.fillStyle = "#ffd13b".toJS;
+    context.beginPath();
+    context.rect(-8, -7.5, 25, 15);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#ffe885".toJS;
+    context.fillRect(-7, -5.5, 23, 3.5);
+
+    // Silver ferrule + pink eraser.
+    context.fillStyle = "#cfd8e3".toJS;
+    context.beginPath();
+    context.rect(17, -7.5, 6, 15);
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = "#ff7aa8".toJS;
+    context.beginPath();
+    context.roundRect(23, -7, 7, 14, 3.0.toJS);
+    context.fill();
+    context.stroke();
 
     context.restore();
   }

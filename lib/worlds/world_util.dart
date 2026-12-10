@@ -959,10 +959,13 @@ void drawKilledView(CanvasRenderingContext2D context,
   double backdropAlpha = 0.65;
   if (player.spawnIn <= LocalPlayerSprite.RESPAWN_TIME) {
     double deadElapsed = LocalPlayerSprite.RESPAWN_TIME - player.spawnIn;
-    if (deadElapsed < 1.0 || deadElapsed > 4.5) {
+    final double overlayStart = player.killedByMod == Mod.PENCIL_YETI
+        ? PencilYetiProjectile.SWALLOW_DURATION + 0.5
+        : 1.0;
+    if (deadElapsed < overlayStart || deadElapsed > 4.5) {
       return;
     }
-    double fadeIn = ((deadElapsed - 1.0) / 0.6).clamp(0.0, 1.0);
+    double fadeIn = ((deadElapsed - overlayStart) / 0.6).clamp(0.0, 1.0);
     double fadeOut = ((4.5 - deadElapsed) / 0.9).clamp(0.0, 1.0);
     overlayAlpha = min(fadeIn, fadeOut);
     backdropAlpha = 0.30;

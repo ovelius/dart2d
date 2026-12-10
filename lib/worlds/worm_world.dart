@@ -802,19 +802,32 @@ class WormWorld extends World {
       }
 
       // Timeline across the 5.0s respawn:
-      // 0.00 - 0.65s: Stay zoomed in on the KO pop.
-      // 0.65 - 1.95s: Smoothly zoom out to reveal the whole battlefield.
-      // 1.95 - 2.65s: Hold full battlefield overview (new spawn picked at 2.5s).
-      // 2.65 - 4.95s: Smoothly zoom back in onto the spawn location until spawn.
+      // Normally:
+      //   0.00 - 0.65s: Stay zoomed in on the KO pop.
+      //   0.65 - 1.95s: Smoothly zoom out to reveal the whole battlefield.
+      //   1.95 - 2.65s: Hold full battlefield overview (new spawn picked at 2.5s).
+      //   2.65 - 4.95s: Smoothly zoom back in onto the spawn location until spawn.
+      // When eaten by Pencil twist, stay zoomed in through the full swallow +
+      // at least 0.5s of the "YUMMI!" bubble before zooming out.
+      final double zoomOutStart = player.killedByMod == Mod.PENCIL_YETI
+          ? PencilYetiProjectile.SWALLOW_DURATION + 0.5
+          : 0.65;
+      final double zoomOutEnd =
+          player.killedByMod == Mod.PENCIL_YETI ? 3.45 : 1.95;
+      final double holdEnd =
+          player.killedByMod == Mod.PENCIL_YETI ? 3.70 : 2.65;
       double zoomProgress;
-      if (_deathCameraElapsed < 0.65) {
+      if (_deathCameraElapsed < zoomOutStart) {
         zoomProgress = 1.0;
-      } else if (_deathCameraElapsed < 1.95) {
-        zoomProgress = 1.0 - _smoothStep((_deathCameraElapsed - 0.65) / 1.30);
-      } else if (_deathCameraElapsed < 2.65) {
+      } else if (_deathCameraElapsed < zoomOutEnd) {
+        zoomProgress = 1.0 -
+            _smoothStep(
+                (_deathCameraElapsed - zoomOutStart) / (zoomOutEnd - zoomOutStart));
+      } else if (_deathCameraElapsed < holdEnd) {
         zoomProgress = 0.0;
       } else {
-        zoomProgress = _smoothStep((_deathCameraElapsed - 2.65) / 2.30);
+        zoomProgress =
+            _smoothStep((_deathCameraElapsed - holdEnd) / (4.95 - holdEnd));
       }
 
       // Exponential zoom interpolation gives constant perceived zoom speed.

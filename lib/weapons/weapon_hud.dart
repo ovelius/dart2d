@@ -751,7 +751,8 @@ extension WeaponStateHud on WeaponState {
 
   _draw(CanvasRenderingContext2D context) {
     context.save();
-    if (!isCarryingReadyShark()) {
+    final bool carryingSpecial = isCarryingSpecialHeldItem();
+    if (!carryingSpecial) {
       if (getSelectedWeapon().hasLaserSight) {
         _drawLaserSight(context);
       } else if (owner.drawWeaponHelpers()) {
@@ -762,7 +763,7 @@ extension WeaponStateHud on WeaponState {
       }
     }
     if (owner.drawWeaponHelpers()) {
-      if (!isCarryingReadyShark()) {
+      if (!carryingSpecial) {
         _drawMagazineIndicator(context);
       }
       if (reloading()) {

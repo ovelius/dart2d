@@ -5525,6 +5525,15 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
           as bool);
 
   @override
+  bool isCarryingReadyPencilForDisplay() =>
+      (super.noSuchMethod(
+            Invocation.method(#isCarryingReadyPencilForDisplay, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   _i10.SpriteConstructor remoteRepresentation() =>
       (super.noSuchMethod(
             Invocation.method(#remoteRepresentation, []),
@@ -5603,6 +5612,33 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
     bool? debug,
   ) => super.noSuchMethod(
     Invocation.method(#drawWithInterpolation, [context, debug]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  ({bool hitWall, bool onGround}) resolveTerrainCollision(
+    _i4.ByteWorld? world,
+    int? direction, {
+    double? bounciness = 0.2,
+    int? walkableHillHeight = 4,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #resolveTerrainCollision,
+              [world, direction],
+              {
+                #bounciness: bounciness,
+                #walkableHillHeight: walkableHillHeight,
+              },
+            ),
+            returnValue: (hitWall: false, onGround: false),
+            returnValueForMissingStub: (hitWall: false, onGround: false),
+          )
+          as ({bool hitWall, bool onGround}));
+
+  @override
+  void moveToClosestNonSolid(_i4.ByteWorld? world) => super.noSuchMethod(
+    Invocation.method(#moveToClosestNonSolid, [world]),
     returnValueForMissingStub: null,
   );
 

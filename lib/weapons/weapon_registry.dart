@@ -166,4 +166,11 @@ List<Weapon> _buildDefaultWeapons(Random random) => [
       sprite.spawn_sound = Sound.BLUEBOTTLE_FIRE;
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true),
+    new Weapon("Pencil twist", WeaponState.PENCIL_YETI_ICON_INDEX, 1, 8.0, 1.0,
+        (WeaponState weaponState) {
+      PencilYetiProjectile sprite = PencilYetiProjectile.createWithOwner(
+          weaponState.world, weaponState.owner, weaponState.owner.gun);
+      sprite.spawn_sound = Sound.WEAPON_SWITCH;
+      weaponState.world.addSprite(sprite);
+    }, isMysteryWeapon: true, mysteryWeight: WeaponState.SHARK_MYSTERY_WEIGHT),
 ];

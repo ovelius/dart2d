@@ -114,6 +114,7 @@ class LocalPlayerSprite extends MovingSprite {
   bool _wasInGame = false;
   bool _wasCollisionAuthority = false;
   bool? _remoteCarryingReadyShark;
+  bool? _remoteCarryingReadyPencil;
   late StickySprite _shield;
 
   PlayerInfoProto? get killer => _killer;
@@ -308,7 +309,7 @@ class LocalPlayerSprite extends MovingSprite {
         velocity.y = 0.0;
       }
       int steps = 0;
-      while (steps < _MAX_PUSH_OUT_PIXELS &&
+      while (steps < MovingSprite.MAX_TERRAIN_PUSH_OUT_PIXELS &&
           _hitsHorizontalRow(
               surface, (position.y + size.y - 1.0).toInt(), 1, -1)) {
         position.y--;
@@ -320,7 +321,7 @@ class LocalPlayerSprite extends MovingSprite {
         velocity.y = -velocity.y * BOUCHYNESS;
       }
       int steps = 0;
-      while (steps < _MAX_PUSH_OUT_PIXELS &&
+      while (steps < MovingSprite.MAX_TERRAIN_PUSH_OUT_PIXELS &&
           _hitsHorizontalRow(surface, (position.y - 1.0).toInt(), 2, -4)) {
         position.y++;
         steps++;
@@ -354,148 +355,20 @@ class LocalPlayerSprite extends MovingSprite {
     return false;
   }
 
-  static const int _MAX_PUSH_OUT_PIXELS = 8;
-
   collide(MovingSprite? other, ByteWorld? world, int? direction) {
     if (other is PixelCollidable && other != null) {
       _collideWithPixelSurface(other as PixelCollidable, other);
       return;
     }
     if (world != null && direction != null) {
-      final double origX = position.x;
-      final double origY = position.y;
-      bool hitPushLimit = false;
-
-      if (direction & MovingSprite.DIR_BELOW == MovingSprite.DIR_BELOW) {
+      final terrain = resolveTerrainCollision(
+        world,
+        direction,
+        bounciness: BOUCHYNESS,
+        walkableHillHeight: WALKABLE_HILL_PIXEL_HEIGHT,
+      );
+      if (terrain.onGround) {
         onGround = true;
-        if (velocity.y.abs() > 1.0) {
-          velocity.y = -velocity.y * BOUCHYNESS;
-        } else {
-          velocity.y = 0.0;
-        }
-        if (direction != MovingSprite.DIR_BELOW) {
-          // Go back right a bit.
-          if (direction & MovingSprite.DIR_LEFT == MovingSprite.DIR_LEFT) {
-            int steps = 0;
-            while (steps < _MAX_PUSH_OUT_PIXELS &&
-                world.isCanvasCollide(
-                    position.x.toInt(), position.y.toInt(),
-                    // Allow a few pixels of incline...
-                    1, size.y.toInt() - WALKABLE_HILL_PIXEL_HEIGHT)) {
-              position.x++;
-              steps++;
-            }
-            if (steps >= _MAX_PUSH_OUT_PIXELS) hitPushLimit = true;
-            direction -= MovingSprite.DIR_LEFT;
-          }
-          // Go back left a bit.
-          if (direction & MovingSprite.DIR_RIGHT == MovingSprite.DIR_RIGHT) {
-            int steps = 0;
-            while (steps < _MAX_PUSH_OUT_PIXELS &&
-                world.isCanvasCollide(
-                    position.x.toInt() + size.x.toInt(), position.y.toInt(),
-                    // Allow a few pixels of incline...
-                    1, size.y.toInt() - WALKABLE_HILL_PIXEL_HEIGHT)) {
-              position.x--;
-              steps++;
-            }
-            if (steps >= _MAX_PUSH_OUT_PIXELS) hitPushLimit = true;
-            direction -= MovingSprite.DIR_RIGHT;
-          }
-        }
-        // Check one more time, but y -1.
-        int steps = 0;
-        while (steps < _MAX_PUSH_OUT_PIXELS &&
-            world.isCanvasCollide(
-                (position.x + 1).toInt(), (position.y + size.y - 1.0).toInt(), (size.x - 1).toInt(), 1)) {
-          position.y--;
-          steps++;
-        }
-        if (steps >= _MAX_PUSH_OUT_PIXELS) hitPushLimit = true;
-      }
-      if (direction & MovingSprite.DIR_ABOVE == MovingSprite.DIR_ABOVE) {
-        if (velocity.y < 0) {
-          velocity.y = -velocity.y * BOUCHYNESS;
-        }
-        // Check one more time, but more above..
-        int steps = 0;
-        while (steps < _MAX_PUSH_OUT_PIXELS &&
-            world.isCanvasCollide(
-                (position.x + 2).toInt(),
-                (position.y - 1).toInt(),
-                (size.x - 4).toInt(), 1)) {
-          position.y++;
-          steps++;
-        }
-        if (steps >= _MAX_PUSH_OUT_PIXELS) hitPushLimit = true;
-      }
-
-      if (hitPushLimit) {
-        position.x = origX;
-        position.y = origY;
-        _moveToClosestNonSolid(world);
-        return;
-      }
-
-      if (direction & MovingSprite.DIR_LEFT == MovingSprite.DIR_LEFT) {
-        if (velocity.x < 0) {
-          velocity.x = -velocity.x * BOUCHYNESS;
-          position.x++;
-        }
-      }
-      if (direction & MovingSprite.DIR_RIGHT == MovingSprite.DIR_RIGHT) {
-        if (velocity.x > 0) {
-          velocity.x = -velocity.x * BOUCHYNESS;
-          position.x--;
-        }
-      }
-    }
-  }
-
-  /// Searches outward in expanding rings from the current position for the
-  /// closest non-solid area that fits the player's bounding box.
-  void _moveToClosestNonSolid(ByteWorld world) {
-    final int w = size.x.toInt();
-    final int h = size.y.toInt();
-    final int startX = position.x.round();
-    final int startY = position.y.round();
-    const int maxRadius = 64;
-    for (int r = 1; r <= maxRadius; r += 2) {
-      double bestDistSq = double.infinity;
-      int? bestX;
-      int? bestY;
-      for (int dx = -r; dx <= r; dx += 2) {
-        for (final int dy in [-r, r]) {
-          final int nx = startX + dx;
-          final int ny = startY + dy;
-          if (!world.isCanvasCollide(nx, ny, w, h)) {
-            final double d = (dx * dx + dy * dy).toDouble();
-            if (d < bestDistSq) {
-              bestDistSq = d;
-              bestX = nx;
-              bestY = ny;
-            }
-          }
-        }
-      }
-      for (int dy = -r + 2; dy <= r - 2; dy += 2) {
-        for (final int dx in [-r, r]) {
-          final int nx = startX + dx;
-          final int ny = startY + dy;
-          if (!world.isCanvasCollide(nx, ny, w, h)) {
-            final double d = (dx * dx + dy * dy).toDouble();
-            if (d < bestDistSq) {
-              bestDistSq = d;
-              bestX = nx;
-              bestY = ny;
-            }
-          }
-        }
-      }
-      if (bestX != null && bestY != null) {
-        position.x = bestX.toDouble();
-        position.y = bestY.toDouble();
-        return;
       }
     }
   }
@@ -517,6 +390,23 @@ class LocalPlayerSprite extends MovingSprite {
     }
     return false;
   }
+
+  /// True while the player's own Pencil Yeti is still being drawn/flaring.
+  bool _isImmobilizedByPencilYeti() {
+    for (final int id in world.spriteIndex.spriteIds()) {
+      final Sprite? s = world.spriteIndex[id];
+      if (s is PencilYetiProjectile &&
+          !s.remove &&
+          s.owner?.networkId == networkId &&
+          s.isInIntro) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _isImmobilizedByActiveSummon() =>
+      isImmobilizedByShark() || _isImmobilizedByPencilYeti();
 
   void triggerSpawnEffect() {
     _spawnEffectRemaining = SPAWN_EFFECT_DURATION;
@@ -683,7 +573,9 @@ class LocalPlayerSprite extends MovingSprite {
     if (_spawnEffectRemaining > 0.0) {
       _applySpawnPopTransform(context);
     }
-    if (!isCarryingReadySharkForDisplay()) {
+    if (isCarryingReadyPencilForDisplay()) {
+      _drawCarriedPencil(context);
+    } else if (!isCarryingReadySharkForDisplay()) {
       context.save();
       gun.draw(context, debug);
       context.restore();
@@ -1119,7 +1011,7 @@ class LocalPlayerSprite extends MovingSprite {
     if (joinScoreScreenRemaining > 0.0) {
       joinScoreScreenRemaining = max(0.0, joinScoreScreenRemaining - duration);
     }
-    final bool immobilized = !inGame() || isImmobilizedByShark();
+    final bool immobilized = !inGame() || _isImmobilizedByActiveSummon();
     if (immobilized) {
       velocity = Vec2.ZERO;
       acceleration = Vec2.ZERO;
@@ -1171,7 +1063,7 @@ class LocalPlayerSprite extends MovingSprite {
     if (!inGame()) {
       return true;
     }
-    if (isImmobilizedByShark()) {
+    if (_isImmobilizedByActiveSummon()) {
       velocity = Vec2.ZERO;
       acceleration = Vec2.ZERO;
       if (_jetParticles != null) {
@@ -1452,7 +1344,9 @@ class LocalPlayerSprite extends MovingSprite {
         spawnIn = RESPAWN_TIME;
         _killedByMod = mod;
         _deathMessage(mod);
-        _addDeathParticles();
+        if (mod != Mod.PENCIL_YETI) {
+          _addDeathParticles();
+        }
       } else if (_shieldPoints <= 0) {
         _addDamageParticles();
       }
@@ -1548,7 +1442,8 @@ class LocalPlayerSprite extends MovingSprite {
     ExtraSpriteData data = ExtraSpriteData()
       ..extraFloat.add(gun.angle)
       ..extraInt.add(weaponState!.selectedWeaponIndex)
-      ..extraBool.add(weaponState?.isCarryingReadyShark() ?? false);
+      ..extraBool.add(weaponState?.isCarryingReadyShark() ?? false)
+      ..extraBool.add(weaponState?.isCarryingReadyPencil() ?? false);
     if (world.network().isCommander()) {
       data.extraInt
         ..add(health)
@@ -1588,6 +1483,9 @@ class LocalPlayerSprite extends MovingSprite {
     }
     if (data.extraBool.isNotEmpty) {
       _remoteCarryingReadyShark = data.extraBool[0];
+    }
+    if (data.extraBool.length > 1) {
+      _remoteCarryingReadyPencil = data.extraBool[1];
     }
     if (weaponState != null &&
         data.extraInt.length >= 6 &&
@@ -1645,14 +1543,39 @@ class LocalPlayerSprite extends MovingSprite {
     }
   }
 
-  bool isCarryingReadySharkForDisplay() {
+  bool _carryingFlagForDisplay(
+    bool? remoteFlag,
+    bool Function(WeaponState) localCheck,
+  ) {
     if (_ownedByThisWorld()) {
-      return weaponState?.isCarryingReadyShark() ?? false;
+      return weaponState != null && localCheck(weaponState!);
     }
-    if (_remoteCarryingReadyShark != null) {
-      return _remoteCarryingReadyShark!;
+    if (remoteFlag != null) {
+      return remoteFlag;
     }
-    return weaponState?.isCarryingReadyShark() ?? false;
+    return weaponState != null && localCheck(weaponState!);
+  }
+
+  bool isCarryingReadySharkForDisplay() => _carryingFlagForDisplay(
+      _remoteCarryingReadyShark, (ws) => ws.isCarryingReadyShark());
+
+  bool isCarryingReadyPencilForDisplay() => _carryingFlagForDisplay(
+      _remoteCarryingReadyPencil, (ws) => ws.isCarryingReadyPencil());
+
+  void _drawCarriedPencil(CanvasRenderingContext2D context) {
+    final Vec2 c = centerPoint();
+    final double tipX = c.x + cos(gun.angle) * 34.0;
+    final double tipY = c.y + sin(gun.angle) * 34.0;
+    context.save();
+    context.translate(tipX, tipY);
+    context.scale(1.275, 1.275);
+    PencilYetiProjectile.drawWoodenPencil(
+      context,
+      0.0,
+      0.0,
+      angleOffset: gun.angle + pi + 0.68,
+    );
+    context.restore();
   }
 
   void _drawCarriedShark(CanvasRenderingContext2D context) {

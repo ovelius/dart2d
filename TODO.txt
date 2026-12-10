@@ -19,6 +19,7 @@ safeActiveConnections().length == 1).
     - lib/worlds/world_generator.dart (13,265 lines) -> split per theme/biome & rendering helpers.
 25: Untangle WormWorld (1,389 lines) / Network (1,531 lines) / PlayerWorldSelector (1,490 lines) circular dependencies and separate rendering from simulation/networking.
 27: Separate Canvas2D rendering code from sprite physics/state classes (zoo_weapons, death_effect, loader_animation) for cleaner testing and LOD scaling.
+28: Adjust the mystery powerup probability of "Pencil twist" (currently SHARK_MYSTERY_WEIGHT = 0.35, ~2.76% base / ~1.42% at 4+ frags behind).
 
 
 Enable identity platformÖ https://console.cloud.google.com/marketplace/details/google-cloud-platform/customer-identity?project=dart2d-73e64

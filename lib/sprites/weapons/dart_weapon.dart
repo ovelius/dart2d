@@ -53,7 +53,7 @@ class DartProjectile extends WorldDamageProjectile {
       if (!shouldDamageTarget(other)) {
         return;
       }
-      if (other is HunterSharkProjectile) {
+      if (other is HunterSharkProjectile || other is PencilYetiProjectile) {
         if (owner != null && other.takesDamage(Mod.DARTGUN)) {
           other.takeDamage(damage, owner!, Mod.DARTGUN);
           this.remove = true;

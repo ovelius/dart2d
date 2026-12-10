@@ -240,6 +240,169 @@ class MovingSprite extends Sprite {
   collide(MovingSprite? other, ByteWorld? world, int? direction) {
   }
 
+  static const int MAX_TERRAIN_PUSH_OUT_PIXELS = 8;
+
+  /// Resolves axis-aligned terrain collision against [world] with slope-climbing
+  /// support up to [walkableHillHeight] pixels and ring-search recovery if
+  /// push-out exceeds [MAX_TERRAIN_PUSH_OUT_PIXELS].
+  ({bool onGround, bool hitWall}) resolveTerrainCollision(
+    ByteWorld world,
+    int direction, {
+    double bounciness = 0.2,
+    int walkableHillHeight = 4,
+  }) {
+    final double origX = position.x;
+    final double origY = position.y;
+    bool hitPushLimit = false;
+    bool landed = false;
+    bool hitWall = false;
+
+    if (direction & DIR_BELOW == DIR_BELOW) {
+      landed = true;
+      if (velocity.y.abs() > 1.0) {
+        velocity.y = -velocity.y * bounciness;
+      } else {
+        velocity.y = 0.0;
+      }
+      if (direction != DIR_BELOW) {
+        // Go back right a bit.
+        if (direction & DIR_LEFT == DIR_LEFT) {
+          int steps = 0;
+          while (steps < MAX_TERRAIN_PUSH_OUT_PIXELS &&
+              world.isCanvasCollide(
+                  position.x.toInt(),
+                  position.y.toInt(),
+                  // Allow a few pixels of incline...
+                  1,
+                  size.y.toInt() - walkableHillHeight)) {
+            position.x++;
+            steps++;
+          }
+          if (steps > 0) hitWall = true;
+          if (steps >= MAX_TERRAIN_PUSH_OUT_PIXELS) hitPushLimit = true;
+          direction -= DIR_LEFT;
+        }
+        // Go back left a bit.
+        if (direction & DIR_RIGHT == DIR_RIGHT) {
+          int steps = 0;
+          while (steps < MAX_TERRAIN_PUSH_OUT_PIXELS &&
+              world.isCanvasCollide(
+                  position.x.toInt() + size.x.toInt(),
+                  position.y.toInt(),
+                  // Allow a few pixels of incline...
+                  1,
+                  size.y.toInt() - walkableHillHeight)) {
+            position.x--;
+            steps++;
+          }
+          if (steps > 0) hitWall = true;
+          if (steps >= MAX_TERRAIN_PUSH_OUT_PIXELS) hitPushLimit = true;
+          direction -= DIR_RIGHT;
+        }
+      }
+      // Check one more time, but y -1.
+      int steps = 0;
+      while (steps < MAX_TERRAIN_PUSH_OUT_PIXELS &&
+          world.isCanvasCollide(
+              (position.x + 1).toInt(),
+              (position.y + size.y - 1.0).toInt(),
+              (size.x - 1).toInt(),
+              1)) {
+        position.y--;
+        steps++;
+      }
+      if (steps >= MAX_TERRAIN_PUSH_OUT_PIXELS) hitPushLimit = true;
+    }
+    if (direction & DIR_ABOVE == DIR_ABOVE) {
+      if (velocity.y < 0) {
+        velocity.y = -velocity.y * bounciness;
+      }
+      // Check one more time, but more above..
+      int steps = 0;
+      while (steps < MAX_TERRAIN_PUSH_OUT_PIXELS &&
+          world.isCanvasCollide(
+              (position.x + 2).toInt(),
+              (position.y - 1).toInt(),
+              (size.x - 4).toInt(),
+              1)) {
+        position.y++;
+        steps++;
+      }
+      if (steps >= MAX_TERRAIN_PUSH_OUT_PIXELS) hitPushLimit = true;
+    }
+
+    if (hitPushLimit) {
+      position.x = origX;
+      position.y = origY;
+      moveToClosestNonSolid(world);
+      return (onGround: landed, hitWall: false);
+    }
+
+    if (direction & DIR_LEFT == DIR_LEFT) {
+      hitWall = true;
+      if (velocity.x < 0) {
+        velocity.x = -velocity.x * bounciness;
+        position.x++;
+      }
+    }
+    if (direction & DIR_RIGHT == DIR_RIGHT) {
+      hitWall = true;
+      if (velocity.x > 0) {
+        velocity.x = -velocity.x * bounciness;
+        position.x--;
+      }
+    }
+    return (onGround: landed, hitWall: hitWall);
+  }
+
+  /// Searches outward in expanding rings from the current position for the
+  /// closest non-solid area that fits this sprite's bounding box.
+  void moveToClosestNonSolid(ByteWorld world) {
+    final int w = size.x.toInt();
+    final int h = size.y.toInt();
+    final int startX = position.x.round();
+    final int startY = position.y.round();
+    const int maxRadius = 64;
+    for (int r = 1; r <= maxRadius; r += 2) {
+      double bestDistSq = double.infinity;
+      int? bestX;
+      int? bestY;
+      for (int dx = -r; dx <= r; dx += 2) {
+        for (final int dy in [-r, r]) {
+          final int nx = startX + dx;
+          final int ny = startY + dy;
+          if (!world.isCanvasCollide(nx, ny, w, h)) {
+            final double d = (dx * dx + dy * dy).toDouble();
+            if (d < bestDistSq) {
+              bestDistSq = d;
+              bestX = nx;
+              bestY = ny;
+            }
+          }
+        }
+      }
+      for (int dy = -r + 2; dy <= r - 2; dy += 2) {
+        for (final int dx in [-r, r]) {
+          final int nx = startX + dx;
+          final int ny = startY + dy;
+          if (!world.isCanvasCollide(nx, ny, w, h)) {
+            final double d = (dx * dx + dy * dy).toDouble();
+            if (d < bestDistSq) {
+              bestDistSq = d;
+              bestX = nx;
+              bestY = ny;
+            }
+          }
+        }
+      }
+      if (bestX != null && bestY != null) {
+        position.x = bestX.toDouble();
+        position.y = bestY.toDouble();
+        return;
+      }
+    }
+  }
+
   SpriteConstructor remoteRepresentation() {
     return SpriteConstructor.MOVING_SPRITE;
   }

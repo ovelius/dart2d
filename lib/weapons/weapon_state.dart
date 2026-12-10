@@ -55,6 +55,7 @@ class WeaponState {
   static const int SHARK_ICON_INDEX = 15;
   static const int DRAGON_ICON_INDEX = 16;
   static const int BLUEBOTTLE_ICON_INDEX = 17;
+  static const int PENCIL_YETI_ICON_INDEX = 18;
   static const double SHARK_MYSTERY_WEIGHT = 0.35;
   static const int SHARK_MAX_DEFICIT_SCORE = 4;
   static const double SHARK_MAX_DEFICIT_PROB = 0.50;
@@ -164,9 +165,16 @@ class WeaponState {
 
   late List<Weapon> weapons = _buildDefaultWeapons(random);
 
-  bool isCarryingReadyShark() {
+  bool isCarryingReadyShark() => _isCarryingReadyWeapon("Mega Shark");
+
+  bool isCarryingReadyPencil() => _isCarryingReadyWeapon("Pencil twist");
+
+  bool isCarryingSpecialHeldItem() =>
+      isCarryingReadyShark() || isCarryingReadyPencil();
+
+  bool _isCarryingReadyWeapon(String weaponName) {
     final Weapon w = getSelectedWeapon();
-    return w.name == "Mega Shark" &&
+    return w.name == weaponName &&
         w.shotsLeft > 0 &&
         !w.reloading() &&
         !isRouletteActive;
