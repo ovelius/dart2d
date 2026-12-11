@@ -1,14 +1,14 @@
 import 'dart:io';
 
 /// Appends `?v=<PROTOCOL_VERSION>` to `wormworld.dart.js` in
-/// `build/wormworld.html`, reading `PROTOCOL_VERSION` from
+/// `build/index.html`, reading `PROTOCOL_VERSION` from
 /// `lib/util/gamestate.dart`.
 ///
 /// Usage: `dart run tool/bust_cache.dart [build_dir]`
 void main(List<String> args) {
   final String buildDir = args.isNotEmpty ? args[0] : 'build';
   final File gameStateFile = File('lib/util/gamestate.dart');
-  final File htmlFile = File('$buildDir/wormworld.html');
+  final File htmlFile = File('$buildDir/index.html');
 
   if (!gameStateFile.existsSync()) {
     stderr.writeln('Error: ${gameStateFile.path} not found.');

@@ -1,4 +1,4 @@
-﻿library gamestate;
+library gamestate;
 
 
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -18,7 +18,7 @@ import '../net/state_updates.dart';
 class GameState {
   // Major changes to the game mechanics or protocol must 
   // bump this number.
-  static const int PROTOCOL_VERSION = 16;
+  static const int PROTOCOL_VERSION = 18;
   static const int DEFAULT_MAX_PLAYERS = 6;
   static int maxPlayers = DEFAULT_MAX_PLAYERS;
   final Logger log = new Logger('GameState');
