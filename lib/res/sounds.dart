@@ -71,7 +71,9 @@ enum Sound {
   LITTER_TOSS("litter_toss.wav"),
   CAT_MEOW_BURST("cat_meow_burst.wav"),
   SNAKE_HISS("snake_hiss.wav"),
-  SNAKE_CLOUD_LOOP("snake_cloud_loop.wav");
+  SNAKE_CLOUD_LOOP("snake_cloud_loop.wav"),
+  YETI_ROAR("yeti_roar.wav"),
+  YETI_SPAWN("yeti_spawn.wav");
 
   const Sound(this.url);
 

@@ -170,7 +170,7 @@ List<Weapon> _buildDefaultWeapons(Random random) => [
         (WeaponState weaponState) {
       PencilYetiProjectile sprite = PencilYetiProjectile.createWithOwner(
           weaponState.world, weaponState.owner, weaponState.owner.gun);
-      sprite.spawn_sound = Sound.WEAPON_SWITCH;
+      sprite.spawn_sound = Sound.YETI_SPAWN;
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true, mysteryWeight: WeaponState.SHARK_MYSTERY_WEIGHT),
 ];

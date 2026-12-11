@@ -56,7 +56,13 @@ class MobileControls {
   int? _emojiPickerDragHoveredIdx;
   bool _emojiPickerDragged = false;
   DateTime? _lastEmojiSentAt;
+  DateTime? _lastChatSentAt;
   void Function(String emoji)? onSendEmoji;
+  void Function(String text)? onSendChat;
+  bool Function()? isWeaponSelectorOpen;
+  HTMLDivElement? _chatBarOverlay;
+  HTMLInputElement? _chatInput;
+  HTMLButtonElement? _chatSendButton;
 
   String get selectedEmoji => _selectedEmoji;
   bool get emojiWheelOpen => _emojiWheelOpen;
@@ -97,6 +103,128 @@ class MobileControls {
     return true;
   }
 
+  bool submitChat(String text) {
+    final String trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      return false;
+    }
+    final DateTime? last = _lastChatSentAt;
+    if (last != null && clock.now().difference(last) < CHAT_SEND_COOLDOWN) {
+      return false;
+    }
+    _lastChatSentAt = clock.now();
+    onSendChat?.call(trimmed);
+    return true;
+  }
+
+  void _initChatBarOverlay() {
+    try {
+      final Element? overlay = document.querySelector('#chat-bar-overlay');
+      final Element? input = document.querySelector('#chat-input');
+      final Element? sendBtn = document.querySelector('#chat-send');
+      if (overlay is! HTMLDivElement || input is! HTMLInputElement) {
+        return;
+      }
+      _chatBarOverlay = overlay;
+      _chatInput = input;
+      if (sendBtn is HTMLButtonElement) {
+        _chatSendButton = sendBtn;
+      }
+      void sendAndBlur() {
+        final String text = _chatInput!.value;
+        if (submitChat(text)) {
+          _chatInput!.value = '';
+        }
+        _chatInput!.blur();
+      }
+      _chatInput!.onKeyDown.listen((KeyboardEvent e) {
+        if (e.key == 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          sendAndBlur();
+        } else if (e.key == 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          _chatInput!.blur();
+        }
+      });
+      _chatSendButton?.onClick.listen((MouseEvent e) {
+        e.preventDefault();
+        sendAndBlur();
+      });
+      document.addEventListener(
+          'keydown',
+          ((KeyboardEvent e) {
+            if (e.key != 'Enter' ||
+                _botNameIfEnabled.isNotEmpty ||
+                !_isInGame()) {
+              return;
+            }
+            final Element? active = document.activeElement;
+            if (active == _chatInput ||
+                (active != null &&
+                    (active.tagName.toUpperCase() == 'INPUT' ||
+                        active.tagName.toUpperCase() == 'TEXTAREA'))) {
+              return;
+            }
+            e.preventDefault();
+            _chatInput!.focus();
+          }).toJS);
+    } catch (_) {
+      // Headless / test environments may not define the HTML overlay elements.
+    }
+  }
+
+  void _syncChatBarOverlay({required bool visible}) {
+    final HTMLDivElement? overlay = _chatBarOverlay;
+    if (overlay == null) {
+      return;
+    }
+    if (!visible ||
+        (isWeaponSelectorOpen?.call() ?? false) ||
+        _buttons.length <= EMOJI_PICKER_BUTTON ||
+        width <= 0 ||
+        height <= 0) {
+      overlay.style.display = 'none';
+      if (!visible) {
+        _chatInput?.blur();
+      }
+      return;
+    }
+    try {
+      final DOMRect rect = _canvas.canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        overlay.style.display = 'none';
+        return;
+      }
+      final double scaleX = rect.width / width;
+      final double scaleY = rect.height / height;
+      final Point<int> pickBtn = _buttons[EMOJI_PICKER_BUTTON];
+      final int pickR = _buttonRadii[EMOJI_PICKER_BUTTON];
+      final double leftCanvas = (pickBtn.x + pickR + 10).toDouble();
+      final double maxRightCanvas = _isTouchSupported
+          ? (_buttons[WEAPON_SELECT_BUTTON].x -
+                  _buttonRadii[WEAPON_SELECT_BUTTON] -
+                  12)
+              .toDouble()
+          : min(leftCanvas + 250.0, width - 16.0);
+      final double availPx = (maxRightCanvas - leftCanvas) * scaleX;
+      if (availPx < 96.0) {
+        overlay.style.display = 'none';
+        return;
+      }
+      final double barWidthPx = min(250.0, availPx);
+      overlay.style.display = 'flex';
+      overlay.style.left =
+          '${(rect.left + leftCanvas * scaleX).toStringAsFixed(1)}px';
+      overlay.style.top =
+          '${(rect.top + pickBtn.y * scaleY).toStringAsFixed(1)}px';
+      overlay.style.width = '${barWidthPx.toStringAsFixed(1)}px';
+    } catch (_) {
+      // Ignore layout errors in headless environments.
+    }
+  }
+
   MobileControls(
       this._selfPlayerInfoProvider,
       this._configParams,
@@ -124,6 +252,7 @@ class MobileControls {
     _buttonToKey[SCORE_BUTTON] = KeyCodeDart.SHIFT;
 
     _layoutButtons();
+    _initChatBarOverlay();
   }
 
   bool get isTouchSupported => _isTouchSupported;
@@ -360,11 +489,13 @@ class MobileControls {
 
     PlayerInfoProto? selfInfo = _selfPlayerInfoProvider.getSelfInfo();
     if (selfInfo == null || !selfInfo.inGame) {
+      _syncChatBarOverlay(visible: false);
       if (_touchIdToButtonDown.isNotEmpty) {
         releaseAllTouches();
       }
       return;
     }
+    _syncChatBarOverlay(visible: true);
 
     if (!_isTouchSupported) {
       _canvas.save();

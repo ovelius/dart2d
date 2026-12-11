@@ -141,9 +141,13 @@ class WormWorld extends World {
     });
     this.hudMessages = hudMessages;
     this.mobileControls.onSendEmoji = sendReactionEmoji;
+    this.mobileControls.onSendChat = sendChatMessage;
+    this.mobileControls.isWeaponSelectorOpen = () =>
+        (playerSprite?.weaponState?.changeTime ?? 0.0) > 0.0 &&
+        (playerSprite?.drawWeaponHelpers() ?? false);
     this._packetListenerBindings.bindHandler(StateUpdate_Update.userMessage,
         (ConnectionWrapper connection, StateUpdate stateUpdate) {
-      _handleRemoteEmojiUserMessage(connection.id, stateUpdate.userMessage);
+      _handleRemoteUserMessage(connection.id, stateUpdate.userMessage);
     });
     this._network.world = this;
     this._chunkHelper = chunkHelper;
@@ -160,6 +164,7 @@ class WormWorld extends World {
   }
 
   final Map<String, DateTime> _lastEmojiBubbleFromPeer = <String, DateTime>{};
+  final Map<String, DateTime> _lastChatBubbleFromPeer = <String, DateTime>{};
 
   void sendReactionEmoji(String emoji) {
     final LocalPlayerSprite? self = playerSprite;
@@ -178,43 +183,79 @@ class WormWorld extends World {
     _network.sendMessage(msg);
   }
 
-  void _handleRemoteEmojiUserMessage(String connectionId, String message) {
-    final String? emoji = extractReactionEmoji(message);
-    if (emoji == null) {
+  void sendChatMessage(String text) {
+    final LocalPlayerSprite? self = playerSprite;
+    final String trimmed = text.trim();
+    if (self == null || !self.inGame() || trimmed.isEmpty) {
       return;
     }
-    final DateTime now = clock.now();
-    final DateTime? prev = _lastEmojiBubbleFromPeer[connectionId];
-    if (prev != null && now.difference(prev) < EMOJI_RECEIVE_COOLDOWN) {
-      return;
-    }
-    _lastEmojiBubbleFromPeer[connectionId] = now;
+    final String capped = trimmed.length > MAX_CHAT_TEXT_LENGTH
+        ? trimmed.substring(0, MAX_CHAT_TEXT_LENGTH)
+        : trimmed;
+    final String msg = formatChatUserMessage(self.info.name, capped);
+    hudMessages.display(msg);
+    self.showChatMessage(capped);
+    _network.sendMessage(msg);
+  }
 
-    // Match by direct sender connectionId first, then by "<name>: " prefix
-    // in case the message was relayed via the commander.
-    LocalPlayerSprite? target;
-    final int sep = message.lastIndexOf(': ');
-    final String senderName = sep > 0 ? message.substring(0, sep) : '';
+  LocalPlayerSprite? _findPlayerSpriteForMessage(
+      String connectionId, String senderName,
+      {bool allowConnectionFallback = true}) {
     for (final PlayerInfoProto info in _network.gameState.playerInfoList()) {
       if (senderName.isNotEmpty && info.name == senderName) {
         final Sprite? s = spriteIndex[info.spriteId];
         if (s is LocalPlayerSprite) {
-          target = s;
-          break;
+          return s;
         }
       }
     }
-    if (target == null) {
-      final PlayerInfoProto? direct =
-          _network.gameState.playerInfoByConnectionId(connectionId);
-      if (direct != null) {
-        final Sprite? s = spriteIndex[direct.spriteId];
-        if (s is LocalPlayerSprite) {
-          target = s;
-        }
+    if (!allowConnectionFallback) {
+      return null;
+    }
+    final PlayerInfoProto? direct =
+        _network.gameState.playerInfoByConnectionId(connectionId);
+    if (direct != null) {
+      final Sprite? s = spriteIndex[direct.spriteId];
+      if (s is LocalPlayerSprite) {
+        return s;
       }
     }
-    target?.showEmoji(emoji);
+    return null;
+  }
+
+  void _handleRemoteUserMessage(String connectionId, String message) {
+    final DateTime now = clock.now();
+    final String? emoji = extractReactionEmoji(message);
+    if (emoji != null) {
+      final DateTime? prev = _lastEmojiBubbleFromPeer[connectionId];
+      if (prev != null && now.difference(prev) < EMOJI_RECEIVE_COOLDOWN) {
+        return;
+      }
+      _lastEmojiBubbleFromPeer[connectionId] = now;
+      final int sep = message.lastIndexOf(': ');
+      final String senderName = sep > 0 ? message.substring(0, sep) : '';
+      _findPlayerSpriteForMessage(connectionId, senderName)?.showEmoji(emoji);
+      return;
+    }
+
+    final chat = extractChatMessage(message);
+    if (chat == null) {
+      return;
+    }
+    final DateTime? prevChat = _lastChatBubbleFromPeer[connectionId];
+    if (prevChat != null && now.difference(prevChat) < CHAT_RECEIVE_COOLDOWN) {
+      return;
+    }
+    // Require exact senderName match so system notices never trigger chat bubbles.
+    final LocalPlayerSprite? target = _findPlayerSpriteForMessage(
+      connectionId,
+      chat.senderName,
+      allowConnectionFallback: false,
+    );
+    if (target != null) {
+      _lastChatBubbleFromPeer[connectionId] = now;
+      target.showChatMessage(chat.text);
+    }
   }
   
   // Skip projectile fast-forward below 5ms one-way delay (localhost/LAN or no

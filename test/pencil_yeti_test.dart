@@ -169,7 +169,7 @@ void main() {
       expect(yeti.health, equals(PencilYetiProjectile.BASE_HEALTH - 15));
     });
 
-    test('turns rogue and hunts owner with no kill credit at <= ROGUE_HEALTH_THRESHOLD', () async {
+    test('turns rogue and hunts owner with no kill credit after ROGUE_OWNER_DAMAGE_THRESHOLD owner damage', () async {
       final WormWorld world = await createTestWorld('a');
       world.startAsServer('a');
       world.frameDraw(0.6);
@@ -185,12 +185,11 @@ void main() {
       yeti.setCenter(Vec2(220, 100));
       world.addSprite(yeti);
 
-      // Bring yeti down to exactly the rogue threshold via owner damage.
-      final int rogueHp =
-          (PencilYetiProjectile.BASE_HEALTH * PencilYetiProjectile.ROGUE_HEALTH_THRESHOLD)
-              .round();
-      yeti.takeDamage(PencilYetiProjectile.BASE_HEALTH - rogueHp, owner, Mod.DARTGUN);
+      // Deal ROGUE_OWNER_DAMAGE_THRESHOLD (80) damage from the owner.
+      yeti.takeDamage(
+          PencilYetiProjectile.ROGUE_OWNER_DAMAGE_THRESHOLD, owner, Mod.DARTGUN);
 
+      expect(yeti.isRogue, isTrue);
       expect(yeti.owner, isNull);
       expect(yeti.remove, isFalse);
 
@@ -199,6 +198,7 @@ void main() {
       yeti.frame(PencilYetiProjectile.TARGET_LOCK_PAUSE_SECONDS + 0.05, 1);
       expect(yeti.lockedTargetId, equals(owner.networkId));
       expect(yeti.velocity.x, lessThan(0.0));
+      yeti.draw(FakeCanvas().context2D, false);
 
       // Lethal bite on former owner awards no score to anyone.
       owner.health = 10;

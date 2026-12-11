@@ -92,20 +92,36 @@ class LocalPlayerSprite extends MovingSprite {
   double _bingoEffectDuration = 1.6;
   int _bingoEffectTier = 0;
   String? _activeEmoji;
+  String? _activeChatText;
   final List<String> _emojiList = <String>[];
   double _emojiRemaining = 0.0;
 
   String? get activeEmoji => _activeEmoji;
+  String? get activeChatText => _activeChatText;
   double get emojiRemaining => _emojiRemaining;
 
   void showEmoji(String emoji) {
-    if (_emojiRemaining <= 0.0) {
+    if (_emojiRemaining <= 0.0 || _activeChatText != null) {
       _emojiList.clear();
     }
+    _activeChatText = null;
     // Stack additional emojis onto the open speech bubble.
     _emojiList.add(emoji);
     _activeEmoji = _emojiList.join();
     _emojiRemaining = EMOJI_BUBBLE_DURATION;
+  }
+
+  void showChatMessage(String text) {
+    final String trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    _emojiList.clear();
+    _activeEmoji = null;
+    _activeChatText = trimmed.length > MAX_CHAT_TEXT_LENGTH
+        ? trimmed.substring(0, MAX_CHAT_TEXT_LENGTH)
+        : trimmed;
+    _emojiRemaining = CHAT_BUBBLE_DURATION;
   }
   String _floatingNoticeText = "";
   String _floatingNoticeColor = "#ff8566";
@@ -615,7 +631,8 @@ class LocalPlayerSprite extends MovingSprite {
     }
     context.save();
     drawHealthBar(context);
-    if (_activeEmoji != null && _emojiRemaining > 0.0) {
+    if ((_activeEmoji != null || _activeChatText != null) &&
+        _emojiRemaining > 0.0) {
       _drawEmojiSpeechBubble(context);
     }
     context.restore();
@@ -624,10 +641,13 @@ class LocalPlayerSprite extends MovingSprite {
 
   void _drawEmojiSpeechBubble(CanvasRenderingContext2D context) {
     final String? emoji = _activeEmoji;
-    if (emoji == null || _emojiRemaining <= 0.0) {
+    final String? chatText = _activeChatText;
+    if ((emoji == null && chatText == null) || _emojiRemaining <= 0.0) {
       return;
     }
-    final double elapsed = EMOJI_BUBBLE_DURATION - _emojiRemaining;
+    final double totalDuration =
+        chatText != null ? CHAT_BUBBLE_DURATION : EMOJI_BUBBLE_DURATION;
+    final double elapsed = totalDuration - _emojiRemaining;
     final double popScale = elapsed < 0.16
         ? (0.55 + (elapsed / 0.16) * 0.55)
         : (elapsed < 0.26 ? (1.10 - ((elapsed - 0.16) / 0.10) * 0.10) : 1.0);
@@ -639,12 +659,30 @@ class LocalPlayerSprite extends MovingSprite {
     const int maxCols = 7;
     const double cellW = 28.0;
     const double cellH = 30.0;
-    final int count = max(1, _emojiList.length);
-    final int cols = min(count, maxCols);
-    final int rows = (count / maxCols).ceil();
-    final double bubbleW = max(58.0, 20.0 + cols * cellW);
-    final double bubbleH = max(50.0, 18.0 + rows * cellH);
-    const double r = 16.0;
+    const double chatLineH = 17.0;
+    List<String> chatLines = const <String>[];
+    double bubbleW;
+    double bubbleH;
+    int count = 1;
+    int rows = 1;
+    if (chatText != null) {
+      context.font = 'bold 13px Arial, sans-serif';
+      chatLines = _wrapSpeechBubbleText(context, chatText, maxLineWidth: 168.0);
+      double widest = 0.0;
+      for (final String line in chatLines) {
+        final double w = context.measureText(line).width.toDouble();
+        if (w > widest) widest = w;
+      }
+      bubbleW = max(68.0, widest + 24.0);
+      bubbleH = max(40.0, 14.0 + chatLines.length * chatLineH);
+    } else {
+      count = max(1, _emojiList.length);
+      final int cols = min(count, maxCols);
+      rows = (count / maxCols).ceil();
+      bubbleW = max(58.0, 20.0 + cols * cellW);
+      bubbleH = max(50.0, 18.0 + rows * cellH);
+    }
+    const double r = 14.0;
 
     context.save();
     context.globalAlpha = alpha;
@@ -676,23 +714,72 @@ class LocalPlayerSprite extends MovingSprite {
     context.lineWidth = 2.6;
     context.stroke();
 
-    context.font = '24px Arial, sans-serif';
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillStyle = "#111111".toJS;
-    // Wrap emojis at maxCols (7) per row, expanding vertically inside the bubble.
-    final double startY = y0 + (bubbleH - rows * cellH) * 0.5 + cellH * 0.5 + 1.0;
-    for (int row = 0; row < rows; row++) {
-      final int startIdx = row * maxCols;
-      final int endIdx = min(startIdx + maxCols, _emojiList.length);
-      final int rowCols = endIdx - startIdx;
-      final double rowStartX = -(rowCols - 1) * cellW * 0.5;
-      for (int c = 0; c < rowCols; c++) {
-        context.fillText(
-            _emojiList[startIdx + c], rowStartX + c * cellW, startY + row * cellH);
+    if (chatText != null) {
+      context.font = 'bold 13px Arial, sans-serif';
+      final double startY =
+          y0 + (bubbleH - chatLines.length * chatLineH) * 0.5 + chatLineH * 0.5;
+      for (int i = 0; i < chatLines.length; i++) {
+        context.fillText(chatLines[i], 0.0, startY + i * chatLineH);
+      }
+    } else {
+      context.font = '24px Arial, sans-serif';
+      // Wrap emojis at maxCols (7) per row, expanding vertically inside the bubble.
+      final double startY =
+          y0 + (bubbleH - rows * cellH) * 0.5 + cellH * 0.5 + 1.0;
+      for (int row = 0; row < rows; row++) {
+        final int startIdx = row * maxCols;
+        final int endIdx = min(startIdx + maxCols, _emojiList.length);
+        final int rowCols = endIdx - startIdx;
+        final double rowStartX = -(rowCols - 1) * cellW * 0.5;
+        for (int c = 0; c < rowCols; c++) {
+          context.fillText(
+              _emojiList[startIdx + c], rowStartX + c * cellW, startY + row * cellH);
+        }
       }
     }
     context.restore();
+  }
+
+  static List<String> _wrapSpeechBubbleText(
+    CanvasRenderingContext2D context,
+    String text, {
+    required double maxLineWidth,
+  }) {
+    final List<String> words = text.split(RegExp(r'\s+'));
+    final List<String> lines = <String>[];
+    String current = '';
+    for (final String word in words) {
+      if (word.isEmpty) continue;
+      final String candidate = current.isEmpty ? word : '$current $word';
+      if (context.measureText(candidate).width <= maxLineWidth) {
+        current = candidate;
+      } else {
+        if (current.isNotEmpty) {
+          lines.add(current);
+          current = word;
+        } else {
+          // Single very long token: split hard so it stays inside the bubble.
+          String chunk = '';
+          for (int i = 0; i < word.length; i++) {
+            final String next = chunk + word[i];
+            if (context.measureText(next).width > maxLineWidth && chunk.isNotEmpty) {
+              lines.add(chunk);
+              chunk = word[i];
+            } else {
+              chunk = next;
+            }
+          }
+          current = chunk;
+        }
+      }
+    }
+    if (current.isNotEmpty) {
+      lines.add(current);
+    }
+    return lines.isEmpty ? <String>[text] : lines;
   }
 
   void _drawBingoAuraEffect(CanvasRenderingContext2D context) {
@@ -1001,6 +1088,7 @@ class LocalPlayerSprite extends MovingSprite {
       _emojiRemaining = max(0.0, _emojiRemaining - duration);
       if (_emojiRemaining == 0.0) {
         _activeEmoji = null;
+        _activeChatText = null;
         _emojiList.clear();
       }
     }

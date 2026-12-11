@@ -151,6 +151,58 @@
     #player-name-random:hover {
       background: rgba(255, 228, 77, 0.32);
     }
+
+    #chat-bar-overlay {
+      position: fixed;
+      z-index: 22;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      transform: translateY(-50%);
+      padding: 3px 6px 3px 10px;
+      border-radius: 999px;
+      background: rgba(18, 26, 40, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      box-sizing: border-box;
+    }
+
+    #chat-bar-overlay:focus-within {
+      background: rgba(18, 26, 40, 0.92);
+      border-color: #ffe97a;
+    }
+
+    #chat-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 4px 2px;
+    }
+
+    #chat-input::placeholder {
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    #chat-send {
+      background: rgba(255, 233, 122, 0.2);
+      border: 1.5px solid #ffe97a;
+      border-radius: 999px;
+      color: #ffe97a;
+      cursor: pointer;
+      font-family: Arial, sans-serif;
+      font-weight: bold;
+      font-size: 12px;
+      padding: 4px 10px;
+      flex: 0 0 auto;
+    }
+
+    #chat-send:hover {
+      background: rgba(255, 233, 122, 0.36);
+    }
   </style>
   <script src="https://apis.google.com/js/client.js"></script>
   <script src="https://apis.google.com/js/platform.js"></script>
@@ -222,6 +274,10 @@
     <div id="player-name-overlay" style="display:none;">
       <input id="player-name-input" type="text" maxlength="24" placeholder="Enter your name" autocomplete="off" />
       <button id="player-name-random" type="button" title="Random name" aria-label="Random name">&#x1F3B2;</button>
+    </div>
+    <div id="chat-bar-overlay" style="display:none;">
+      <input id="chat-input" type="text" maxlength="80" placeholder="Message" autocomplete="off" />
+      <button id="chat-send" type="button" title="Send chat" aria-label="Send chat">Send</button>
     </div>
   </div>
   <script type="text/javascript">

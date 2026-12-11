@@ -990,5 +990,58 @@ void main() {
       expect(controlsA.emojiWheelOpen, isFalse);
       expect(controlsA.selectedEmoji, equals(REACTION_EMOJIS[5]));
     });
+
+    test('In-game chat bar submit displays speech bubble locally and on remote clients', () async {
+      logConnectionData = false;
+      throwIfLoggingUnexpected = false;
+      addTearDown(() => throwIfLoggingUnexpected = true);
+      final WormWorld worldA = await createTestWorld('a');
+      final WormWorld worldB = await createTestWorld('b');
+      worldA.startAsServer('Alice');
+      worldB.connectTo('a', 'Bob');
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+
+      // Submit chat from Alice via MobileControls.submitChat.
+      expect(worldA.mobileControls.submitChat('  hello world!  '), isTrue);
+      // Cooldown blocks immediate second submit.
+      expect(worldA.mobileControls.submitChat('spam'), isFalse);
+
+      expect(worldA.playerSprite!.activeChatText, equals('hello world!'));
+      expect(worldA.playerSprite!.emojiRemaining, greaterThan(0.0));
+      expect(
+        worldA.hudMessages.messages.any((m) => m.message == 'Alice: hello world!'),
+        isTrue,
+      );
+
+      // Pump network so Bob receives the userMessage and displays Alice's speech bubble.
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      final int aliceSpriteId = worldA.playerSprite!.networkId!;
+      final LocalPlayerSprite aliceOnB =
+          worldB.spriteIndex[aliceSpriteId]! as LocalPlayerSprite;
+      expect(aliceOnB.activeChatText, equals('hello world!'));
+      expect(aliceOnB.emojiRemaining, greaterThan(0.0));
+      expect(
+        worldB.hudMessages.messages.any((m) => m.message == 'Alice: hello world!'),
+        isTrue,
+      );
+
+      // Draw Bob's view of Alice's speech bubble cleanly.
+      final FakeCanvas canvas = FakeCanvas();
+      aliceOnB.draw(canvas.context2D, false);
+
+      // System notices without a matching player name must not trigger chat bubbles.
+      worldB.network().sendMessage('System: not a player');
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      expect(worldA.playerSprite!.activeChatText, equals('hello world!'));
+    });
   });
 }

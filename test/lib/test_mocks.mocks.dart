@@ -2503,6 +2503,12 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   );
 
   @override
+  void sendChatMessage(String? text) => super.noSuchMethod(
+    Invocation.method(#sendChatMessage, [text]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   double fastForwardSecondsForPlayer(_i10.LocalPlayerSprite? owner) =>
       (super.noSuchMethod(
             Invocation.method(#fastForwardSecondsForPlayer, [owner]),
@@ -5270,6 +5276,12 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   @override
   void showEmoji(String? emoji) => super.noSuchMethod(
     Invocation.method(#showEmoji, [emoji]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void showChatMessage(String? text) => super.noSuchMethod(
+    Invocation.method(#showChatMessage, [text]),
     returnValueForMissingStub: null,
   );
 

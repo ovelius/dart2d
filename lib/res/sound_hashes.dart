@@ -39,5 +39,7 @@ const Map<String, int> SOUND_CRC32_HASHES = <String, int>{
   'water_pop.wav': 0xD4E88687,
   'weapon_switch.wav': 0x829E7BF5,
   'whip.mp3': 0xCAED77D1,
+  'yeti_roar.wav': 0x776F09EC,
+  'yeti_spawn.wav': 0x2210FAE2,
   'zooka.mp3': 0x292A15B8,
 };

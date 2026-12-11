@@ -56,7 +56,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
       HunterSharkProjectile.TARGET_LOCK_PAUSE_SECONDS;
   static const double TARGET_LOCK_FLARE_DURATION =
       HunterSharkProjectile.TARGET_LOCK_FLARE_DURATION;
-  static const double ROGUE_HEALTH_THRESHOLD = 0.20;
+  static const int ROGUE_OWNER_DAMAGE_THRESHOLD = 80;
 
   double _age = 0.0;
   double _bitePauseRemaining = 0.0;
@@ -79,6 +79,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
   bool _aliveSoundPlayed = false;
   bool _exploded = false;
   bool _rogue = false;
+  int _ownerDamageTaken = 0;
 
   bool get isSketching => _age < DRAW_DURATION;
   bool get isFlaring => _age >= DRAW_DURATION && _age < RELEASE_TIME;
@@ -91,6 +92,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
   bool get isSwallowing => _swallowAnimRemaining > 0.0;
   bool get hasYummiBubble => _yummiBubbleRemaining > 0.0;
   bool get isChasingCrownTarget => _chasingCrownTarget;
+  bool get isRogue => _rogue;
   double get lockFlareProgress => _lockFlareRemaining <= 0.0
       ? 0.0
       : (1.0 - _lockFlareRemaining / TARGET_LOCK_FLARE_DURATION)
@@ -164,22 +166,25 @@ class PencilYetiProjectile extends WorldDamageProjectile {
 
   @override
   void takeDamage(int dmg, LocalPlayerSprite inflictor, Mod attackMod) {
-    if (attackMod == Mod.PENCIL_YETI &&
-        owner != null &&
-        inflictor.networkId == owner!.networkId) {
+    final bool fromOwner =
+        owner != null && inflictor.networkId == owner!.networkId;
+    if (attackMod == Mod.PENCIL_YETI && fromOwner) {
       return;
     }
     health -= dmg;
+    if (fromOwner) {
+      _ownerDamageTaken += dmg;
+    }
     if (health > 0 &&
-        owner != null &&
-        inflictor.networkId == owner!.networkId &&
-        health <= (BASE_HEALTH * ROGUE_HEALTH_THRESHOLD).round()) {
-      // Owner hurt their own yeti down to <= 30% HP: it turns rogue and ownerless!
+        fromOwner &&
+        _ownerDamageTaken >= ROGUE_OWNER_DAMAGE_THRESHOLD) {
+      // Owner dealt >= 80 HP to their own yeti: it turns into a crimson
+      // Horned Reaper rogue and hunts everyone (including its former owner)!
       owner = null;
       _rogue = true;
       _lockedTargetId = null;
       _chasingCrownTarget = false;
-      world.playSoundAtSprite(this, Sound.SHARK_SUNGLASSES);
+      world.playSoundAtSprite(this, Sound.YETI_ROAR);
       fullFramesOverNetwork = 4;
     }
     fullFramesOverNetwork = max(fullFramesOverNetwork, 2);
@@ -291,7 +296,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
     }
     if (!_aliveSoundPlayed && prevAge < RELEASE_TIME && _age >= RELEASE_TIME) {
       _aliveSoundPlayed = true;
-      world.playSoundAtSprite(this, Sound.ROULETTE_WIN);
+      world.playSoundAtSprite(this, Sound.YETI_ROAR);
     }
     if (_biteAnimRemaining > 0.0) {
       _biteAnimRemaining = max(0.0, _biteAnimRemaining - duration);
@@ -365,6 +370,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
           velocity.x = 0.0;
           _patrolInitialized = false;
           _facingLeft = target.centerPoint().x < centerPoint().x;
+          world.playSoundAtSprite(this, Sound.YETI_ROAR);
           fullFramesOverNetwork = 4;
         } else if (target != null) {
           _lockedTargetId = target.networkId;
@@ -471,7 +477,14 @@ class PencilYetiProjectile extends WorldDamageProjectile {
       }
     }
     if (data.extraInt.length >= 5) {
-      _lockedTargetId = data.extraInt[4] >= 0 ? data.extraInt[4] : null;
+      final int? prevLockedId = _lockedTargetId;
+      final int? nextLockedId = data.extraInt[4] >= 0 ? data.extraInt[4] : null;
+      _lockedTargetId = nextLockedId;
+      if (networkType == NetworkType.REMOTE &&
+          nextLockedId != null &&
+          nextLockedId != prevLockedId) {
+        world.playSoundAtSprite(this, Sound.YETI_ROAR);
+      }
     }
     if (data.extraInt.length >= 6) {
       _swallowedTargetId = data.extraInt[5] >= 0 ? data.extraInt[5] : null;
@@ -588,12 +601,14 @@ class PencilYetiProjectile extends WorldDamageProjectile {
           swallowProgress: swallowT,
           pattingTummy: hasYummiBubble,
           fastChompOpen: fastChompOpen,
+          rogue: _rogue,
         );
       } else {
         _drawSideWalkPoseStatic(
           context,
           stepFrame,
           fastChompOpen: fastChompOpen,
+          rogue: _rogue,
         );
       }
       if (isSwallowing) {
@@ -1081,7 +1096,11 @@ class PencilYetiProjectile extends WorldDamageProjectile {
     CanvasRenderingContext2D context,
     int stepFrame, {
     bool fastChompOpen = false,
+    bool rogue = false,
   }) {
+    final String bodyColor = rogue ? "#b81d1d" : "#c0c0c0";
+    final String outlineColor = rogue ? "#240505" : "#111111";
+    final String eyeColor = rogue ? "#ffea00" : "#e61919";
     // Erratic 13-frame asymmetric pixel spasm cycle facing +x (mirrored when left).
     const List<int> frontStrideSeq = [-6, 5, -2, 6, 1, -5, 4, -6, 3, -1, 6, -4, 2];
     const List<int> backStrideSeq = [5, -6, 4, -3, 6, -5, -1, 5, -6, 2, -4, 6, -3];
@@ -1101,38 +1120,42 @@ class PencilYetiProjectile extends WorldDamageProjectile {
     final int backFootY = 14 - liftBack;
     final int backKneeX = -1 + (backStride ~/ 2) + backKneeSeq[f];
     final int backKneeY = 11 - (liftBack ~/ 2);
-    _pxLine(context, -1, 8, backKneeX, backKneeY, "#111111");
-    _pxLine(context, backKneeX, backKneeY, backFootX, backFootY, "#111111");
+    _pxLine(context, -1, 8, backKneeX, backKneeY, outlineColor);
+    _pxLine(context, backKneeX, backKneeY, backFootX, backFootY, outlineColor);
     _pxClaw(context, backFootX, backFootY, pointingDown: true);
 
     final int backHandX = 3 - armSwing;
     const int backHandY = -3;
-    _pxLine(context, -2, 0, backHandX, backHandY, "#111111");
+    _pxLine(context, -2, 0, backHandX, backHandY, outlineColor);
     _pxClaw(context, backHandX, backHandY, pointingDown: false);
 
-    // 2. Crisp pixel-art grey oval body.
-    _pxOval(context, 0, 2, 6, 7, "#c0c0c0", "#111111");
+    // 2. Crisp pixel-art oval body (grey, or crimson Horned Reaper when rogue).
+    _pxOval(context, 0, 2, 6, 7, bodyColor, outlineColor);
 
     // 3. Front leg (with independent knee spasm).
     final int frontFootX = 1 + frontStride;
     final int frontFootY = 14 - liftFront;
     final int frontKneeX = 1 + (frontStride ~/ 2) + frontKneeSeq[f];
     final int frontKneeY = 11 - (liftFront ~/ 2);
-    _pxLine(context, 1, 8, frontKneeX, frontKneeY, "#111111");
-    _pxLine(context, frontKneeX, frontKneeY, frontFootX, frontFootY, "#111111");
+    _pxLine(context, 1, 8, frontKneeX, frontKneeY, outlineColor);
+    _pxLine(context, frontKneeX, frontKneeY, frontFootX, frontFootY, outlineColor);
     _pxClaw(context, frontFootX, frontFootY, pointingDown: true);
 
     // 4. Side-profile boxy pixel head facing right (+x).
-    _pxRect(context, -3, -13, 8, 9, "#111111");
-    _pxRect(context, -2, -12, 6, 7, "#c0c0c0");
-    // Snout & horns.
-    _pxRect(context, 4, -10, 2, 5, "#111111");
-    _pxRect(context, 3, -9, 2, 3, "#c0c0c0");
-    _pxRect(context, -4, -15, 1, 2, "#111111");
-    _pxRect(context, 4, -15, 1, 2, "#111111");
-    // Angry brow + red pixel eye.
-    _pxLine(context, 1, -12, 4, -11, "#111111");
-    _pxRect(context, 3, -10, 1, 1, "#e61919");
+    _pxRect(context, -3, -13, 8, 9, outlineColor);
+    _pxRect(context, -2, -12, 6, 7, bodyColor);
+    // Snout & horns (bigger curved demon horns when rogue).
+    _pxRect(context, 4, -10, 2, 5, outlineColor);
+    _pxRect(context, 3, -9, 2, 3, bodyColor);
+    _pxRect(context, -4, rogue ? -16 : -15, 1, rogue ? 3 : 2, outlineColor);
+    _pxRect(context, 4, rogue ? -16 : -15, 1, rogue ? 3 : 2, outlineColor);
+    if (rogue) {
+      _pxRect(context, -5, -17, 1, 1, "#ffaa00");
+      _pxRect(context, 5, -17, 1, 1, "#ffaa00");
+    }
+    // Angry brow + eye.
+    _pxLine(context, 1, -12, 4, -11, outlineColor);
+    _pxRect(context, 3, -10, 1, 1, eyeColor);
     // Side chomping black mouth + yellow pixel teeth.
     final int mouthDrop = fastChompOpen ? 2 : 0;
     _pxRect(context, 1, -8, 5, 3 + mouthDrop, "#111111");
@@ -1149,7 +1172,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
     // 5. Front reaching pixel arm + 3-prong claw.
     final int frontHandX = 8 + armSwing;
     const int frontHandY = -5;
-    _pxLine(context, 3, 0, frontHandX, frontHandY, "#111111");
+    _pxLine(context, 3, 0, frontHandX, frontHandY, outlineColor);
     _pxClaw(context, frontHandX, frontHandY, pointingDown: false);
   }
 
@@ -1161,8 +1184,11 @@ class PencilYetiProjectile extends WorldDamageProjectile {
     required double swallowProgress,
     bool pattingTummy = false,
     bool fastChompOpen = false,
+    bool rogue = false,
     double? headTurn,
   }) {
+    final String bodyColor = rogue ? "#b81d1d" : "#c0c0c0";
+    final String outlineColor = rogue ? "#240505" : "#111111";
     const List<int> wobbleSeq = [-2, 0, 2, 0];
     const List<int> liftLSeq = [2, 0, 0, 0];
     const List<int> liftRSeq = [0, 0, 2, 0];
@@ -1179,46 +1205,50 @@ class PencilYetiProjectile extends WorldDamageProjectile {
     final int ly = 14 - legLiftL;
     final int rx = 5 + (legWobble ~/ 2);
     final int ry = 14 - legLiftR;
-    _pxLine(context, -3, 8, -4 + (legWobble ~/ 2), 11, "#111111");
-    _pxLine(context, -4 + (legWobble ~/ 2), 11, lx, ly, "#111111");
-    _pxLine(context, 3, 8, 4 - (legWobble ~/ 2), 11, "#111111");
-    _pxLine(context, 4 - (legWobble ~/ 2), 11, rx, ry, "#111111");
+    _pxLine(context, -3, 8, -4 + (legWobble ~/ 2), 11, outlineColor);
+    _pxLine(context, -4 + (legWobble ~/ 2), 11, lx, ly, outlineColor);
+    _pxLine(context, 3, 8, 4 - (legWobble ~/ 2), 11, outlineColor);
+    _pxLine(context, 4 - (legWobble ~/ 2), 11, rx, ry, outlineColor);
     _pxClaw(context, lx, ly, pointingDown: true);
     _pxClaw(context, rx, ry, pointingDown: true);
 
     // 2. Back stick arm + 3-prong pixel claw.
     final int backHandX = -12;
     final int backHandY = -8 + armFlail;
-    _pxLine(context, -6, 0, -10, -2 + (armFlail ~/ 2), "#111111");
-    _pxLine(context, -10, -2 + (armFlail ~/ 2), backHandX, backHandY, "#111111");
+    _pxLine(context, -6, 0, -10, -2 + (armFlail ~/ 2), outlineColor);
+    _pxLine(context, -10, -2 + (armFlail ~/ 2), backHandX, backHandY, outlineColor);
     _pxClaw(context, backHandX, backHandY, pointingDown: false);
 
-    // 3. Separate grey pixel-art oval body.
-    _pxOval(context, 0, 2, 7, 7, "#c0c0c0", "#111111");
+    // 3. Separate pixel-art oval body (grey, or crimson Horned Reaper when rogue).
+    _pxOval(context, 0, 2, 7, 7, bodyColor, outlineColor);
 
     // 4. Front stick arm: tummy pat after meal, or reaching out.
     if (pattingTummy) {
       final int patY = 2 + (stepFrame % 2 == 0 ? 0 : 2);
-      _pxLine(context, 6, 0, 7, 3, "#111111");
-      _pxLine(context, 7, 3, 1, patY, "#111111");
-      _pxRect(context, -1, patY - 1, 1, 1, "#111111");
-      _pxRect(context, -1, patY + 1, 1, 1, "#111111");
+      _pxLine(context, 6, 0, 7, 3, outlineColor);
+      _pxLine(context, 7, 3, 1, patY, outlineColor);
+      _pxRect(context, -1, patY - 1, 1, 1, outlineColor);
+      _pxRect(context, -1, patY + 1, 1, 1, outlineColor);
     } else {
       final int frontHandX = 12;
       final int frontHandY = -8 - armFlail;
-      _pxLine(context, 6, 0, 10, -2 - (armFlail ~/ 2), "#111111");
-      _pxLine(context, 10, -2 - (armFlail ~/ 2), frontHandX, frontHandY, "#111111");
+      _pxLine(context, 6, 0, 10, -2 - (armFlail ~/ 2), outlineColor);
+      _pxLine(context, 10, -2 - (armFlail ~/ 2), frontHandX, frontHandY, outlineColor);
       _pxClaw(context, frontHandX, frontHandY, pointingDown: false);
     }
 
-    // 5. Boxy pixel grey head with horns, angry brows, red eyes & yellow teeth.
-    _pxRect(context, -5, -13, 11, 9, "#111111");
-    _pxRect(context, -4, -12, 9, 7, "#c0c0c0");
-    // Top-left & top-right pixel horns.
-    _pxRect(context, -5, -14, 1, 1, "#111111");
-    _pxRect(context, 5, -14, 1, 1, "#111111");
+    // 5. Boxy pixel head with horns, angry brows, glowing eyes & yellow teeth.
+    _pxRect(context, -5, -13, 11, 9, outlineColor);
+    _pxRect(context, -4, -12, 9, 7, bodyColor);
+    // Top-left & top-right pixel horns (tall curved Horned Reaper horns when rogue).
+    _pxRect(context, -5, rogue ? -15 : -14, 1, rogue ? 2 : 1, outlineColor);
+    _pxRect(context, 5, rogue ? -15 : -14, 1, rogue ? 2 : 1, outlineColor);
+    if (rogue) {
+      _pxRect(context, -6, -16, 1, 1, "#ffaa00");
+      _pxRect(context, 6, -16, 1, 1, "#ffaa00");
+    }
 
-    _drawAngryFaceDetails(context, stepFrame: stepFrame);
+    _drawAngryFaceDetails(context, stepFrame: stepFrame, rogue: rogue);
     _drawYellowToothMouth(
       context,
       giantMouth: giantMouth || biting,
@@ -1229,14 +1259,16 @@ class PencilYetiProjectile extends WorldDamageProjectile {
   static void _drawAngryFaceDetails(
     CanvasRenderingContext2D context, {
     required int stepFrame,
+    bool rogue = false,
   }) {
     // Angry V-shaped black pixel eyebrows.
     _pxLine(context, -4, -12, -1, -11, "#111111");
     _pxLine(context, 4, -12, 1, -11, "#111111");
-    // Two crisp red pixel eyes.
+    // Two crisp pixel eyes (red normally, blazing yellow when Horned-Reaper rogue).
     final int j = (stepFrame % 2 == 0) ? 1 : 0;
-    _pxRect(context, -3 + j, -10, 1, 1, "#e61919");
-    _pxRect(context, 1 + j, -10, 1, 1, "#e61919");
+    final String eyeColor = rogue ? "#ffea00" : "#e61919";
+    _pxRect(context, -3 + j, -10, 1, 1, eyeColor);
+    _pxRect(context, 1 + j, -10, 1, 1, eyeColor);
   }
 
   static void _drawYellowToothMouth(
