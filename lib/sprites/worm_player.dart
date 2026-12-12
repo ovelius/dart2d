@@ -131,6 +131,7 @@ class LocalPlayerSprite extends MovingSprite {
   bool _wasCollisionAuthority = false;
   bool? _remoteCarryingReadyShark;
   bool? _remoteCarryingReadyPencil;
+  bool? _remoteCarryingReadyAnvilPortal;
   late StickySprite _shield;
 
   PlayerInfoProto? get killer => _killer;
@@ -591,7 +592,8 @@ class LocalPlayerSprite extends MovingSprite {
     }
     if (isCarryingReadyPencilForDisplay()) {
       _drawCarriedPencil(context);
-    } else if (!isCarryingReadySharkForDisplay()) {
+    } else if (!isCarryingReadySharkForDisplay() &&
+        !isCarryingReadyAnvilPortalForDisplay()) {
       context.save();
       gun.draw(context, debug);
       context.restore();
@@ -1531,7 +1533,8 @@ class LocalPlayerSprite extends MovingSprite {
       ..extraFloat.add(gun.angle)
       ..extraInt.add(weaponState!.selectedWeaponIndex)
       ..extraBool.add(weaponState?.isCarryingReadyShark() ?? false)
-      ..extraBool.add(weaponState?.isCarryingReadyPencil() ?? false);
+      ..extraBool.add(weaponState?.isCarryingReadyPencil() ?? false)
+      ..extraBool.add(weaponState?.isCarryingReadyAnvilPortal() ?? false);
     if (world.network().isCommander()) {
       data.extraInt
         ..add(health)
@@ -1574,6 +1577,9 @@ class LocalPlayerSprite extends MovingSprite {
     }
     if (data.extraBool.length > 1) {
       _remoteCarryingReadyPencil = data.extraBool[1];
+    }
+    if (data.extraBool.length > 2) {
+      _remoteCarryingReadyAnvilPortal = data.extraBool[2];
     }
     if (weaponState != null &&
         data.extraInt.length >= 6 &&
@@ -1649,6 +1655,9 @@ class LocalPlayerSprite extends MovingSprite {
 
   bool isCarryingReadyPencilForDisplay() => _carryingFlagForDisplay(
       _remoteCarryingReadyPencil, (ws) => ws.isCarryingReadyPencil());
+
+  bool isCarryingReadyAnvilPortalForDisplay() => _carryingFlagForDisplay(
+      _remoteCarryingReadyAnvilPortal, (ws) => ws.isCarryingReadyAnvilPortal());
 
   void _drawCarriedPencil(CanvasRenderingContext2D context) {
     final Vec2 c = centerPoint();

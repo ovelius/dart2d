@@ -16,6 +16,7 @@ export 'whale_sprite.dart';
 export 'world_damage_projectile.dart';
 export 'worm_player.dart';
 export 'weapons/angry_beehive.dart';
+export 'weapons/anvil_portal.dart';
 export 'weapons/banana_cake.dart';
 export 'weapons/bluebottle_weapon.dart';
 export 'weapons/brick_builder.dart';

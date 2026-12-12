@@ -5552,6 +5552,15 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
           as bool);
 
   @override
+  bool isCarryingReadyAnvilPortalForDisplay() =>
+      (super.noSuchMethod(
+            Invocation.method(#isCarryingReadyAnvilPortalForDisplay, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   _i10.SpriteConstructor remoteRepresentation() =>
       (super.noSuchMethod(
             Invocation.method(#remoteRepresentation, []),

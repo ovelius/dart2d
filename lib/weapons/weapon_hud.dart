@@ -752,10 +752,50 @@ extension WeaponStateHud on WeaponState {
     context.restore();
   }
 
+  void _drawAnvilPortalUpGuide(CanvasRenderingContext2D context) {
+    final Vec2 c = owner.centerPoint();
+    final double startY = c.y - owner.size.y * 0.5 - 10.0;
+    final double endY = startY - 72.0;
+    final double pulse = 0.72 + 0.28 * sin(_laserTime * 7.0);
+
+    context.save();
+    context.globalAlpha = pulse;
+
+    // Vertical dashed purple-cyan guidance line pointing straight up.
+    context.strokeStyle = "#c084fc".toJS;
+    context.lineWidth = 2.6;
+    context.lineCap = "round";
+    for (int i = 0; i < 4; i++) {
+      final double y0 = startY - i * 16.0;
+      final double y1 = y0 - 9.0;
+      context.beginPath();
+      context.moveTo(c.x, y0);
+      context.lineTo(c.x, y1);
+      context.stroke();
+    }
+
+    // Crisp cyan arrowhead at the top pointing straight up into the sky.
+    context.fillStyle = "#38bdf8".toJS;
+    context.strokeStyle = "#f5f3ff".toJS;
+    context.lineWidth = 1.6;
+    context.beginPath();
+    context.moveTo(c.x, endY - 10.0);
+    context.lineTo(c.x - 9.0, endY + 5.0);
+    context.lineTo(c.x, endY + 1.0);
+    context.lineTo(c.x + 9.0, endY + 5.0);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    context.restore();
+  }
+
   _draw(CanvasRenderingContext2D context) {
     context.save();
     final bool carryingSpecial = isCarryingSpecialHeldItem();
-    if (!carryingSpecial) {
+    if (isCarryingReadyAnvilPortal() && owner.drawWeaponHelpers()) {
+      _drawAnvilPortalUpGuide(context);
+    } else if (!carryingSpecial) {
       if (getSelectedWeapon().hasLaserSight) {
         _drawLaserSight(context);
       } else if (owner.drawWeaponHelpers()) {

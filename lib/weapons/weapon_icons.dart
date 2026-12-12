@@ -28,6 +28,11 @@
           context, x.toDouble(), y.toDouble(), tileSize.toDouble());
       return;
     }
+    if (index == WeaponState.ANVIL_PORTAL_ICON_INDEX) {
+      _drawAnvilPortalWeaponIcon(
+          context, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      return;
+    }
     final HTMLImageElement sheet =
         iconImages ?? imageIndex.getImageByName("weapon_icons.png");
     if ((index + 1) * 128 <= sheet.width && sheet.height >= 128) {
@@ -341,6 +346,48 @@ void _drawBluebottleWeaponIcon(
     context.beginPath();
     context.roundRect(23, -7, 7, 14, 3.0.toJS);
     context.fill();
+    context.stroke();
+
+    context.restore();
+  }
+
+  void _drawAnvilPortalWeaponIcon(
+      CanvasRenderingContext2D context, double x, double y, double size) {
+    final double cx = x + size * 0.5;
+    final double cy = y + size * 0.5;
+    context.save();
+    context.translate(cx, cy);
+    final double s = (size / 64.0) * 1.45;
+    context.scale(s, s);
+
+    // Bold cartoon iron anvil centered in the icon tile.
+    context.fillStyle = "#475569".toJS;
+    context.strokeStyle = "#0f172a".toJS;
+    context.lineWidth = 1.9;
+    context.lineJoin = "round";
+    context.beginPath();
+    context.moveTo(-16, -5);
+    context.lineTo(-7, -9);
+    context.lineTo(13, -9);
+    context.lineTo(13, -3.5);
+    context.quadraticCurveTo(7, -2.5, 7, 4.5);
+    context.lineTo(13, 8);
+    context.lineTo(13, 11.5);
+    context.lineTo(-12, 11.5);
+    context.lineTo(-12, 8);
+    context.lineTo(-6, 4.5);
+    context.quadraticCurveTo(-5.5, -2.0, -16, -5);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    // Metallic bevel highlight along the top face.
+    context.strokeStyle = "#e2e8f0".toJS;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(-13, -5.5);
+    context.lineTo(-6.8, -7.4);
+    context.lineTo(11.5, -7.4);
     context.stroke();
 
     context.restore();

@@ -173,4 +173,11 @@ List<Weapon> _buildDefaultWeapons(Random random) => [
       sprite.spawn_sound = Sound.YETI_SPAWN;
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true, mysteryWeight: WeaponState.SHARK_MYSTERY_WEIGHT),
+    new Weapon("Anvil Portal", WeaponState.ANVIL_PORTAL_ICON_INDEX, 1, 7.5, 1.0,
+        (WeaponState weaponState) {
+      AnvilPortalBeacon sprite = AnvilPortalBeacon.createWithOwner(
+          weaponState.world, weaponState.owner, weaponState.owner.gun);
+      sprite.spawn_sound = Sound.SWOSH;
+      weaponState.world.addSprite(sprite);
+    }, isMysteryWeapon: true),
 ];

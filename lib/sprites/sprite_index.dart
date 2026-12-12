@@ -44,6 +44,10 @@ enum SpriteConstructor {
   BLUEBOTTLE,
   PENCIL_YETI,
   PENCIL_YETI_ERASE,
+  ANVIL_BEACON,
+  ANVIL_PORTAL,
+  ANVIL_PROJECTILE,
+  PORTAL_TNT,
 }
 
 /**
@@ -160,6 +164,18 @@ class SpriteIndex {
     SpriteConstructor.PENCIL_YETI_ERASE:
         (WormWorld world, int spriteId, String connectionId) =>
             new PencilYetiEraseEffect(world, 0.0, 0.0),
+    SpriteConstructor.ANVIL_BEACON:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new AnvilPortalBeacon(world, 0.0, 0.0, 0, world.imageIndex()),
+    SpriteConstructor.ANVIL_PORTAL:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new AnvilPortalSprite(world, 0.0, 0.0),
+    SpriteConstructor.ANVIL_PROJECTILE:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new AnvilProjectile(world, 0.0, 0.0, 0, world.imageIndex()),
+    SpriteConstructor.PORTAL_TNT:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new PortalTntProjectile(world, 0.0, 0.0, 0, world.imageIndex()),
   };
 
   static MovingSprite? fromWorldByIndex(WormWorld world, int spriteId,

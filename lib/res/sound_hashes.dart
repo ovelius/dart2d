@@ -23,6 +23,7 @@ const Map<String, int> SOUND_CRC32_HASHES = <String, int>{
   'mole_dig.wav': 0xF9428B3B,
   'ow.mp3': 0x521AF326,
   'pigeon_coo.wav': 0x657DC638,
+  'portal_open.wav': 0xE327A3B3,
   'powerup.mp3': 0x07D23263,
   'roulette_tick.wav': 0x32CA33E2,
   'roulette_win.wav': 0xF8159260,

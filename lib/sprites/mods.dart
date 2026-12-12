@@ -24,6 +24,7 @@ enum Mod {
   SKUNK,
   BLUEBOTTLE,
   PENCIL_YETI,
+  ANVIL_PORTAL,
   DROWNING,
   LAVA,
   UNKNOWN,
@@ -140,6 +141,12 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killed couldn't outrun $killer's abominable doodle!",
     (killed, killer) => "$killer traced outside the lines and unleashed a Yeti on $killed!",
   ],
+  Mod.ANVIL_PORTAL: [
+    (killed, killer) => "$killed got flattened like a Looney Tune by $killer's Anvil Portal!",
+    (killed, killer) => "$killer dropped a literal ton of iron on $killed!",
+    (killed, killer) => "$killed looked up just in time for $killer's Anvil Portal!",
+    (killed, killer) => "CLANG! $killer's sky anvil turned $killed into a pancake!",
+  ],
   Mod.DROWNING: [
     (killed, killer) => "$killed got knocked into the deep blue by $killer!",
     (killed, killer) => "$killer sent $killed sleeping with the fishes!",
@@ -171,6 +178,7 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.SKUNK: (p) => "$p forgot a gas mask for their own Skunk cloud!",
   Mod.BLUEBOTTLE: (p) => "$p popped their own BlueBottle Popper!",
   Mod.PENCIL_YETI: (p) => _yetiSelfMessages[_modRandom.nextInt(_yetiSelfMessages.length)](p),
+  Mod.ANVIL_PORTAL: (p) => "$p stood right under their own Anvil Portal!",
   Mod.DROWNING: (p) => _drowningSelfMessages[_modRandom.nextInt(_drowningSelfMessages.length)](p),
   Mod.LAVA: (p) => _lavaSelfMessages[_modRandom.nextInt(_lavaSelfMessages.length)](p),
 };
@@ -242,6 +250,7 @@ const Map<Mod, String> _modDisplayNames = <Mod, String>{
   Mod.SKUNK: "Skunk cloud",
   Mod.BLUEBOTTLE: "BlueBottle Popper",
   Mod.PENCIL_YETI: "Pencil twist",
+  Mod.ANVIL_PORTAL: "Anvil Portal",
   Mod.DROWNING: "Water",
   Mod.LAVA: "Lava",
   Mod.UNKNOWN: "Unknown",
@@ -279,6 +288,7 @@ const Map<Mod, int> _modWeaponIconIndices = <Mod, int>{
   Mod.COFFEE: 16,
   Mod.BLUEBOTTLE: 17,
   Mod.PENCIL_YETI: 18,
+  Mod.ANVIL_PORTAL: 19,
 };
 
 /// Returns the weapon icon index for [modIndex], or `null` for non-weapon mods

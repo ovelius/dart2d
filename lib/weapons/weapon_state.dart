@@ -56,6 +56,7 @@ class WeaponState {
   static const int DRAGON_ICON_INDEX = 16;
   static const int BLUEBOTTLE_ICON_INDEX = 17;
   static const int PENCIL_YETI_ICON_INDEX = 18;
+  static const int ANVIL_PORTAL_ICON_INDEX = 19;
   static const double SHARK_MYSTERY_WEIGHT = 0.35;
   static const int SHARK_MAX_DEFICIT_SCORE = 4;
   static const double SHARK_MAX_DEFICIT_PROB = 0.50;
@@ -169,8 +170,12 @@ class WeaponState {
 
   bool isCarryingReadyPencil() => _isCarryingReadyWeapon("Pencil twist");
 
+  bool isCarryingReadyAnvilPortal() => _isCarryingReadyWeapon("Anvil Portal");
+
   bool isCarryingSpecialHeldItem() =>
-      isCarryingReadyShark() || isCarryingReadyPencil();
+      isCarryingReadyShark() ||
+      isCarryingReadyPencil() ||
+      isCarryingReadyAnvilPortal();
 
   bool _isCarryingReadyWeapon(String weaponName) {
     final Weapon w = getSelectedWeapon();
