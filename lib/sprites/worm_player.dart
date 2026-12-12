@@ -1,4 +1,4 @@
-﻿import 'dart:js_interop';
+import 'dart:js_interop';
 
 import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -284,13 +284,13 @@ class LocalPlayerSprite extends MovingSprite {
     }
     if (weaponState != null &&
         data.extraInt.length >= 6 &&
-        data.extraFloat.length >= 6) {
+        data.extraFloat.length >= 7) {
       final int bingoIdx = data.extraInt.length >= 8 ? data.extraInt[7] : 0;
       weaponState!.applyCommanderSync(
         unlockedMask: data.extraInt[3],
         rouletteNonce: data.extraInt[4],
         rouletteTarget: data.extraInt[5],
-        rouletteSpinRem: data.extraFloat[5],
+        rouletteSpinRem: data.extraFloat[6],
         rouletteBingoIndex: bingoIdx,
       );
     }

@@ -128,6 +128,10 @@ void init() {
           final Touch? t = touches.item(i);
           if (t != null) {
             final Point<int> pt = toCanvasPoint(t);
+            if (HudMessages.handlePillTouchDown(
+                t.identifier, Point<double>(pt.x.toDouble(), pt.y.toDouble()))) {
+              continue;
+            }
             controls.touchDown(t.identifier, pt.x, pt.y);
           }
         }
@@ -159,6 +163,7 @@ void init() {
     for (int i = 0; i < touches.length; i++) {
       final Touch? t = touches.item(i);
       if (t != null) {
+        HudMessages.handlePillTouchUp(t.identifier);
         controls.touchUp(t.identifier);
       }
     }

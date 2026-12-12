@@ -411,20 +411,63 @@ class HudMessages {
   static Rectangle<double>? _lastDetailsRect;
   static bool _pillHovered = false;
   static bool _pillPinned = false;
+  static final Set<int> _pillTouchIds = <int>{};
   static final Set<HTMLCanvasElement> _boundPillCanvases =
       <HTMLCanvasElement>{};
 
-  static Point<double>? _canvasPointFromMouse(
-      HTMLCanvasElement canvas, MouseEvent e) {
+  static bool get isPillDetailsVisible =>
+      _pillHovered || _pillPinned || _pillTouchIds.isNotEmpty;
+
+  static Rectangle<double>? get lastPillRect => _lastPillRect;
+
+  static void resetPillInteractionState() {
+    _pillHovered = false;
+    _pillPinned = false;
+    _pillTouchIds.clear();
+  }
+
+  static Rectangle<double>? _pillTouchRect() {
+    final Rectangle<double>? r = _lastPillRect;
+    if (r == null) {
+      return null;
+    }
+    const double pad = 10.0;
+    return Rectangle<double>(
+      r.left - pad,
+      r.top - pad,
+      r.width + pad * 2.0,
+      r.height + pad * 2.0,
+    );
+  }
+
+  static bool handlePillTouchDown(int touchId, Point<double> pt) {
+    final Rectangle<double>? hit = _pillTouchRect();
+    if (hit != null && hit.containsPoint(pt)) {
+      _pillTouchIds.add(touchId);
+      return true;
+    }
+    return false;
+  }
+
+  static void handlePillTouchUp(int touchId) {
+    _pillTouchIds.remove(touchId);
+  }
+
+  static Point<double>? _canvasPointFromClient(
+      HTMLCanvasElement canvas, num clientX, num clientY) {
     final DOMRect rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
       return null;
     }
     return Point<double>(
-      (e.clientX - rect.left) * (canvas.width / rect.width),
-      (e.clientY - rect.top) * (canvas.height / rect.height),
+      (clientX - rect.left) * (canvas.width / rect.width),
+      (clientY - rect.top) * (canvas.height / rect.height),
     );
   }
+
+  static Point<double>? _canvasPointFromMouse(
+      HTMLCanvasElement canvas, MouseEvent e) =>
+      _canvasPointFromClient(canvas, e.clientX, e.clientY);
 
   static void _ensurePillListeners(HTMLCanvasElement canvas) {
     if (_boundPillCanvases.contains(canvas)) {
@@ -472,6 +515,39 @@ class HudMessages {
         }
       }).toJS,
     );
+    final AddEventListenerOptions passiveOpts =
+        AddEventListenerOptions(passive: true);
+    canvas.addEventListener(
+      'touchstart',
+      ((Event ev) {
+        final TouchEvent e = ev as TouchEvent;
+        final TouchList touches = e.changedTouches;
+        for (int i = 0; i < touches.length; i++) {
+          final Touch? t = touches.item(i);
+          if (t == null) {
+            continue;
+          }
+          final Point<double>? pt =
+              _canvasPointFromClient(canvas, t.clientX, t.clientY);
+          if (pt != null) {
+            handlePillTouchDown(t.identifier, pt);
+          }
+        }
+      }).toJS,
+      passiveOpts,
+    );
+    final JSFunction onPillTouchEndOrCancel = ((Event ev) {
+      final TouchEvent e = ev as TouchEvent;
+      final TouchList touches = e.changedTouches;
+      for (int i = 0; i < touches.length; i++) {
+        final Touch? t = touches.item(i);
+        if (t != null) {
+          handlePillTouchUp(t.identifier);
+        }
+      }
+    }).toJS;
+    canvas.addEventListener('touchend', onPillTouchEndOrCancel, passiveOpts);
+    canvas.addEventListener('touchcancel', onPillTouchEndOrCancel, passiveOpts);
   }
 
   /// Draws a compact connection-quality, peer-count, and auto-reconnect pill
@@ -649,18 +725,18 @@ class HudMessages {
     }
 
     if (showSpinner) {
-      final int visualStep = maxIceRestartStep > 0 ? maxIceRestartStep : 1;
       drawIceRestartSnakeIcon(
         context,
         cursorX + 10.0,
         y + pillH * 0.5,
-        visualStep,
+        maxIceRestartStep,
+        timeSeconds: timeSeconds > 0.0 ? timeSeconds : null,
         stepElapsedSeconds: maxIceStepElapsed,
       );
     }
 
     _lastPillRect = Rectangle<double>(x, y, pillW, pillH);
-    if (_pillHovered || _pillPinned) {
+    if (isPillDetailsVisible) {
       _drawNetworkDetailsPanel(
         context,
         gs,

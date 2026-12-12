@@ -1099,5 +1099,43 @@ void main() {
       }
       expect(worldA.playerSprite!.activeChatText, equals('hello world!'));
     });
+
+    test('Holding upper-right network status pill shows details on mobile and release hides it', () async {
+      final WormWorld worldA = await createTestWorld('a');
+      worldA.startAsServer('Alice');
+      worldA.frameDraw(0.6);
+
+      HudMessages.resetPillInteractionState();
+      final FakeCanvas canvas = FakeCanvas();
+      HudMessages.drawNetworkStatusPill(
+        canvas.context2D,
+        worldA.network(),
+        800.0,
+      );
+      final Rectangle<double>? pillRect = HudMessages.lastPillRect;
+      expect(pillRect, isNotNull);
+      expect(HudMessages.isPillDetailsVisible, isFalse);
+
+      // Pressing/holding the pill shows details; releasing hides them.
+      final Point<double> pillCenter = Point<double>(
+        pillRect!.left + pillRect.width * 0.5,
+        pillRect.top + pillRect.height * 0.5,
+      );
+      expect(HudMessages.handlePillTouchDown(99, pillCenter), isTrue);
+      expect(HudMessages.isPillDetailsVisible, isTrue);
+      HudMessages.drawNetworkStatusPill(
+        canvas.context2D,
+        worldA.network(),
+        800.0,
+      );
+
+      HudMessages.handlePillTouchUp(99);
+      expect(HudMessages.isPillDetailsVisible, isFalse);
+
+      // Touching elsewhere does not activate the pill.
+      expect(HudMessages.handlePillTouchDown(100, const Point<double>(10, 10)),
+          isFalse);
+      expect(HudMessages.isPillDetailsVisible, isFalse);
+    });
   });
 }

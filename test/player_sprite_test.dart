@@ -633,4 +633,27 @@ void main() {
     expect(otherSprite.hasWingsBoost, isTrue);
     expect(otherSprite.wingsSec, greaterThan(50.0));
   });
+
+  test("Commander -> client sync preserves mystery roulette spin instead of completing immediately", () {
+    commanderSprite.info.inGame = true;
+    otherSprite.info.inGame = true;
+    commanderSprite.wingsSec = 0.0;
+    otherSprite.wingsSec = 0.0;
+
+    final int targetIdx =
+        commanderSprite.weaponState!.triggerMysteryRoulette();
+    expect(targetIdx, greaterThanOrEqualTo(0));
+    expect(commanderSprite.weaponState!.isRouletteSpinning, isTrue);
+
+    final ExtraSpriteData ownerSync = commanderSprite.getCommanderToOwnerData();
+    expect(otherSprite.commanderToOwnerData(ownerSync), isTrue);
+
+    final WeaponState clientWs = otherSprite.weaponState!;
+    expect(clientWs.isRouletteSpinning, isTrue);
+    expect(clientWs.isRouletteRevealing, isFalse);
+    expect(clientWs.rouletteTargetWeaponIndex, equals(targetIdx));
+    expect(clientWs.rouletteSpinRemaining,
+        closeTo(WeaponState.ROULETTE_SPIN_DURATION, 1e-6));
+    expect(clientWs.weapons[targetIdx].unlocked, isFalse);
+  });
 }
