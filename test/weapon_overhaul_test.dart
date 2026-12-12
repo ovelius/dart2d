@@ -1901,6 +1901,147 @@ void main() {
 
       expect(drawOrder, equals(<String>['target', 'rope']));
     });
+
+    test('Mystery roulette excludes last 3 rolled weapons in a sliding window',
+        () async {
+      final WormWorld world = await createTestWorld('mwin');
+      world.startAsServer('host');
+      for (int i = 0; i < 40 && !world.playerSprite!.inGame(); i++) {
+        world.frameDraw(0.05);
+      }
+      expect(world.playerSprite!.inGame(), isTrue);
+
+      final WeaponState ws = world.playerSprite!.weaponState!;
+      final List<int> mystery = ws.mysteryWeaponIndices();
+      expect(mystery.length, greaterThanOrEqualTo(4));
+
+      // Seed history with A, B, C and keep slots available by depleting each.
+      final int a = mystery[0];
+      final int b = mystery[1];
+      final int c = mystery[2];
+      for (final int forced in <int>[a, b, c]) {
+        final int picked = ws.triggerMysteryRoulette(
+          forcedWeaponIndex: forced,
+          forcedBingoTier: BingoTier.none,
+        );
+        expect(picked, equals(forced));
+        ws.cancelMysteryRoulette();
+        ws.weapons[picked].shotsLeft = 0;
+        ws.weapons[picked].unlocked = false;
+      }
+      expect(ws.recentMysteryWeaponIndices(), equals(<int>[a, b, c]));
+
+      // Next 30 rolls must never repeat any of the previous 3 rolled weapons.
+      for (int i = 0; i < 30; i++) {
+        final List<int> previousWindow =
+            List<int>.from(ws.recentMysteryWeaponIndices());
+        expect(previousWindow, hasLength(3));
+        final int picked = ws.triggerMysteryRoulette(
+          forcedBingoTier: BingoTier.none,
+        );
+        expect(picked, greaterThanOrEqualTo(0));
+        expect(previousWindow.contains(picked), isFalse,
+            reason:
+                'Roll $i picked $picked which is in previous 3: $previousWindow');
+        expect(
+          ws.recentMysteryWeaponIndices(),
+          equals(<int>[previousWindow[1], previousWindow[2], picked]),
+        );
+        ws.cancelMysteryRoulette();
+        ws.weapons[picked].shotsLeft = 0;
+        ws.weapons[picked].unlocked = false;
+      }
+    });
+
+    test('Mystery roulette recent 3 history survives commander switch via GameState',
+        () async {
+      expectWarningContaining('Duplicate handshake received');
+      expectWarningContaining('Dropping old data');
+      expectWarningContaining('Commander data update for missing sprite');
+      expectWarningContaining('No bound network listener');
+
+      final WormWorld worldA = await createTestWorld('cmda');
+      worldA.startAsServer('HostA');
+      worldA.frameDraw(0.05);
+
+      final WormWorld worldB = await createTestWorld(
+        'cmdb',
+        signalPeerOpen: false,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final FakeImageFactory imageFactoryB =
+          getIt<ImageFactory>() as FakeImageFactory;
+      await signalOpen(worldB, <String>['cmda']);
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+      await imageFactoryB.completeAllImages();
+      for (int i = 0; i < 30 && !worldB.loaderCompleted(); i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+      expect(worldB.loaderCompleted(), isTrue);
+
+      final LocalPlayerSprite playerBOnA = worldA.spriteIndex
+          .spriteIds()
+          .map((int id) => worldA.spriteIndex[id])
+          .whereType<LocalPlayerSprite>()
+          .firstWhere((LocalPlayerSprite p) => p.info.connectionId == 'cmdb');
+      final WeaponState wsOnA = playerBOnA.weaponState!;
+      final List<int> mystery = wsOnA.mysteryWeaponIndices();
+      final List<int> seeded = <int>[mystery[0], mystery[1], mystery[2]];
+
+      for (final int forced in seeded) {
+        wsOnA.triggerMysteryRoulette(
+          forcedWeaponIndex: forced,
+          forcedBingoTier: BingoTier.none,
+        );
+        wsOnA.cancelMysteryRoulette();
+        wsOnA.weapons[forced].shotsLeft = 0;
+        wsOnA.weapons[forced].unlocked = false;
+      }
+
+      // Sync GameState from commander A to client B.
+      for (int i = 0; i < 10; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 2);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 2);
+      }
+
+      expect(
+        worldB.network().getGameState().playerInfoByConnectionId('cmdb')!
+            .recentMysteryWeapons,
+        equals(seeded),
+      );
+      expect(
+        worldB.playerSprite!.weaponState!.recentMysteryWeaponIndices(),
+        equals(seeded),
+      );
+
+      // Disconnect commander A so client B takes over as commander.
+      worldB.network().peer.connections['cmda']!.close('commander left');
+      for (int i = 0; i < 5; i++) {
+        worldB.frameDraw(0.05);
+      }
+      expect(worldB.network().isCommander(), isTrue);
+
+      final WeaponState wsOnB = worldB.playerSprite!.weaponState!;
+      expect(wsOnB.recentMysteryWeaponIndices(), equals(seeded));
+
+      final int nextPick = wsOnB.triggerMysteryRoulette(
+        forcedBingoTier: BingoTier.none,
+      );
+      expect(seeded.contains(nextPick), isFalse,
+          reason:
+              'New commander must respect prior 3-weapon history $seeded');
+      expect(
+        wsOnB.recentMysteryWeaponIndices(),
+        equals(<int>[seeded[1], seeded[2], nextPick]),
+      );
+    });
   });
 }
 

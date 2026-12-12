@@ -60,6 +60,7 @@ class WeaponState {
   static const int SHARK_MAX_DEFICIT_SCORE = 4;
   static const double SHARK_MAX_DEFICIT_PROB = 0.50;
   static const int MAX_SPECIAL_WEAPONS = 4;
+  static const int RECENT_MYSTERY_HISTORY_LIMIT = 3;
   WormWorld world;
   LocalPlayerSprite owner;
   Sprite gun;
@@ -462,6 +463,55 @@ class WeaponState {
     }
   }
 
+  PlayerInfoProto _recentMysteryInfo() {
+    return world
+            .network()
+            .getGameState()
+            .playerInfoByConnectionId(owner.info.connectionId) ??
+        owner.info;
+  }
+
+  /// Recent mystery weapon indices rolled for this player (oldest to newest).
+  List<int> recentMysteryWeaponIndices() =>
+      List<int>.unmodifiable(_recentMysteryInfo().recentMysteryWeapons);
+
+  void _recordRecentMysteryWeapon(int weaponIndex) {
+    final PlayerInfoProto info = _recentMysteryInfo();
+    final List<int> history = List<int>.from(info.recentMysteryWeapons)
+      ..remove(weaponIndex)
+      ..add(weaponIndex);
+    while (history.length > RECENT_MYSTERY_HISTORY_LIMIT) {
+      history.removeAt(0);
+    }
+    info.recentMysteryWeapons
+      ..clear()
+      ..addAll(history);
+    if (!identical(info, owner.info)) {
+      owner.info.recentMysteryWeapons
+        ..clear()
+        ..addAll(history);
+    }
+    world.network().gameState.markAsUrgent();
+  }
+
+  List<int> _mysteryRouletteCandidatePool(List<int> allMystery) {
+    final List<int> lockedPool = allMystery
+        .where((int i) => !weapons[i].unlocked || weapons[i].shotsLeft <= 0)
+        .toList();
+    final Set<int> recent = _recentMysteryInfo().recentMysteryWeapons.toSet();
+    final List<int> freshLocked =
+        lockedPool.where((int i) => !recent.contains(i)).toList();
+    if (freshLocked.isNotEmpty) {
+      return freshLocked;
+    }
+    final List<int> freshAll =
+        allMystery.where((int i) => !recent.contains(i)).toList();
+    if (freshAll.isNotEmpty) {
+      return freshAll;
+    }
+    return lockedPool.isNotEmpty ? lockedPool : allMystery;
+  }
+
   int triggerMysteryRoulette({
     int? forcedWeaponIndex,
     BingoTier? forcedBingoTier,
@@ -489,10 +539,7 @@ class WeaponState {
     if (allMystery.isEmpty) {
       return -1;
     }
-    final List<int> lockedPool = allMystery
-        .where((int i) => !weapons[i].unlocked || weapons[i].shotsLeft <= 0)
-        .toList();
-    final List<int> pool = lockedPool.isNotEmpty ? lockedPool : allMystery;
+    final List<int> pool = _mysteryRouletteCandidatePool(allMystery);
 
     final int winnerIdx = (forcedWeaponIndex != null &&
             forcedWeaponIndex >= 0 &&
@@ -500,6 +547,7 @@ class WeaponState {
             weapons[forcedWeaponIndex].isMysteryWeapon)
         ? forcedWeaponIndex
         : _pickWeightedMysteryIndex(pool);
+    _recordRecentMysteryWeapon(winnerIdx);
 
     // Always restore full health when the strictly last-place player picks up a mystery powerup.
     if (isStrictlyLastPlace() && owner.health < LocalPlayerSprite.MAX_HEALTH) {

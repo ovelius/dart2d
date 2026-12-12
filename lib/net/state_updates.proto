@@ -239,6 +239,8 @@ message PlayerInfoProto {
   optional int32 total_damage_dealt = 12;
   // Number of kills per Mod name.
   repeated StatCountProto kills_by_mod = 13;
+  // Last N mystery weapon indices rolled for this player (for repeat prevention).
+  repeated int32 recent_mystery_weapons = 14;
 }
 
 message ParticleEffects {

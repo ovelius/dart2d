@@ -1778,6 +1778,7 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     $core.Iterable<StatCountProto>? powerupsPickedUp,
     $core.int? totalDamageDealt,
     $core.Iterable<StatCountProto>? killsByMod,
+    $core.Iterable<$core.int>? recentMysteryWeapons,
   }) {
     final $result = create();
     if (name != null) {
@@ -1819,6 +1820,9 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     if (killsByMod != null) {
       $result.killsByMod.addAll(killsByMod);
     }
+    if (recentMysteryWeapons != null) {
+      $result.recentMysteryWeapons.addAll(recentMysteryWeapons);
+    }
     return $result;
   }
   PlayerInfoProto._() : super();
@@ -1839,6 +1843,7 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     ..pc<StatCountProto>(11, _omitFieldNames ? '' : 'powerupsPickedUp', $pb.PbFieldType.PM, subBuilder: StatCountProto.create)
     ..a<$core.int>(12, _omitFieldNames ? '' : 'totalDamageDealt', $pb.PbFieldType.O3)
     ..pc<StatCountProto>(13, _omitFieldNames ? '' : 'killsByMod', $pb.PbFieldType.PM, subBuilder: StatCountProto.create)
+    ..p<$core.int>(14, _omitFieldNames ? '' : 'recentMysteryWeapons', $pb.PbFieldType.P3)
     ..hasRequiredFields = false
   ;
 
@@ -1976,6 +1981,10 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
   /// Number of kills per Mod name.
   @$pb.TagNumber(13)
   $core.List<StatCountProto> get killsByMod => $_getList(12);
+
+  /// Last N mystery weapon indices rolled for this player (for repeat prevention).
+  @$pb.TagNumber(14)
+  $core.List<$core.int> get recentMysteryWeapons => $_getList(13);
 }
 
 class ParticleEffects extends $pb.GeneratedMessage {
