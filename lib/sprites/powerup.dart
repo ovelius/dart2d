@@ -14,6 +14,7 @@ enum PowerUpType {
   HEALTH,
   JETPACK,
   POWERUP,
+  WINGS,
   // DFG,
   // BLACK_SHEEP_WALL
 }
@@ -31,12 +32,14 @@ class Powerup extends MovingSprite {
     PowerUpType.SHIELD: "shieldi02.png",
     PowerUpType.JETPACK: "soda.png",
     PowerUpType.POWERUP: "powerup.png",
+    PowerUpType.WINGS: "chicken_wings.png",
   };
   static Map<PowerUpType, String> _NAMES = {
     PowerUpType.HEALTH: "Health restoration",
     PowerUpType.SHIELD: "Personal border wall",
     PowerUpType.JETPACK:"Fizzy Bubbletech",
     PowerUpType.POWERUP:"Random",
+    PowerUpType.WINGS: "Spicy Chicken Wings",
   };
   static Map<PowerUpType, dynamic> _ACTIONS =  {
     PowerUpType.HEALTH: (Powerup self, LocalPlayerSprite s) {
@@ -53,6 +56,10 @@ class Powerup extends MovingSprite {
     },
     PowerUpType.JETPACK: (Powerup self, LocalPlayerSprite s) {
       s.jetPackSec = 60.0;
+      self.remove = true;
+    },
+    PowerUpType.WINGS: (Powerup self, LocalPlayerSprite s) {
+      s.wingsSec = 60.0;
       self.remove = true;
     },
     PowerUpType.POWERUP: (Powerup self, LocalPlayerSprite s) {
@@ -116,6 +123,7 @@ class Powerup extends MovingSprite {
       case PowerUpType.SHIELD:
         return s.shieldPoints < LocalPlayerSprite.MAX_SHIELD;
       case PowerUpType.JETPACK:
+      case PowerUpType.WINGS:
         return true;
       case PowerUpType.POWERUP:
         return false;

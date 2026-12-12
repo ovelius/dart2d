@@ -320,6 +320,8 @@ class Bot {
         return self.shieldPoints < LocalPlayerSprite.MAX_SHIELD;
       case PowerUpType.JETPACK:
         return self.jetPackSec < 15.0;
+      case PowerUpType.WINGS:
+        return self.wingsSec < 15.0;
       case PowerUpType.POWERUP:
         return self.weaponState != null;
     }

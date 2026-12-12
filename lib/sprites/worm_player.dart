@@ -67,6 +67,8 @@ class LocalPlayerSprite extends MovingSprite {
   int health = MAX_HEALTH;
   int _shieldPoints = 0;
   double _jetPackSec = 0.0;
+  double _wingsSec = 0.0;
+  double _wingsAnimTime = 0.0;
   Particles? _jetParticles = null;
 
   late PlayerInfoProto info;
@@ -245,6 +247,7 @@ class LocalPlayerSprite extends MovingSprite {
       data.extraInt.add(w.shotsLeft);
     }
     data.extraFloat.add(_jetPackSec);
+    data.extraFloat.add(_wingsSec);
     if (weaponState != null) {
       data.extraInt
         ..add(weaponState!.unlockedWeaponsBitmask)
@@ -306,6 +309,13 @@ class LocalPlayerSprite extends MovingSprite {
       final double remoteJetPackSec = data.extraFloat[jetPackIdx];
       if (remoteJetPackSec > _jetPackSec) {
         _jetPackSec = remoteJetPackSec;
+      }
+    }
+    final int wingsIdx = jetPackIdx + 1;
+    if (data.extraFloat.length > wingsIdx) {
+      final double remoteWingsSec = data.extraFloat[wingsIdx];
+      if (remoteWingsSec > _wingsSec) {
+        _wingsSec = remoteWingsSec;
       }
     }
     return true;
@@ -584,6 +594,9 @@ class LocalPlayerSprite extends MovingSprite {
     }
     if (_spawnEffectRemaining > 0.0) {
       _drawSpawnEffectBackdrop(context);
+    }
+    if (hasWingsBoost) {
+      _drawSpicyChickenWings(context);
     }
     weaponState?.draw(context);
     context.save();
@@ -1120,6 +1133,11 @@ class LocalPlayerSprite extends MovingSprite {
     _shield.frame(duration, frames, gravity);
     _shieldSec -= duration;
     _jetPackSec -= duration;
+    _wingsSec -= duration;
+    if (_wingsSec > 0.0) {
+      final double flapSpeed = !onGround || velocity.x.abs() > 40.0 ? 18.0 : 8.5;
+      _wingsAnimTime += duration * flapSpeed;
+    }
     _nextDamageAnimation -= duration;
     weaponState?.think(duration);
     if (velocity.x.abs() < 10.0) {
@@ -1199,7 +1217,8 @@ class LocalPlayerSprite extends MovingSprite {
           world.addSprite(_jetParticles!);
         }
       } else if (onGround) {
-        velocity.y += JUMP_VELOCITY;
+        final double jumpMult = hasWingsBoost ? sqrt(2) : 1.0;
+        velocity.y += JUMP_VELOCITY * jumpMult;
         world.playSoundAtSprite(this, Sound.JUMP);
         onGround = false;
       }
@@ -1250,15 +1269,18 @@ class LocalPlayerSprite extends MovingSprite {
   }
 
   void _applyVel(double? right, double? left) {
+    final double speedMult = hasWingsBoost ? 2.0 : 1.0;
+    final double walkAccel = WALK_ACCELERATION_SPEED * speedMult;
+    final double maxWalk = MAX_WALK_SPEED * speedMult;
     if (left != null) {
-      if (velocity.x > -WALK_ACCELERATION_SPEED) {
-        velocity.x -= WALK_ACCELERATION_SPEED * left;
+      if (velocity.x > -walkAccel) {
+        velocity.x -= walkAccel * left;
       }
-      if (velocity.x < -MAX_WALK_SPEED * left) {
-        velocity.x = -MAX_WALK_SPEED * left;
+      if (velocity.x < -maxWalk * left) {
+        velocity.x = -maxWalk * left;
       }
-      if (velocity.x < -MAX_WALK_SPEED) {
-        velocity.x = -MAX_WALK_SPEED;
+      if (velocity.x < -maxWalk) {
+        velocity.x = -maxWalk;
       }
       if (angle < pi * 2) {
         gun.angle -= (gun.angle + pi / 2) * 2;
@@ -1269,14 +1291,14 @@ class LocalPlayerSprite extends MovingSprite {
         angle = pi * 2 + 0.01;
       }
     } else if (right != null) {
-      if (velocity.x < MAX_WALK_SPEED * right) {
-        velocity.x += WALK_ACCELERATION_SPEED * right;
+      if (velocity.x < maxWalk * right) {
+        velocity.x += walkAccel * right;
       }
-      if (velocity.x > MAX_WALK_SPEED * right) {
-        velocity.x = MAX_WALK_SPEED * right;
+      if (velocity.x > maxWalk * right) {
+        velocity.x = maxWalk * right;
       }
-      if (velocity.x > MAX_WALK_SPEED) {
-        velocity.x = MAX_WALK_SPEED;
+      if (velocity.x > maxWalk) {
+        velocity.x = maxWalk;
       }
       if (angle != 0.0) {
         angle = 0.0;
@@ -1553,9 +1575,12 @@ class LocalPlayerSprite extends MovingSprite {
         data.extraFloat
           ..add(weaponState!.rouletteSpinRemaining)
           ..add(spawnIn)
-          ..add(selected.untilReload);
+          ..add(selected.untilReload)
+          ..add(_wingsSec);
       } else {
-        data.extraFloat.add(spawnIn);
+        data.extraFloat
+          ..add(spawnIn)
+          ..add(_wingsSec);
       }
     } else if (weaponState != null) {
       data.extraInt.add(weaponState!.completedRouletteNonce);
@@ -1633,6 +1658,13 @@ class LocalPlayerSprite extends MovingSprite {
         final Weapon selected = weaponState!.getSelectedWeapon();
         selected.shotsLeft = data.extraInt[7];
         selected.untilReload = data.extraFloat[5];
+      }
+      final int wingsIdx = weaponState != null ? 6 : 4;
+      if (data.extraFloat.length > wingsIdx) {
+        final double remoteWingsSec = data.extraFloat[wingsIdx];
+        if (!_ownedByThisWorld() || remoteWingsSec > _wingsSec) {
+          _wingsSec = remoteWingsSec;
+        }
       }
     }
   }
@@ -1726,6 +1758,74 @@ class LocalPlayerSprite extends MovingSprite {
 
   void set jetPackSec(double secs) {
     this._jetPackSec = secs;
+  }
+
+  double get wingsSec => _wingsSec;
+
+  void set wingsSec(double secs) {
+    this._wingsSec = secs;
+  }
+
+  bool get hasWingsBoost => _wingsSec > 0.0;
+
+  void _drawSpicyChickenWings(CanvasRenderingContext2D context) {
+    final Vec2 center = centerPoint();
+    final bool facingLeft = angle > pi;
+    final double dir = facingLeft ? 1.0 : -1.0;
+    final double flap = sin(_wingsAnimTime) * 0.42;
+
+    context.save();
+    // Spicy speed streaks behind the player while moving fast or airborne.
+    if (velocity.x.abs() > 35.0 || !onGround) {
+      final double streakDir = velocity.x.abs() > 10.0
+          ? (velocity.x > 0 ? -1.0 : 1.0)
+          : dir;
+      context.strokeStyle = 'rgba(255, 110, 20, 0.72)'.toJS;
+      context.lineWidth = 2.2;
+      context.lineCap = 'round';
+      for (int i = 0; i < 3; i++) {
+        final double yOff = -size.y * 0.22 + i * (size.y * 0.22);
+        final double len = 14.0 + (i == 1 ? 8.0 : 0.0);
+        context.beginPath();
+        context.moveTo(center.x + streakDir * (size.x * 0.38), center.y + yOff);
+        context.lineTo(
+            center.x + streakDir * (size.x * 0.38 + len), center.y + yOff);
+        context.stroke();
+      }
+    }
+
+    // Two flapping spicy golden-orange glazed wings on the player's back.
+    for (int wingIdx = 0; wingIdx < 2; wingIdx++) {
+      final double backOffset = wingIdx == 0 ? 0.22 : 0.10;
+      final double yOffset = wingIdx == 0 ? -0.10 : -0.22;
+      final double wingFlap = wingIdx == 0 ? flap : -flap * 0.7 - 0.25;
+      context.save();
+      context.translate(
+        center.x + dir * size.x * backOffset,
+        center.y + size.y * yOffset,
+      );
+      context.rotate(dir * (0.45 + wingFlap));
+
+      // Crispy golden-orange wing with spicy red glaze highlight.
+      context.fillStyle = (wingIdx == 0 ? '#ff7b1c' : '#e84118').toJS;
+      context.strokeStyle = '#6b1400'.toJS;
+      context.lineWidth = 1.6;
+      context.beginPath();
+      context.moveTo(0.0, 0.0);
+      context.quadraticCurveTo(dir * 12.0, -14.0, dir * 20.0, -6.0);
+      context.quadraticCurveTo(dir * 16.0, 3.0, dir * 6.0, 5.0);
+      context.closePath();
+      context.fill();
+      context.stroke();
+
+      // Glaze highlight.
+      context.fillStyle = '#ffd166'.toJS;
+      context.beginPath();
+      context.ellipse(dir * 9.0, -4.0, 4.0, 1.8, dir * 0.3, 0, pi * 2);
+      context.fill();
+      context.restore();
+    }
+    context.restore();
   }
 
   SpriteConstructor remoteRepresentation() {

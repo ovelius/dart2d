@@ -37,6 +37,7 @@ void main() {
     'powerup.png',
     'powerup_swiwel.png',
     'soda.png',
+    'chicken_wings.png',
     'snails.png',
     'shieldi02.png',
     'health02.png',

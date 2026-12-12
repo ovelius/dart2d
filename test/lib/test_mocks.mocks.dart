@@ -4871,6 +4871,30 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   );
 
   @override
+  double get wingsSec =>
+      (super.noSuchMethod(
+            Invocation.getter(#wingsSec),
+            returnValue: 0.0,
+            returnValueForMissingStub: 0.0,
+          )
+          as double);
+
+  @override
+  set wingsSec(double? secs) => super.noSuchMethod(
+    Invocation.setter(#wingsSec, secs),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  bool get hasWingsBoost =>
+      (super.noSuchMethod(
+            Invocation.getter(#hasWingsBoost),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   _i8.Vec2 get velocity =>
       (super.noSuchMethod(
             Invocation.getter(#velocity),

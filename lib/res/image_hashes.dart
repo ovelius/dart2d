@@ -6,6 +6,7 @@ const Map<String, int> IMAGE_CRC32_HASHES = <String, int>{
   'banana.png': 0xFB8FA5DD,
   'box.png': 0xA6145942,
   'cake.png': 0x1D1B2E1F,
+  'chicken_wings.png': 0x2456C490,
   'cock77.png': 0x57287CC9,
   'dart.png': 0x72F138F2,
   'donkey98.png': 0x7536FA7D,

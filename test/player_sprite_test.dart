@@ -588,4 +588,49 @@ void main() {
     expect(chickens.first.spawn_sound, equals(Sound.SHOTGUN));
     expect(chickens.skip(1).every((c) => c.spawn_sound == null), isTrue);
   });
+
+  test("Spicy Chicken Wings powerup doubles speed and jump height and syncs over network", () {
+    commanderSprite.info.inGame = true;
+    when(mockImageIndex.getImageIdByName("chicken_wings.png")).thenReturn(3);
+    final Powerup wings =
+        Powerup(Vec2(10.0, 10.0), PowerUpType.WINGS, mockImageIndex);
+    wings.collide(commanderSprite, null, null);
+    expect(wings.remove, isTrue);
+    expect(commanderSprite.hasWingsBoost, isTrue);
+    expect(commanderSprite.wingsSec, closeTo(60.0, 1e-6));
+
+    // Walk speed caps at 2x MAX_WALK_SPEED while Wings are active.
+    commanderSprite.getKeyState().world = mockCommanderWormWorld;
+    commanderSprite.velocity = Vec2(0.0, 0.0);
+    commanderSprite.getKeyState().onKeyDown(KeyCodeDart.D);
+    for (int i = 0; i < 6; i++) {
+      commanderSprite.frame(0.05, 1);
+    }
+    expect(commanderSprite.velocity.x,
+        closeTo(LocalPlayerSprite.MAX_WALK_SPEED * 2.0, 1.0));
+    commanderSprite.getKeyState().onKeyUp(KeyCodeDart.D);
+
+    // Jump velocity scales by sqrt(2) for 2x jump height.
+    commanderSprite.velocity = Vec2(0.0, 0.0);
+    commanderSprite.onGround = true;
+    commanderSprite.getKeyState().onKeyDown(KeyCodeDart.W);
+    commanderSprite.frame(0.05, 1);
+    expect(commanderSprite.velocity.y,
+        closeTo(LocalPlayerSprite.JUMP_VELOCITY * sqrt(2), 1e-6));
+    commanderSprite.getKeyState().onKeyUp(KeyCodeDart.W);
+
+    // Commander -> owner sync transfers wingsSec.
+    final ExtraSpriteData ownerSync = commanderSprite.getCommanderToOwnerData();
+    otherSprite.wingsSec = 0.0;
+    expect(otherSprite.commanderToOwnerData(ownerSync), isTrue);
+    expect(otherSprite.hasWingsBoost, isTrue);
+    expect(otherSprite.wingsSec, greaterThan(50.0));
+
+    // Commander -> remote peer sync transfers wingsSec via ExtraSpriteData.
+    final ExtraSpriteData netSync = commanderSprite.addExtraNetworkData();
+    otherSprite.wingsSec = 0.0;
+    otherSprite.parseExtraNetworkData(netSync);
+    expect(otherSprite.hasWingsBoost, isTrue);
+    expect(otherSprite.wingsSec, greaterThan(50.0));
+  });
 }
