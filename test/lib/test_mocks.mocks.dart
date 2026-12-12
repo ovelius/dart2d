@@ -1133,6 +1133,50 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
           as bool);
 
   @override
+  void recordDiscoveredGame(String? commanderId, _i12.GameStateProto? proto) =>
+      super.noSuchMethod(
+        Invocation.method(#recordDiscoveredGame, [commanderId, proto]),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void removeDiscoveredGame(String? commanderId) => super.noSuchMethod(
+    Invocation.method(#removeDiscoveredGame, [commanderId]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void clearDiscoveredGames() => super.noSuchMethod(
+    Invocation.method(#clearDiscoveredGames, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  List<_i13.DiscoveredGame> joinableGames() =>
+      (super.noSuchMethod(
+            Invocation.method(#joinableGames, []),
+            returnValue: <_i13.DiscoveredGame>[],
+            returnValueForMissingStub: <_i13.DiscoveredGame>[],
+          )
+          as List<_i13.DiscoveredGame>);
+
+  @override
+  bool selectJoinableGame(
+    String? commanderId, {
+    bool? clearTargetFilter = true,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #selectJoinableGame,
+              [commanderId],
+              {#clearTargetFilter: clearTargetFilter},
+            ),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   bool matchesTargetGameUuid(String? incomingUuid) =>
       (super.noSuchMethod(
             Invocation.method(#matchesTargetGameUuid, [incomingUuid]),
@@ -2047,6 +2091,13 @@ class MockPeerWrapper extends _i1.Mock implements _i6.PeerWrapper {
             returnValueForMissingStub: false,
           )
           as bool);
+
+  @override
+  void handleServerMessageForTest(Map<String, String>? json) =>
+      super.noSuchMethod(
+        Invocation.method(#handleServerMessageForTest, [json]),
+        returnValueForMissingStub: null,
+      );
 
   @override
   bool connectedToServer() =>
@@ -3267,6 +3318,15 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
             ),
           )
           as _i15.Negotiator);
+
+  @override
+  bool get hasLatencySample =>
+      (super.noSuchMethod(
+            Invocation.getter(#hasLatencySample),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
 
   @override
   String get localCandidateType =>
@@ -5819,6 +5879,15 @@ class MockPlayerWorldSelector extends _i1.Mock
           as bool);
 
   @override
+  bool get browsingActiveGames =>
+      (super.noSuchMethod(
+            Invocation.getter(#browsingActiveGames),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   String get playerConfirmLabelForTest =>
       (super.noSuchMethod(
             Invocation.getter(#playerConfirmLabelForTest),
@@ -5866,6 +5935,18 @@ class MockPlayerWorldSelector extends _i1.Mock
   @override
   void createNewGameFromPlayerSelect() => super.noSuchMethod(
     Invocation.method(#createNewGameFromPlayerSelect, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void openActiveGamesFromPlayerSelect() => super.noSuchMethod(
+    Invocation.method(#openActiveGamesFromPlayerSelect, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void selectActiveGameByIndex(int? index) => super.noSuchMethod(
+    Invocation.method(#selectActiveGameByIndex, [index]),
     returnValueForMissingStub: null,
   );
 

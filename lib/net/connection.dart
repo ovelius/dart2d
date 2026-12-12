@@ -840,6 +840,12 @@ class ConnectionWrapper {
       }
       return false;
     }
+    if (_dataChannel == null &&
+        _connectionStats.OpenTimeout(
+            usesTurn: usesTurn,
+            turnCandidateGathered: negotiator.turnCandidateGathered)) {
+      return true;
+    }
 
     return _connectionStats.ReceiveTimeout();
   }
@@ -879,6 +885,8 @@ class ConnectionWrapper {
     this._connectionStats.latency =
         Duration(milliseconds: _emaLatencyMillis.round());
   }
+
+  bool get hasLatencySample => _hasLatencySample;
 
   Duration expectedLatency() => _connectionStats.latency;
   Duration oneWayDelay() => _hasLatencySample

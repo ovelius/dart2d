@@ -10,8 +10,8 @@ import 'package:web/web.dart';
 
 class PeerWrapper {
   final Logger log = new Logger('Peer');
-  static const MAX_AUTO_CONNECTIONS = 4;
-  static const MAX_CONNECTION = 8;
+  static const int MAX_AUTO_CONNECTIONS = 4;
+  static const int MAX_CONNECTIONS = 10;
   Network _network;
   ConnectionFactory _connectionFactory;
   ServerChannel serverChannel;
@@ -247,6 +247,15 @@ class PeerWrapper {
 
   bool hasMaxAutoConnections() => connections.length >= MAX_AUTO_CONNECTIONS;
 
+  bool _canOpenConnectionFor(String peerId) {
+    if (_network.gameState.isInGame(peerId)) {
+      return true;
+    }
+    final int openOrOpening =
+        connections.values.where((c) => !c.isClosedConnection()).length;
+    return openOrOpening < MAX_CONNECTIONS;
+  }
+
   /// Returns true if [_activeIds] contains at least one peer not yet connected,
   /// closed, or blacklisted.
   bool hasUnprobedPeers() {
@@ -279,7 +288,9 @@ class PeerWrapper {
         return addedConnection;
       }
       if (connections.containsKey(id) ||
-          _closedConnectionPeers.contains(id) || _blackListedIds.contains(id)) {
+          _closedConnectionPeers.contains(id) ||
+          _blackListedIds.contains(id) ||
+          !_canOpenConnectionFor(id)) {
         continue;
       }
       addedConnection = true;
@@ -545,6 +556,9 @@ class PeerWrapper {
   /**
    * Callback for receiving a message from signaling server.
    */
+  void handleServerMessageForTest(Map<String, String> json) =>
+      _onServerMessage(json);
+
   _onServerMessage(Map<String, String> json, {WebRtcDanceProto? explicitPayload = null}) {
     WebRtcNegotiationProto_Type? type = WebRtcNegotiationProto_Type.valueOf(int.parse(json['type']!));
     log.info("Got ServerChannel type ${type} data ${json}");
@@ -589,6 +603,11 @@ class PeerWrapper {
             log.warning(
                 "Received offer from peer that has connection? ${src} Existing connection: ${connection}");
           }
+        }
+        if (acceptOffer && !_canOpenConnectionFor(src)) {
+          log.info(
+              "Ignoring offer from $src: at max connections ($MAX_CONNECTIONS).");
+          acceptOffer = false;
         }
         if (acceptOffer) {
           log.info("Handling offer from ${src} offer: ${proto.toDebugString()}");

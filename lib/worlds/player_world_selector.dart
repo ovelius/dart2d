@@ -125,10 +125,15 @@ class PlayerWorldSelector {
   List<Rectangle<double>>? _playerCardRects = null;
   Rectangle<double>? _confirmButtonRect = null;
   Rectangle<double>? _createNewGameButtonRect = null;
+  Rectangle<double>? _activeGamesButtonRect = null;
   Rectangle<double>? _backButtonRect = null;
+  List<Rectangle<double>>? _activeGameCardRects = null;
+  List<String> _activeGameCommanderIds = <String>[];
   bool _forceCreateNewGame = false;
+  bool _browsingActiveGames = false;
   bool _pushedWorldSelectHistory = false;
   bool get forceCreateNewGame => _forceCreateNewGame;
+  bool get browsingActiveGames => _browsingActiveGames;
 
   /// True while [Loader] is still probing signaling/peers for an active match
   /// after images finish loading, hiding the "CREATE NEW GAME" button until
@@ -223,6 +228,11 @@ class PlayerWorldSelector {
           createNewGameFromPlayerSelect();
           return;
         }
+        if (_activeGamesButtonRect != null &&
+            _rectContains(_activeGamesButtonRect!, x, y)) {
+          openActiveGamesFromPlayerSelect();
+          return;
+        }
         if (_playerCardRects != null) {
           for (int i = 0; i < _playerCardRects!.length; i++) {
             if (_rectContains(_playerCardRects![i], x, y)) {
@@ -243,6 +253,17 @@ class PlayerWorldSelector {
         if (_backButtonRect != null &&
             _rectContains(_backButtonRect!, x, y)) {
           goBackToPlayerSelect();
+          return;
+        }
+        if (_browsingActiveGames) {
+          if (_activeGameCardRects != null) {
+            for (int i = 0; i < _activeGameCardRects!.length; i++) {
+              if (_rectContains(_activeGameCardRects![i], x, y)) {
+                selectActiveGameByIndex(i);
+                return;
+              }
+            }
+          }
           return;
         }
         if (_forceCreateNewGame ||
@@ -570,6 +591,9 @@ class PlayerWorldSelector {
   Rectangle<double>? get playButtonRectForTest => _confirmButtonRect;
   Rectangle<double>? get createNewGameButtonRectForTest =>
       _createNewGameButtonRect;
+  Rectangle<double>? get activeGamesButtonRectForTest => _activeGamesButtonRect;
+  List<Rectangle<double>>? get activeGameCardRectsForTest =>
+      _activeGameCardRects;
   Rectangle<double>? get backButtonRectForTest => _backButtonRect;
 
   void _handleBrowserPopState() {
@@ -621,7 +645,29 @@ class PlayerWorldSelector {
     _network.clearTargetGameFilter();
     final bool bypassingExistingGame = _network.hasJoinableGame();
     _commitPlayerSelection();
+    _browsingActiveGames = false;
     _forceCreateNewGame = bypassingExistingGame;
+  }
+
+  void openActiveGamesFromPlayerSelect() {
+    if (playerSelected()) {
+      return;
+    }
+    _commitPlayerSelection();
+    _forceCreateNewGame = false;
+    _browsingActiveGames = true;
+    startFadeIn();
+  }
+
+  void selectActiveGameByIndex(int index) {
+    if (index < 0 || index >= _activeGameCommanderIds.length) {
+      return;
+    }
+    final String commanderId = _activeGameCommanderIds[index];
+    if (_network.selectJoinableGame(commanderId)) {
+      _browsingActiveGames = false;
+      _forceCreateNewGame = false;
+    }
   }
 
   void maybeSelectPlayerOrMap() {
@@ -699,8 +745,12 @@ class PlayerWorldSelector {
     _playerCardRects = null;
     _confirmButtonRect = null;
     _createNewGameButtonRect = null;
+    _activeGamesButtonRect = null;
+    _activeGameCardRects = null;
+    _activeGameCommanderIds = <String>[];
     _backButtonRect = null;
     _forceCreateNewGame = false;
+    _browsingActiveGames = false;
     _selectedWorldOwnerId = null;
     _selectedLocally = false;
     _localSelectionWallTime = null;
@@ -746,13 +796,15 @@ class PlayerWorldSelector {
 
     if (isPlayerSelect) {
       _drawPlayerSprites(duration);
+    } else if (_browsingActiveGames) {
+      _drawActiveGamesBrowser(duration);
     } else {
       _drawMegaManWorldSelector(duration);
     }
     _nextSendToNetwork -= duration;
     if (_nextSendToNetwork < 0) {
       _nextSendToNetwork = UPDATE_SELECTION_TO_NETWORK_TIME;
-      if (playerSelected()) {
+      if (playerSelected() && !_browsingActiveGames) {
         OtherPlayerWorldSelect selected = OtherPlayerWorldSelect()
           ..name = _localStorage['playerName']
           ..worldSelectedIndex = _selectedMap;
@@ -868,6 +920,7 @@ class PlayerWorldSelector {
     if (!_imageIndex.finishedLoadingImages() || stillFindingGame) {
       _confirmButtonRect = null;
       _createNewGameButtonRect = null;
+      _activeGamesButtonRect = null;
       return;
     }
     final bool canJoin = _canJoinGameFromPlayerSelect();
@@ -876,6 +929,7 @@ class PlayerWorldSelector {
 
     if (!canJoin) {
       _confirmButtonRect = null;
+      _activeGamesButtonRect = null;
       final double btnH = (_height * 0.115).clamp(44.0, 56.0);
       final int fontPx = (btnH * 0.40).round().clamp(14, 20);
       _context.save();
@@ -903,6 +957,10 @@ class PlayerWorldSelector {
 
     final String playLabel = _playWithPlayersLabel();
     final String? rawSubtitle = _playWithPlayersSubtitle();
+    final int activeGameCount = _network.joinableGames().length;
+    const String gamesLabel = "ACTIVE GAMES";
+    final String gamesSubtitle =
+        activeGameCount == 1 ? "1 game" : "$activeGameCount games";
 
     final double playH = (_height * 0.135).clamp(52.0, 66.0);
     final int playFontPx = (playH * 0.36).round().clamp(15, 22);
@@ -911,17 +969,21 @@ class PlayerWorldSelector {
     final double sideH = (playH * 0.78).clamp(38.0, 50.0);
     final int sideFontPx = (sideH * 0.28).round().clamp(10, 13);
     final int sideSubFontPx = (sideH * 0.24).round().clamp(9, 12);
-    const double gap = 12.0;
+    const double gap = 10.0;
     const double sideMargin = 10.0;
 
     _context.save();
     _context.font = '900 ${sideFontPx}px "Trebuchet MS", Arial, sans-serif';
-    final double sideW = min(
-        max(112.0, _width * 0.24),
+    final double createW = min(
+        max(112.0, _width * 0.22),
         max(118.0, _context.measureText(createLabel).width + 24.0));
+    final double gamesW = min(
+        max(106.0, _width * 0.20),
+        max(110.0, _context.measureText(gamesLabel).width + 24.0));
 
     _context.font = '900 ${playFontPx}px "Trebuchet MS", Arial, sans-serif';
-    final double maxCenteredPlayW = max(140.0, _width - 2 * (sideMargin + gap + sideW));
+    final double maxCenteredPlayW =
+        max(140.0, _width - 2 * (sideMargin + gap + max(createW, gamesW)));
     final double playW = min(
         max(168.0, _width * 0.34),
         max(168.0, _context.measureText(playLabel).width + 48.0))
@@ -934,18 +996,23 @@ class PlayerWorldSelector {
     }
     _context.restore();
 
-    // Keep PLAY NOW! centered on screen; place CREATE NEW GAME as a side option to its right.
+    // Keep PLAY NOW! centered on screen; place ACTIVE GAMES to its left and
+    // CREATE NEW GAME to its right.
     final double playX = (_width - playW) * 0.5;
     final double playY = _height - playH - bottomPad;
-    final double sideX = min(_width - sideW - sideMargin, playX + playW + gap);
     final double sideY = playY + (playH - sideH) * 0.5;
+    final double leftX = max(sideMargin, playX - gap - gamesW);
+    final double rightX = min(_width - createW - sideMargin, playX + playW + gap);
 
     final Rectangle<double> playRect =
         Rectangle<double>(playX, playY, playW, playH);
+    final Rectangle<double> gamesRect =
+        Rectangle<double>(leftX, sideY, gamesW, sideH);
     final Rectangle<double> createRect =
-        Rectangle<double>(sideX, sideY, sideW, sideH);
+        Rectangle<double>(rightX, sideY, createW, sideH);
     _confirmButtonRect = playRect;
     _createNewGameButtonRect = createRect;
+    _activeGamesButtonRect = gamesRect;
 
     _drawActionPillInRect(playLabel, playRect, fade,
         enabled: true,
@@ -960,6 +1027,14 @@ class PlayerWorldSelector {
         topColor: "#46b8ff",
         bottomColor: "#1574d4",
         strokeColor: "#0d2440");
+    _drawActionPillInRect(gamesLabel, gamesRect, fade,
+        enabled: true,
+        fontPx: sideFontPx,
+        subtitle: gamesSubtitle,
+        subtitleFontPx: sideSubFontPx,
+        topColor: "#9c6bff",
+        bottomColor: "#5a2dd6",
+        strokeColor: "#1d0f4a");
   }
 
   String _truncateLabelToWidth(String text, double maxTextWidth) {
@@ -1106,6 +1181,147 @@ class PlayerWorldSelector {
 
   /// Draws the Mega Man-style 3x3 World Boss Selector with the 8 procedural
   /// world themes ringing the chosen player sprite in the center cell!
+  void _drawActiveGamesBrowser(double duration) {
+    if (clearBackground) {
+      _context.clearRect(0, 0, _width, _height);
+    }
+    final double fade = _easedFadeAlpha();
+    final double slideY = (1.0 - fade) * 22.0;
+
+    final double headerH = max(62.0, _height * 0.115);
+    final List<DiscoveredGame> games = _network.joinableGames();
+
+    _context.save();
+    _context.globalAlpha = fade;
+    _context.translate(0, slideY);
+
+    final int titleSize = (min(_width, _height) * 0.052).round().clamp(24, 42);
+    drawCenteredText(
+      games.isEmpty ? "NO ACTIVE GAMES" : "ACTIVE GAMES (${games.length})",
+      (headerH * 0.58).round(),
+      titleSize,
+    );
+
+    if (games.isEmpty) {
+      _activeGameCardRects = null;
+      _activeGameCommanderIds = <String>[];
+      _context.fillStyle = "rgba(215, 232, 255, 0.82)".toJS;
+      _context.font = '700 18px "Trebuchet MS", Arial, sans-serif';
+      _context.textAlign = "center";
+      _context.textBaseline = "middle";
+      _context.fillText(
+        "All commander connections closed or full.",
+        _width * 0.5,
+        _height * 0.46,
+      );
+      _context.font = '600 14px "Trebuchet MS", Arial, sans-serif';
+      _context.fillStyle = "rgba(180, 205, 240, 0.72)".toJS;
+      _context.fillText(
+        "Use the back arrow to return and create a new game.",
+        _width * 0.5,
+        _height * 0.54,
+      );
+    } else {
+      final double cardW = min(560.0, _width * 0.84);
+      final double cardH = min(78.0, max(58.0, (_height - headerH - 60.0) / max(3, games.length) - 12.0));
+      const double cardGap = 12.0;
+      final double totalH = games.length * cardH + (games.length - 1) * cardGap;
+      final double startX = (_width - cardW) * 0.5;
+      final double startY = max(headerH + 12.0, (_height - totalH) * 0.48);
+
+      final List<Rectangle<double>> rects = <Rectangle<double>>[];
+      final List<String> ids = <String>[];
+
+      for (int i = 0; i < games.length; i++) {
+        final DiscoveredGame game = games[i];
+        final double y = startY + i * (cardH + cardGap);
+        if (y + cardH > _height - 12.0) {
+          break;
+        }
+        final Rectangle<double> rect = Rectangle<double>(startX, y, cardW, cardH);
+        rects.add(rect);
+        ids.add(game.commanderId);
+
+        final String mapRaw = game.gameState.mapName;
+        String worldLabel = "Unknown World";
+        if (mapRaw.isNotEmpty) {
+          final ParsedGeneratedMap? parsed = parseGeneratedMapName(mapRaw);
+          if (parsed != null) {
+            worldLabel = parsed.theme.name;
+          } else {
+            worldLabel = mapRaw;
+          }
+        }
+        final PlayerInfoProto? host = game.gameState.playerInfo
+            .cast<PlayerInfoProto?>()
+            .firstWhere((p) => p!.connectionId == game.commanderId,
+                orElse: () => game.gameState.playerInfo.isNotEmpty
+                    ? game.gameState.playerInfo.first
+                    : null);
+        final String hostName =
+            (host != null && host.name.trim().isNotEmpty)
+                ? host.name.trim()
+                : game.commanderId;
+        final int playerCount = game.gameState.playerInfo.length;
+        final String pingText = game.connection.hasLatencySample
+            ? "${game.connection.expectedLatency().inMilliseconds}ms"
+            : "--ms";
+
+        _context.fillStyle = "rgba(14, 28, 54, 0.84)".toJS;
+        _context.beginPath();
+        _context.roundRect(rect.left, rect.top, rect.width, rect.height, 14.0.toJS);
+        _context.fill();
+
+        _context.strokeStyle = "rgba(130, 185, 255, 0.55)".toJS;
+        _context.lineWidth = 1.8;
+        _context.stroke();
+
+        _context.textAlign = "left";
+        _context.textBaseline = "middle";
+        _context.fillStyle = "#ffffff".toJS;
+        _context.font = '900 18px "Trebuchet MS", Arial, sans-serif';
+        _context.fillText(
+          _truncateLabelToWidth(worldLabel, cardW - 140.0),
+          rect.left + 16.0,
+          rect.top + cardH * 0.34,
+        );
+
+        _context.fillStyle = "#b8d6ff".toJS;
+        _context.font = '700 13px "Trebuchet MS", Arial, sans-serif';
+        _context.fillText(
+          _truncateLabelToWidth(
+              "Host: $hostName · $playerCount/${GameState.maxPlayers} players · $pingText",
+              cardW - 140.0),
+          rect.left + 16.0,
+          rect.top + cardH * 0.70,
+        );
+
+        final Rectangle<double> joinBadge = Rectangle<double>(
+            rect.right - 106.0, rect.top + (cardH - 34.0) * 0.5, 90.0, 34.0);
+        _drawActionPillInRect(
+          "JOIN ▶",
+          joinBadge,
+          fade,
+          enabled: true,
+          fontPx: 12,
+          topColor: "#46b8ff",
+          bottomColor: "#1574d4",
+          strokeColor: "#0d2440",
+        );
+      }
+      _activeGameCardRects = rects;
+      _activeGameCommanderIds = ids;
+    }
+
+    if (_selectedWorldName == null && _botName.isEmpty) {
+      _drawBackArrowButton(fade);
+    } else {
+      _backButtonRect = null;
+    }
+
+    _context.restore();
+  }
+
   void _drawMegaManWorldSelector(double duration) {
     if (clearBackground) {
       _context.clearRect(0, 0, _width, _height);

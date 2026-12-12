@@ -107,7 +107,9 @@ class WebSocketServerChannel extends ServerChannel {
     if (_selfGameInfo != null) {
       setFirebaseGameMetadata(id, jsonEncode(_selfGameInfo!.toJson()));
     }
-    _existingPeers.complete(peers);
+    if (!_existingPeers.isCompleted) {
+      _existingPeers.complete(peers);
+    }
   }
 
   void signalingMessageReceived(JSString json) {
@@ -354,6 +356,13 @@ class RtcConnectionFactory extends ConnectionFactory {
       wrapper.readyDataChannel(channel);
       log.info("Outbound datachannel to ${wrapper.id} ready.");
     }.toJS;
+    channel.onclose = (Event _) {
+      wrapper.close("DataChannel closed");
+    }.toJS;
+    channel.onerror = (Event _) {
+      log.warning(
+          "Outbound datachannel error for ${wrapper.id} (readyState=${channel.readyState}).");
+    }.toJS;
     channel.onmessage = (MessageEvent e) {
       if (!wrapper.hasReadyDataChannel()) {
         log.warning(
@@ -392,6 +401,13 @@ class RtcConnectionFactory extends ConnectionFactory {
       e.channel.onopen = (Event openEvent) {
         wrapper.readyDataChannel(e.channel);
         log.info("Inbound datachannel to ${negotiator.otherId} ready.");
+      }.toJS;
+      e.channel.onclose = (Event _) {
+        wrapper.close("DataChannel closed");
+      }.toJS;
+      e.channel.onerror = (Event _) {
+        log.warning(
+            "Inbound datachannel error for ${negotiator.otherId} (readyState=${e.channel.readyState}).");
       }.toJS;
       e.channel.onmessage = (MessageEvent messageEvent) {
         if (!wrapper.hasReadyDataChannel()) {

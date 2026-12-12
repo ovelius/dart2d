@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:dart2d/bindings/annotations.dart';
+import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/sprites/sprites.dart';
@@ -846,6 +847,61 @@ void main() {
 
       expect(controls.handleSoundButtonClick(0, 0), isFalse);
       expect(controls.isTouchSupported, isFalse);
+    });
+
+    test('PlayerWorldSelector places ACTIVE GAMES left of PLAY NOW! and updates live on commander teardown', () async {
+      final WormWorld hostA = await createTestWorld('hostA');
+      final WormWorld hostB = await createTestWorld('hostB');
+      hostA.startAsServer('Alice');
+      hostB.startAsServer('Bob');
+      hostA.frameDraw(0.01);
+      hostB.frameDraw(0.01);
+
+      final WormWorld joiner = await createTestWorld(
+        'joiner1',
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      joiner.network().peer.connectTo('hostA');
+      joiner.network().peer.connectTo('hostB');
+      joiner.network().peer.connections['hostA']!
+          .sampleLatency(const Duration(milliseconds: 20));
+      joiner.network().peer.connections['hostB']!
+          .sampleLatency(const Duration(milliseconds: 60));
+
+      hostA.network().peer.connections['joiner1']!.sendSingleUpdate(
+          StateUpdate()..gameState = hostA.network().gameState.gameStateProto);
+      hostB.network().peer.connections['joiner1']!.sendSingleUpdate(
+          StateUpdate()..gameState = hostB.network().gameState.gameStateProto);
+
+      final PlayerWorldSelector selector = joiner.loader.playerWorldSelector;
+      joiner.frameDraw(0.05);
+
+      final Rectangle<double> playBtn = selector.playButtonRectForTest!;
+      final Rectangle<double> createBtn = selector.createNewGameButtonRectForTest!;
+      final Rectangle<double> activeBtn = selector.activeGamesButtonRectForTest!;
+      expect(activeBtn.right, lessThanOrEqualTo(playBtn.left));
+      expect(playBtn.right, lessThanOrEqualTo(createBtn.left));
+
+      // Open the Active Games browser and verify back button + 2 game cards.
+      selector.openActiveGamesFromPlayerSelect();
+      joiner.frameDraw(0.05);
+      expect(selector.browsingActiveGames, isTrue);
+      expect(selector.backButtonRectForTest, isNotNull);
+      expect(selector.activeGameCardRectsForTest?.length, equals(2));
+
+      // Tear down hostA's connection -> list updates live to 1 game card.
+      joiner.network().peer.connections['hostA']!.close('teardown');
+      joiner.frameDraw(0.05);
+      expect(selector.activeGameCardRectsForTest?.length, equals(1));
+
+      // Selecting the remaining card exits browser and selects hostB.
+      selector.selectActiveGameByIndex(0);
+      expect(selector.browsingActiveGames, isFalse);
+      expect(joiner.network().gameState.gameStateProto.actingCommanderId,
+          equals('hostB'));
     });
 
     test('Quick mobile taps between 10 FPS frames still trigger Rope and Fire', () async {

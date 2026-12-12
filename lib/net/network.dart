@@ -17,6 +17,19 @@ import 'game_state_update_handler.dart';
 // Network has 2 keyframes per second.
 const KEY_FRAME_DEFAULT = 1.0 / 2;
 
+/// Snapshot of an active game discovered from a connected commander in the lobby.
+class DiscoveredGame {
+  final String commanderId;
+  final GameStateProto gameState;
+  final ConnectionWrapper connection;
+
+  const DiscoveredGame({
+    required this.commanderId,
+    required this.gameState,
+    required this.connection,
+  });
+}
+
 @Singleton(scope: 'world')
 class Network {
   final Logger log = new Logger('Network');
@@ -753,12 +766,30 @@ class Network {
     Map<String, ConnectionWrapper> connections = safeActiveConnections();
     List<String> closeAbleNotServer = [];
     // Active connection to the acting commander found; reject if the game is already full.
-    if (connections.containsKey(gameState.gameStateProto.actingCommanderId)) {
+    final String currentCommanderId = gameState.gameStateProto.actingCommanderId;
+    if (connections.containsKey(currentCommanderId)) {
       if (gameState.isAtMaxPlayers() && !gameState.isInGame(peer.id!)) {
-         connections[gameState.gameStateProto.actingCommanderId]!.close("Full game connection!");
-         return false;
+        removeDiscoveredGame(currentCommanderId);
+        connections[currentCommanderId]!.close("Full game connection!");
+        final DiscoveredGame? best = _bestJoinableGame(joinableGames());
+        if (best != null &&
+            selectJoinableGame(best.commanderId, clearTargetFilter: false)) {
+          return true;
+        }
+        return false;
       }
       return true;
+    } else if (!safeLoaderCompleted()) {
+      if (currentCommanderId.isNotEmpty) {
+        removeDiscoveredGame(currentCommanderId);
+      }
+      final DiscoveredGame? best = _bestJoinableGame(joinableGames());
+      if (best != null &&
+          (targetGameUuid.isEmpty ||
+              best.gameState.gameUuid == targetGameUuid) &&
+          selectJoinableGame(best.commanderId, clearTargetFilter: false)) {
+        return true;
+      }
     }
     // Probe non-commander peers with pings so silent non-servers can be rotated out.
     int activityMillis = new DateTime.now().millisecondsSinceEpoch - 3000;
@@ -1254,6 +1285,122 @@ class Network {
 
   String targetGameUuid = "";
   String _lastSyncedGameHash = "";
+  final Map<String, GameStateProto> _discoveredGamesByCommander = {};
+
+  void recordDiscoveredGame(String commanderId, GameStateProto proto) {
+    if (commanderId.isEmpty || proto.actingCommanderId != commanderId) {
+      return;
+    }
+    _discoveredGamesByCommander[commanderId] =
+        GameStateProto()..mergeFromMessage(proto);
+  }
+
+  void removeDiscoveredGame(String commanderId) {
+    _discoveredGamesByCommander.remove(commanderId);
+  }
+
+  void clearDiscoveredGames() {
+    _discoveredGamesByCommander.clear();
+  }
+
+  /// Live list of joinable games whose commander connections are still active.
+  List<DiscoveredGame> joinableGames() {
+    final Map<String, ConnectionWrapper> active = safeActiveConnections();
+    final String? selfId = peer.id;
+    final List<DiscoveredGame> result = <DiscoveredGame>[];
+    final List<String> staleIds = <String>[];
+
+    final String currentCommanderId = gameState.gameStateProto.actingCommanderId;
+    if (currentCommanderId.isNotEmpty &&
+        currentCommanderId != selfId &&
+        !_discoveredGamesByCommander.containsKey(currentCommanderId) &&
+        active.containsKey(currentCommanderId)) {
+      _discoveredGamesByCommander[currentCommanderId] =
+          GameStateProto()..mergeFromMessage(gameState.gameStateProto);
+    }
+
+    _discoveredGamesByCommander.forEach((String commanderId, GameStateProto proto) {
+      final ConnectionWrapper? conn = active[commanderId];
+      if (conn == null || !conn.isActiveConnection() || conn.isClosedConnection()) {
+        staleIds.add(commanderId);
+        return;
+      }
+      final bool hasWinner = proto.winnerPlayerId.isNotEmpty;
+      final bool selfInGame =
+          selfId != null && GameState.updateContainsPlayerWithId(proto, selfId);
+      final bool isFull =
+          proto.playerInfo.length >= GameState.maxPlayers && !selfInGame;
+      if (hasWinner || isFull) {
+        staleIds.add(commanderId);
+        return;
+      }
+      result.add(DiscoveredGame(
+        commanderId: commanderId,
+        gameState: proto,
+        connection: conn,
+      ));
+    });
+
+    for (final String id in staleIds) {
+      _discoveredGamesByCommander.remove(id);
+    }
+
+    // Keep a stable order (alphabetical by commanderId) so games never flip-flop
+    // in the Active Games list as latency samples fluctuate.
+    result.sort((DiscoveredGame a, DiscoveredGame b) =>
+        a.commanderId.compareTo(b.commanderId));
+    return result;
+  }
+
+  DiscoveredGame? _bestJoinableGame(List<DiscoveredGame> games) {
+    if (games.isEmpty) {
+      return null;
+    }
+    DiscoveredGame best = games.first;
+    for (int i = 1; i < games.length; i++) {
+      final DiscoveredGame candidate = games[i];
+      if (targetGameUuid.isNotEmpty) {
+        final bool candMatch = candidate.gameState.gameUuid == targetGameUuid;
+        final bool bestMatch = best.gameState.gameUuid == targetGameUuid;
+        if (candMatch != bestMatch) {
+          if (candMatch) best = candidate;
+          continue;
+        }
+      }
+      if (candidate.connection.hasLatencySample !=
+          best.connection.hasLatencySample) {
+        if (candidate.connection.hasLatencySample) best = candidate;
+        continue;
+      }
+      if (candidate.connection.expectedLatency() <
+          best.connection.expectedLatency()) {
+        best = candidate;
+      }
+    }
+    return best;
+  }
+
+  /// Switches the active target game to [commanderId] from [joinableGames].
+  bool selectJoinableGame(String commanderId, {bool clearTargetFilter = true}) {
+    final ConnectionWrapper? conn = safeActiveConnections()[commanderId];
+    final GameStateProto? proto = _discoveredGamesByCommander[commanderId];
+    if (conn == null ||
+        !conn.isActiveConnection() ||
+        conn.isClosedConnection() ||
+        proto == null) {
+      _discoveredGamesByCommander.remove(commanderId);
+      return false;
+    }
+    if (clearTargetFilter &&
+        targetGameUuid.isNotEmpty &&
+        proto.gameUuid != targetGameUuid) {
+      clearTargetGameFilter();
+    }
+    gameState.updateFromMap(proto);
+    syncGameUrl();
+    world.connectToAllPeersInGameState();
+    return true;
+  }
 
   /// Optional hook invoked whenever the `#!game=<uuid>&peer=<commanderId>` URL
   /// hash is updated (also exposed for unit tests).

@@ -8,7 +8,7 @@ import 'dart:math';
 @Singleton(scope: 'world')
 class PowerupManager {
   final Logger log = new Logger('PowerupManager');
-  static int MAX_POWERUPS = 5;
+  static int MAX_POWERUPS = 6;
   static double POWERUP_SPAWN_TIME = 8.0;
   static double MIN_POWERUP_SPAWN_TIME = 2.0;
   static const double MYSTERY_POWERUP_PROBABILITY = 0.55;
@@ -21,6 +21,7 @@ class PowerupManager {
   final Random _random = new Random();
 
   double _nextPowerupin = MIN_POWERUP_SPAWN_TIME;
+  int _playerCount = 2;
 
   PowerupManager(this._spriteIndex, this._imageIndex, this._byteWorld) {
     log.info("Created PowerupManager spawning every ${MIN_POWERUP_SPAWN_TIME}-${POWERUP_SPAWN_TIME} seconds");
@@ -32,15 +33,25 @@ class PowerupManager {
     }
     activePowerups.clear();
     _nextPowerupin = MIN_POWERUP_SPAWN_TIME;
+    _playerCount = 2;
+  }
+
+  int maxPowerupsForPlayers([int? playerCount]) {
+    if (MAX_POWERUPS <= 0) {
+      return MAX_POWERUPS;
+    }
+    final int players = playerCount ?? _playerCount;
+    return MAX_POWERUPS + max(0, players - 2);
   }
 
   /// Returns a shorter spawn interval when fewer powerups are active in the world.
-  double nextSpawnInterval() {
-    if (MAX_POWERUPS <= 0) {
+  double nextSpawnInterval([int? playerCount]) {
+    final int effectiveMax = maxPowerupsForPlayers(playerCount);
+    if (effectiveMax <= 0) {
       return POWERUP_SPAWN_TIME;
     }
     final double fillRatio =
-        (activePowerups.length / MAX_POWERUPS).clamp(0.0, 1.0);
+        (activePowerups.length / effectiveMax).clamp(0.0, 1.0);
     return MIN_POWERUP_SPAWN_TIME +
         (POWERUP_SPAWN_TIME - MIN_POWERUP_SPAWN_TIME) * fillRatio;
   }
@@ -111,11 +122,14 @@ class PowerupManager {
     }
   }
 
-  void frame(double duration) {
+  void frame(double duration, {int? playerCount}) {
+    if (playerCount != null) {
+      _playerCount = playerCount;
+    }
     _pruneRemovedPowerups();
     _nextPowerupin -= duration;
     if (_nextPowerupin < 0) {
-      if (activePowerups.length < MAX_POWERUPS) {
+      if (activePowerups.length < maxPowerupsForPlayers()) {
         addNewRandomPowerup();
       }
       _nextPowerupin = nextSpawnInterval();
@@ -155,7 +169,7 @@ class PowerupManager {
   }
 
   void addNewRandomPowerup() {
-    if (activePowerups.length >= MAX_POWERUPS) {
+    if (activePowerups.length >= maxPowerupsForPlayers()) {
       return;
     }
     final PowerUpType type = _chooseNextPowerupType();

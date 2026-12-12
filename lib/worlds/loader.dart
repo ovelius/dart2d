@@ -359,6 +359,8 @@ class Loader {
   void resetToPlayerSelect() {
     _currentState = LoaderState.PLAYER_SELECT;
     _playerWorldSelector.reset();
+    _network.gameState.reset();
+    _network.clearDiscoveredGames();
     _completed = false;
     _activeJoinCommanderId = null;
     _lastClientEnterCommanderId = null;
@@ -599,6 +601,11 @@ class Loader {
   }
 
   void _loaderGameStateTick([double duration = 0.01]) {
+    if (_playerWorldSelector.browsingActiveGames) {
+      _network.peer.tickConnections(duration, []);
+      _tickWorldSelect(duration);
+      return;
+    }
     if (_playerWorldSelector.forceCreateNewGame) {
       _activeJoinCommanderId = null;
       _lastClientEnterCommanderId = null;

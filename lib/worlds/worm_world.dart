@@ -694,7 +694,10 @@ class WormWorld extends World {
     _network.frame(duration, spriteIndex.getAndClearNetworkRemovals());
     _checkDormantPlayer();
     if (_network.isCommander() && _network.pendingCommandTransfer() == null) {
-      _powerupManager.frame(duration);
+      _powerupManager.frame(
+        duration,
+        playerCount: _network.gameState.gameStateProto.playerInfo.length,
+      );
       _ensureThemeEntities(activeMap);
     } else {
       _powerupManager.pruneRemoved();
@@ -1432,9 +1435,8 @@ class WormWorld extends World {
   }
 
   void syncSandboxModeFromGameState() {
-    final bool sandbox = _configParams.getBool(ConfigParam.SANDBOX) ||
-        _network.gameState.gameStateProto.sandboxMode;
-    _powerupManager.mysteryPowerupEnabled = !sandbox;
+    _powerupManager.mysteryPowerupEnabled =
+        !_network.gameState.gameStateProto.sandboxMode;
   }
 
   startAsServer([String? name]) {

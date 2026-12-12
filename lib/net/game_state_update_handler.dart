@@ -26,10 +26,25 @@ class GameStateUpdateHandler {
     if (_checkProtocolVersionMismatch(newGameState)) {
       return;
     }
-    if (!_network.matchesTargetGameUuid(newGameState.gameUuid)) {
+    if (_rejectFullGameIfNeeded(connection, newGameState)) {
+      _network.removeDiscoveredGame(connection.id);
       return;
     }
-    if (_rejectFullGameIfNeeded(connection, newGameState)) {
+    if (!_network.isCommander() &&
+        !_network.safeLoaderCompleted() &&
+        newGameState.actingCommanderId == connection.id) {
+      if (newGameState.winnerPlayerId.isNotEmpty) {
+        _network.removeDiscoveredGame(connection.id);
+      } else {
+        _network.recordDiscoveredGame(connection.id, newGameState);
+      }
+    }
+    if (!_network.safeLoaderCompleted() &&
+        newGameState.winnerPlayerId.isNotEmpty) {
+      _network.removeDiscoveredGame(connection.id);
+      return;
+    }
+    if (!_network.matchesTargetGameUuid(newGameState.gameUuid)) {
       return;
     }
     if (_ignoreAfterLocalMapTieBreakWin(connection, newGameState)) {
@@ -214,24 +229,29 @@ class GameStateUpdateHandler {
     }
 
     // When presented with multiple distinct games while still joining, prefer
-    // the commander with the lowest measured connection latency.
+    // targetGameUuid (if provided) or the lowest-latency commander, while
+    // keeping connections to additional commanders open so the player can
+    // browse and pick any active game.
     if (isCompetingCommander &&
         !isSameGameHandoff &&
         !_network.safeLoaderCompleted() &&
         oldCommanderConn != null &&
         oldCommanderConn.isActiveConnection()) {
-      if (connection.expectedLatency() < oldCommanderConn.expectedLatency()) {
+      final bool preferTargetGame = _network.targetGameUuid.isNotEmpty &&
+          newGameState.gameUuid == _network.targetGameUuid &&
+          _network.gameState.gameStateProto.gameUuid != _network.targetGameUuid;
+      final bool preferLowerLatency = _network.targetGameUuid.isEmpty &&
+          connection.expectedLatency() < oldCommanderConn.expectedLatency();
+      if (preferTargetGame || preferLowerLatency) {
         log.info(
-            "Preferring lower-latency game commander ${connection.id} (${connection.expectedLatency().inMilliseconds}ms) over $oldCommanderId (${oldCommanderConn.expectedLatency().inMilliseconds}ms).");
+            "Preferring game commander ${connection.id} (${connection.expectedLatency().inMilliseconds}ms) over $oldCommanderId (${oldCommanderConn.expectedLatency().inMilliseconds}ms).");
         if (_network.gameState.playerInfoByConnectionId(_network.peer.id!) !=
             null) {
           _network.world.resetPartialJoinForNewCommander(connection);
         }
       } else {
         log.info(
-            "Keeping lower-latency game commander $oldCommanderId (${oldCommanderConn.expectedLatency().inMilliseconds}ms) over ${connection.id} (${connection.expectedLatency().inMilliseconds}ms).");
-        connection.close("multiple commander connections");
-        _network.reportNetworkEvent("multiple_commanders_connection_closed");
+            "Keeping game commander $oldCommanderId (${oldCommanderConn.expectedLatency().inMilliseconds}ms); retaining ${connection.id} (${connection.expectedLatency().inMilliseconds}ms) for game browser.");
         return false;
       }
     } else if (_network.gameState.playerInfoByConnectionId(_network.peer.id!) !=
@@ -245,11 +265,14 @@ class GameStateUpdateHandler {
             _network.gameState.playerInfoByConnectionId(connection.id) !=
                     null ||
                 _network.gameState.getRemovedPlayerInfo(connection.id) != null;
-        if (!_network.safeLoaderCompleted() &&
-            (!oldCommanderStillActive || newCommanderWasPeerInOurGame)) {
-          log.info(
-              "Commander changed from $oldCommanderId to ${connection.id} mid-join before our join synced; re-handshaking.");
-          _network.world.resetPartialJoinForNewCommander(connection);
+        if (!_network.safeLoaderCompleted()) {
+          if (!oldCommanderStillActive || newCommanderWasPeerInOurGame) {
+            log.info(
+                "Commander changed from $oldCommanderId to ${connection.id} mid-join before our join synced; re-handshaking.");
+            _network.world.resetPartialJoinForNewCommander(connection);
+          } else {
+            return false;
+          }
         } else {
           connection.close("multiple commander connections");
           _network.reportNetworkEvent("multiple_commanders_connection_closed");

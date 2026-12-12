@@ -1385,7 +1385,60 @@ void main() {
       commanderSlower.network().peer.connections["c"]!.sendSingleUpdate(
           StateUpdate()..gameState = commanderSlower.network().gameState.gameStateProto);
       expect(joiner.network().gameState.gameStateProto.actingCommanderId, equals('b'));
-      expect(connSlower.closed, isTrue);
+      expect(connSlower.closed, isFalse);
+      expect(
+        joiner.network().joinableGames().map((g) => g.commanderId).toList(),
+        equals(<String>['a', 'b', 'd']),
+      );
+    });
+
+    test('Active games browser keeps multiple commanders, honors targetGameUuid, and updates on teardown', () async {
+      logConnectionData = false;
+      final WormWorld commanderA = await createTestWorld("a");
+      final WormWorld commanderB = await createTestWorld("b");
+      final WormWorld joiner = await createTestWorld("c", completeLoader: false);
+
+      commanderA.startAsServer("HostA");
+      commanderB.startAsServer("HostB");
+      commanderA.frameDraw(0.01);
+      commanderB.frameDraw(0.01);
+
+      joiner.network().targetGameUuid =
+          commanderA.network().gameState.gameStateProto.gameUuid;
+
+      joiner.network().peer.connectTo("b");
+      joiner.network().peer.connectTo("a");
+      final ConnectionWrapper connA = joiner.network().peer.connections["a"]!;
+      final ConnectionWrapper connB = joiner.network().peer.connections["b"]!;
+      connA.sampleLatency(const Duration(milliseconds: 180));
+      connB.sampleLatency(const Duration(milliseconds: 15));
+
+      // Even though 'b' has lower latency, targetGameUuid keeps 'a' selected
+      // while retaining 'b' in joinableGames() in deterministic commanderId order.
+      commanderB.network().peer.connections["c"]!.sendSingleUpdate(
+          StateUpdate()..gameState = commanderB.network().gameState.gameStateProto);
+      commanderA.network().peer.connections["c"]!.sendSingleUpdate(
+          StateUpdate()..gameState = commanderA.network().gameState.gameStateProto);
+      expect(joiner.network().gameState.gameStateProto.actingCommanderId, equals('a'));
+      expect(connB.closed, isFalse);
+      expect(
+        joiner.network().joinableGames().map((g) => g.commanderId).toList(),
+        equals(<String>['a', 'b']),
+      );
+
+      // Selecting 'b' from the active games browser switches actingCommanderId.
+      expect(joiner.network().selectJoinableGame('b'), isTrue);
+      expect(joiner.network().gameState.gameStateProto.actingCommanderId, equals('b'));
+
+      // Tearing down 'b' removes it from joinableGames() and falls back to 'a'.
+      connB.close("teardown");
+      joiner.network().peer.tickConnections(0.05, []);
+      expect(
+        joiner.network().joinableGames().map((g) => g.commanderId).toList(),
+        equals(<String>['a']),
+      );
+      expect(joiner.network().findActiveGameConnection(), isTrue);
+      expect(joiner.network().gameState.gameStateProto.actingCommanderId, equals('a'));
     });
 
     test('Non-commander peer disconnects from signaling server after 10s of stable commander and reconnects when becoming commander',
@@ -3617,6 +3670,153 @@ void main() {
       expect(connBA.usesTurn, isTrue);
       expect(connCA.twoPeerIceRestartAttempted, isTrue);
       expect(connCA.usesTurn, isTrue);
+    });
+
+    test('findActiveGameConnection prunes zombie connection opened without DataChannel after OPEN_TIMEOUT', () async {
+      DateTime now = DateTime(2026, 12, 12, 19, 0, 0);
+      final Clock testClock = Clock(() => now);
+      final WormWorld world = await createTestWorld('a');
+      final Network net = world.network();
+
+      final ConnectionWrapper zombie = ConnectionWrapper(
+        net,
+        world.hudMessages,
+        'b',
+        PacketListenerBindings(),
+        world.config(),
+        ConnectionFrameHandler(world.config()),
+        testClock,
+      );
+      zombie.setRtcConnection(RTCPeerConnection());
+      zombie.open(); // ICE connected without readyDataChannel().
+      net.peer.connections['b'] = zombie;
+
+      // Before OPEN_TIMEOUT, loader waits for the DataChannel to become ready.
+      expect(net.findActiveGameConnection(), isFalse);
+
+      // Past OPEN_TIMEOUT, tickConnections prunes the zombie so search completes.
+      now = now
+          .add(ConnectionStats.OPEN_TIMEOUT)
+          .add(const Duration(milliseconds: 1));
+      net.peer.tickConnections(0.05, []);
+      expect(net.peer.connections.containsKey('b'), isFalse);
+      expect(net.findActiveGameConnection(), isTrue);
+    });
+
+    test('Peer caps non-GameState inbound offers at MAX_CONNECTIONS (10) while always allowing GameState peers', () async {
+      logConnectionData = false;
+      final WormWorld host = await createTestWorld('host');
+      host.startAsServer('Host');
+      final PeerWrapper peer = host.network().peer;
+
+      // Fill up to MAX_CONNECTIONS (10) with non-GameState connections.
+      for (int i = 0; i < PeerWrapper.MAX_CONNECTIONS; i++) {
+        final ConnectionWrapper conn = ConnectionWrapper(
+          host.network(),
+          host.hudMessages,
+          'p$i',
+          PacketListenerBindings(),
+          host.config(),
+          ConnectionFrameHandler(host.config()),
+          clock,
+        );
+        conn.setRtcConnection(RTCPeerConnection());
+        conn.open();
+        peer.connections['p$i'] = conn;
+      }
+      expect(peer.connections.length, equals(PeerWrapper.MAX_CONNECTIONS));
+
+      final String offerPayload = base64Encode(
+        (WebRtcDanceProto()
+              ..sdp = 'fake-sdp'
+              ..sdpType = 'offer')
+            .writeToBuffer(),
+      );
+
+      // An 11th non-GameState peer offer is ignored.
+      peer.handleServerMessageForTest({
+        'src': 'stranger',
+        'dst': 'host',
+        'type': WebRtcNegotiationProto_Type.OFFER.value.toString(),
+        'payload': offerPayload,
+      });
+      expect(peer.connections.containsKey('stranger'), isFalse);
+      expect(peer.connections.length, equals(PeerWrapper.MAX_CONNECTIONS));
+
+      // A peer present in GameState is still accepted even past MAX_CONNECTIONS.
+      await createTestWorld('gamePeer');
+      host.network().gameState.gameStateProto.playerInfo.add(
+        PlayerInfoProto()
+          ..connectionId = 'gamePeer'
+          ..name = 'GamePeer'
+          ..inGame = true,
+      );
+      host.network().gameState.updateFromMap(host.network().gameState.gameStateProto);
+
+      peer.handleServerMessageForTest({
+        'src': 'gamePeer',
+        'dst': 'host',
+        'type': WebRtcNegotiationProto_Type.OFFER.value.toString(),
+        'payload': offerPayload,
+      });
+      expect(peer.connections.containsKey('gamePeer'), isTrue);
+      expect(peer.connections.length, equals(PeerWrapper.MAX_CONNECTIONS + 1));
+    });
+
+    test('autoConnectToPeers respects MAX_CONNECTIONS (10) while connectToAllPeersInGameState allows GameState peers past cap', () async {
+      logConnectionData = false;
+      final WormWorld host = await createTestWorld('host2');
+      await createTestWorld('zGamePeer2');
+      final PeerWrapper peer = host.network().peer;
+
+      for (int i = 0; i < PeerWrapper.MAX_CONNECTIONS; i++) {
+        final ConnectionWrapper conn = ConnectionWrapper(
+          host.network(),
+          host.hudMessages,
+          'p$i',
+          PacketListenerBindings(),
+          host.config(),
+          ConnectionFrameHandler(host.config()),
+          clock,
+        );
+        conn.setRtcConnection(RTCPeerConnection());
+        conn.open();
+        peer.connections['p$i'] = conn;
+      }
+
+      host.network().gameState.gameStateProto.playerInfo.add(
+        PlayerInfoProto()
+          ..connectionId = 'zGamePeer2'
+          ..name = 'GamePeer2'
+          ..inGame = true,
+      );
+      host.network().gameState.updateFromMap(host.network().gameState.gameStateProto);
+
+      peer.autoConnectToPeers();
+      expect(peer.connections.length, equals(PeerWrapper.MAX_CONNECTIONS));
+
+      host.connectToAllPeersInGameState();
+      expect(peer.connections.containsKey('zGamePeer2'), isTrue);
+      expect(peer.connections.length, equals(PeerWrapper.MAX_CONNECTIONS + 1));
+    });
+
+    test('Lobby peer ignores ended match GameState with winnerPlayerId after resetToPlayerSelect', () async {
+      logConnectionData = false;
+      final WormWorld host = await createTestWorld('winHost');
+      final WormWorld client = await createTestWorld('winClient', completeLoader: false);
+      host.startAsServer('Host');
+      host.frameDraw(0.01);
+      client.network().peer.connectTo('winHost');
+
+      // Mark match as ended with a winner.
+      host.network().gameState.gameStateProto.winnerPlayerId = 'winHost';
+      host.network().peer.connections['winClient']!.sendSingleUpdate(
+          StateUpdate()..gameState = host.network().gameState.gameStateProto);
+
+      // Client in PLAYER_SELECT must ignore the ended match GameState.
+      expect(client.network().gameState.gameStateProto.actingCommanderId, isEmpty);
+      expect(client.network().joinableGames(), isEmpty);
+      expect(client.network().hasJoinableGame(), isFalse);
     });
   });
 }

@@ -260,5 +260,24 @@ void main() {
         expect(p.lifeTime, equals(Powerup.LIFETIME));
       }
     });
+
+    test('Scales max powerups by +1 per player above 2', () {
+      expect(manager.maxPowerupsForPlayers(1), equals(PowerupManager.MAX_POWERUPS));
+      expect(manager.maxPowerupsForPlayers(2), equals(PowerupManager.MAX_POWERUPS));
+      expect(manager.maxPowerupsForPlayers(3), equals(PowerupManager.MAX_POWERUPS + 1));
+      expect(manager.maxPowerupsForPlayers(4), equals(PowerupManager.MAX_POWERUPS + 2));
+
+      // With 3 players, manager spawns up to MAX_POWERUPS + 1 powerups.
+      for (int i = 0; i < PowerupManager.MAX_POWERUPS + 3; i++) {
+        manager.frame(manager.nextPowerupIn + 0.01, playerCount: 3);
+      }
+      expect(manager.activePowerups, hasLength(PowerupManager.MAX_POWERUPS + 1));
+
+      // Growing to 4 players allows one more powerup.
+      for (int i = 0; i < 3; i++) {
+        manager.frame(manager.nextPowerupIn + 0.01, playerCount: 4);
+      }
+      expect(manager.activePowerups, hasLength(PowerupManager.MAX_POWERUPS + 2));
+    });
   });
 }

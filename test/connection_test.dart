@@ -813,4 +813,30 @@ void main() {
     expect(connection.oneWayDelay().inMilliseconds,
         equals((expectedRecovered * 0.5).round()));
   });
+
+  test('ZombieConnectionOpenedWithoutDataChannelTimesOut', () {
+    final ConnectionWrapper zombie = ConnectionWrapper(
+        mockNetwork,
+        mockHudMessages,
+        "zombie",
+        packetListenerBindings,
+        testConfigParams,
+        ConnectionFrameHandler(ConfigParams({})),
+        fakeClock);
+    final RTCPeerConnection jsRtc =
+        createJSInteropWrapper<TestConnection>(TestConnection("zombie", null))
+            as RTCPeerConnection;
+    zombie.setRtcConnection(jsRtc);
+
+    // ICE connected calls open() before a DataChannel is ever ready.
+    zombie.open();
+    expect(zombie.hasReadyDataChannel(), isFalse);
+    expect(zombie.isActiveConnection(), isFalse);
+    expect(zombie.isClosedConnection(), isFalse);
+
+    fakeClock.testTime = fakeClock.testTime
+        .add(ConnectionStats.OPEN_TIMEOUT)
+        .add(const Duration(milliseconds: 1));
+    expect(zombie.isClosedConnection(), isTrue);
+  });
 }

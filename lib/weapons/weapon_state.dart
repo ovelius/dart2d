@@ -41,7 +41,6 @@ class WeaponState {
   static const double ROULETTE_REVEAL_DURATION = 1.50;
   static const double SUPER_BINGO_REVEAL_DURATION = 2.35;
   static const int ROULETTE_TOTAL_STEPS = 16;
-  static const int _SANDBOX_MASK_BIT = 1 << 20;
 
   // Handicap Superbingo probability tuning:
   // - Leader (0% behind): 1% Superbingo.
@@ -77,7 +76,6 @@ class WeaponState {
   String _longestWeaponName = "";
   int selectedWeaponIndex = 2;
   int _lastStarterWeaponIndex = 2;
-  bool _remoteSandboxActive = false;
 
   // Mario Kart-style mystery weapon roulette + handicap bingo state.
   int _rouletteTargetWeaponIndex = -1;
@@ -118,19 +116,8 @@ class WeaponState {
   static const double _BURN_SOUND_COOLDOWN_SECONDS = 0.35;
   double _burnSoundCooldown = 0.0;
 
-  bool get isSandboxMode {
-    if (_remoteSandboxActive) {
-      return true;
-    }
-    if (world.network().getGameState().gameStateProto.sandboxMode) {
-      return true;
-    }
-    final dynamic cfg = world.config();
-    if (cfg != null) {
-      return cfg.getBool(ConfigParam.SANDBOX) == true;
-    }
-    return false;
-  }
+  bool get isSandboxMode =>
+      world.network().getGameState().gameStateProto.sandboxMode;
 
   WeaponState(this.world, this.owner, this.gun,  this.mobileControls) {
     for (Weapon w in weapons) {
@@ -267,7 +254,7 @@ class WeaponState {
   }
 
   int get unlockedWeaponsBitmask {
-    int mask = isSandboxMode ? _SANDBOX_MASK_BIT : 0;
+    int mask = 0;
     for (int i = 0; i < weapons.length; i++) {
       if (isWeaponAvailable(i)) {
         mask |= (1 << i);
@@ -369,7 +356,6 @@ class WeaponState {
     required double rouletteSpinRem,
     int rouletteBingoIndex = 0,
   }) {
-    _remoteSandboxActive = (unlockedMask & _SANDBOX_MASK_BIT) != 0;
     final bool matchEndedOrOut =
         !owner.inGame() || world.network().getGameState().hasWinner();
     for (int i = 0; i < weapons.length; i++) {
