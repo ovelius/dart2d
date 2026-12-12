@@ -220,10 +220,15 @@ class ConnectionWrapper {
         _sendGoodbyePacket(reason);
       }
       if (!silentHud) {
-        final String? playerName = _playerNameForConnection();
-        if (playerName != null) {
-          _hudMessages.display("$playerName disconnected");
-        } else {
+        final PlayerInfoProto? activeInfo =
+            _network.getGameState().playerInfoByConnectionId(id);
+        final PlayerInfoProto? removedInfo =
+            _network.getGameState().getRemovedPlayerInfo(id);
+        if (activeInfo == null &&
+            removedInfo != null &&
+            removedInfo.name.isNotEmpty) {
+          _hudMessages.display("${removedInfo.name} disconnected");
+        } else if (activeInfo == null) {
           _hudMessages.display("Connection to ${id} closed: $reason");
         }
       }
@@ -275,7 +280,6 @@ class ConnectionWrapper {
       throw "Can't open connection if null";
     }
     if (!_opened) {
-      _hudMessages.display("Connection to ${id} open :)");
       // Set the connection to current keyframe.
       // A faulty connection will be dropped quite fast if it lags behind in keyframes.
       _opened = true;
@@ -850,6 +854,10 @@ class ConnectionWrapper {
   // projectile fast-forwarding stays stable, while still adapting within
   // a few samples after a real route change (e.g., ICE restart / TURN switch).
   static const double LATENCY_EMA_ALPHA = 0.25;
+  // Faster recovery when a fresh RTT sample is lower than the current EMA so
+  // signal bars and fast-forward recover promptly after a spike or ICE restart,
+  // while upward spikes remain damped at LATENCY_EMA_ALPHA.
+  static const double LATENCY_RECOVERY_ALPHA = 0.55;
   bool _hasLatencySample = false;
   double _emaLatencyMillis = 0.0;
 
@@ -862,8 +870,11 @@ class ConnectionWrapper {
       _hasLatencySample = true;
       _emaLatencyMillis = latency.inMilliseconds.toDouble();
     } else {
-      _emaLatencyMillis = _emaLatencyMillis * (1.0 - LATENCY_EMA_ALPHA) +
-          latency.inMilliseconds * LATENCY_EMA_ALPHA;
+      final double sampleMs = latency.inMilliseconds.toDouble();
+      final double alpha = sampleMs < _emaLatencyMillis
+          ? LATENCY_RECOVERY_ALPHA
+          : LATENCY_EMA_ALPHA;
+      _emaLatencyMillis = _emaLatencyMillis * (1.0 - alpha) + sampleMs * alpha;
     }
     this._connectionStats.latency =
         Duration(milliseconds: _emaLatencyMillis.round());

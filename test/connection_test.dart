@@ -588,6 +588,19 @@ void main() {
     verifyNever(mockHudMessages.display(argThat(contains("Connection to a closed"))));
   });
 
+  test('CloseWithoutGoodbye_doesNotPrintDisconnectedWhilePlayerInGameState', () {
+    final MockGameState mockGameState = mockNetwork.getGameState() as MockGameState;
+    when(mockGameState.playerInfoByConnectionId("a")).thenReturn(
+      PlayerInfoProto()
+        ..connectionId = "a"
+        ..name = "Alice",
+    );
+    connection.open();
+    connection.close("ice failed");
+
+    verifyNever(mockHudMessages.display("Alice disconnected"));
+  });
+
   test('markSignalingActivity_keepsConnectionAliveDuringIceRestart', () {
     expectWarningContaining("closed due to inactivity");
     connection.open();
@@ -781,9 +794,23 @@ void main() {
     expect(connection.expectedLatency(), equals(const Duration(milliseconds: 200)));
     expect(connection.oneWayDelay(), equals(const Duration(milliseconds: 100)));
 
-    // Subsequent samples apply EMA (alpha = 0.25): 200*0.75 + 100*0.25 = 175ms.
-    connection.sampleLatency(const Duration(milliseconds: 100));
-    expect(connection.expectedLatency(), equals(const Duration(milliseconds: 175)));
-    expect(connection.oneWayDelay(), equals(const Duration(milliseconds: 88)));
+    // Upward spike is damped by LATENCY_EMA_ALPHA (0.25): 200*0.75 + 400*0.25 = 250ms.
+    connection.sampleLatency(const Duration(milliseconds: 400));
+    expect(
+      connection.expectedLatency().inMilliseconds,
+      equals((200 * (1.0 - ConnectionWrapper.LATENCY_EMA_ALPHA) +
+              400 * ConnectionWrapper.LATENCY_EMA_ALPHA)
+          .round()),
+    );
+
+    // Lower RTT sample recovers faster using LATENCY_RECOVERY_ALPHA (0.55).
+    connection.sampleLatency(const Duration(milliseconds: 50));
+    final int expectedRecovered =
+        (250 * (1.0 - ConnectionWrapper.LATENCY_RECOVERY_ALPHA) +
+                50 * ConnectionWrapper.LATENCY_RECOVERY_ALPHA)
+            .round();
+    expect(connection.expectedLatency().inMilliseconds, equals(expectedRecovered));
+    expect(connection.oneWayDelay().inMilliseconds,
+        equals((expectedRecovered * 0.5).round()));
   });
 }

@@ -1210,4 +1210,25 @@ void main() {
 
     expect(connToCommander.isValidGameConnection(), isTrue);
   });
+
+  test('Pre-game HUD messages decay during loading instead of flooding on join', () async {
+    final WormWorld world = await createTestWorld(
+      'a',
+      signalPeerOpen: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      initByteWorld: false,
+    );
+    expect(world.loader.completed(), isFalse);
+
+    world.hudMessages.display('Connecting to server', 2.0);
+    expect(world.hudMessages.messages, hasLength(1));
+
+    // Tick past the message lifetime while still in loader.
+    for (int i = 0; i < 5; i++) {
+      world.frameDraw(0.5);
+    }
+    expect(world.hudMessages.messages, isEmpty);
+  });
 }

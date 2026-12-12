@@ -1,4 +1,4 @@
-﻿library weapon_state;
+library weapon_state;
 
 import 'dart:js_interop';
 
@@ -827,10 +827,11 @@ class WeaponState {
     } else {
       left = max(0, (vw - panelW) ~/ 2);
     }
-    if (vh > panelH + 16) {
-      top = top.clamp(8, vh - panelH - 8);
+    const int labelSpace = 24;
+    if (vh > panelH + labelSpace + 16) {
+      top = top.clamp(8, vh - panelH - labelSpace - 8);
     } else {
-      top = max(0, (vh - panelH) ~/ 2);
+      top = max(0, (vh - panelH - labelSpace) ~/ 2);
     }
     return _WeaponGridLayout(
       left: left.toDouble(),

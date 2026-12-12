@@ -74,7 +74,10 @@ extension WeaponStateHud on WeaponState {
       final TextMetrics metrics = context.measureText(selectedWeaponName);
       final double textX =
           layout.left + (layout.width - metrics.width) * 0.5;
-      final double textY = layout.top + layout.height + 18.0;
+      final double rawTextY = layout.top + layout.height + 18.0;
+      final double textY = rawTextY > _viewportHeight() - 4.0
+          ? max(16.0, layout.top - 8.0)
+          : rawTextY;
       context.lineJoin = "round";
       context.strokeStyle = "#161b24".toJS;
       context.lineWidth = 4.0;

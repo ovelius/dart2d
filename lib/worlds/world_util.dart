@@ -544,7 +544,7 @@ void drawKingCrown(
   context.restore();
 }
 
-void _drawCommanderBadge(CanvasRenderingContext2D context, double cx, double cy) {
+void drawCommanderBadge(CanvasRenderingContext2D context, double cx, double cy) {
   context.save();
   // Small circular teal-blue commander emblem with a gold star/chevron inside.
   context.fillStyle = "#1f6feb".toJS;
@@ -805,7 +805,7 @@ void drawPlayerStats(
         fill: rowColor, strokeWidth: 3.5);
     if (row.isCommander) {
       final double nameTextW = context.measureText(row.nameText).width.toDouble();
-      _drawCommanderBadge(
+      drawCommanderBadge(
           context, colPlayerX + row.iconW + 10.0 + nameTextW + 11.0, rowCenterY);
     }
 

@@ -8,7 +8,7 @@ import 'package:dart2d/worlds/worm_world.dart';
 import 'package:dart2d/worlds/world_util.dart';
 import 'package:dart2d/util/emojis.dart';
 import 'package:dart2d/util/keystate.dart';
-import 'package:dart2d/net/helpers.dart';
+import 'package:dart2d/net/net.dart';
 import 'package:injectable/injectable.dart';
 import 'package:web/web.dart';
 
@@ -368,11 +368,8 @@ class HudMessages {
     context.restore();
   }
 
-  void render(WormWorld world, CanvasRenderingContext2D context, double timeSpent) {
-    context.save();
-    context.resetTransform();
-    showGameTable(world, context);
-
+  /// Advances message ages and removes expired HUD messages.
+  void tick(double timeSpent) {
     // Update lifetimes safely (removing expired entries cleanly without skipping).
     for (int i = messages.length - 1; i >= 0; i--) {
       HudMessage m = messages[i];
@@ -382,6 +379,14 @@ class HudMessages {
         messages.removeAt(i);
       }
     }
+  }
+
+  void render(WormWorld world, CanvasRenderingContext2D context, double timeSpent) {
+    context.save();
+    context.resetTransform();
+    showGameTable(world, context);
+
+    tick(timeSpent);
 
     double maxBannerW = max(180.0, world.width() - 48.0);
     double startX = 20.0;
@@ -397,6 +402,191 @@ class HudMessages {
         m.displayY = m.displayY! + (targetY - m.displayY!) * min(1.0, timeSpent * 14.0);
       }
       _drawCartoonBanner(context, m, startX, m.displayY!, maxBannerW);
+    }
+
+    context.restore();
+  }
+
+  /// Draws a compact connection-quality, peer-count, and auto-reconnect pill
+  /// in the upper-right corner on both the loading screen and in-game HUD.
+  static void drawNetworkStatusPill(
+    CanvasRenderingContext2D context,
+    Network network,
+    double canvasWidth, {
+    double timeSeconds = 0.0,
+  }) {
+    if (canvasWidth <= 0.0) {
+      return;
+    }
+    final bool isCommander;
+    final GameStateProto gs;
+    final String selfId;
+    final Map<String, ConnectionWrapper> active;
+    final Map<String, ConnectionWrapper> allPeerConns;
+    final bool hasNetProb;
+    final bool connectedToSignaling;
+    final ConnectionWrapper? serverConn;
+    try {
+      isCommander = network.isCommander();
+      gs = network.getGameState().gameStateProto;
+      selfId = network.peer.id ?? '';
+      active = network.safeActiveConnections();
+      allPeerConns = network.peer.connections;
+      hasNetProb = network.hasNetworkProblem();
+      connectedToSignaling = network.peer.connectedToServer();
+      serverConn = isCommander ? null : network.getServerConnection();
+    } catch (_) {
+      // Partial Mockito mocks in unit tests may omit optional network getters.
+      return;
+    }
+    final int expectedRemote =
+        gs.playerInfo.where((p) => p.connectionId != selfId).length;
+
+    int workingCount = 0;
+    int maxClientLatencyMs = 0;
+    int maxIceRestartStep = 0;
+    double maxIceStepElapsed = 1.0;
+    int pendingOutgoingCount = 0;
+    int openNonClosedCount = 0;
+    int? latencyMs;
+    final bool inGamePool = expectedRemote > 0;
+    try {
+      if (inGamePool) {
+        for (final ConnectionWrapper c in active.values) {
+          if (!c.isClosedConnection() && c.isValidGameConnection()) {
+            workingCount++;
+            final int ms = c.expectedLatency().inMilliseconds;
+            if (ms > maxClientLatencyMs) {
+              maxClientLatencyMs = ms;
+            }
+          }
+        }
+      }
+      for (final ConnectionWrapper c in allPeerConns.values) {
+        if (c.isClosedConnection()) {
+          continue;
+        }
+        openNonClosedCount++;
+        final bool isConnectedPreGame = c.wasOpen();
+        if (!inGamePool && isConnectedPreGame) {
+          workingCount++;
+          final int ms = c.expectedLatency().inMilliseconds;
+          if (ms > maxClientLatencyMs) {
+            maxClientLatencyMs = ms;
+          }
+        }
+        if (inGamePool ? !c.isValidGameConnection() : !isConnectedPreGame) {
+          pendingOutgoingCount++;
+        }
+        if (c.iceRestartVisualStep > maxIceRestartStep) {
+          maxIceRestartStep = c.iceRestartVisualStep;
+          maxIceStepElapsed = c.iceRestartStepElapsedSeconds;
+        }
+      }
+      if (inGamePool && !isCommander) {
+        if (serverConn != null &&
+            !serverConn.isClosedConnection() &&
+            serverConn.isValidGameConnection()) {
+          latencyMs = serverConn.expectedLatency().inMilliseconds;
+        }
+      } else if (workingCount > 0) {
+        latencyMs = maxClientLatencyMs;
+      }
+    } catch (_) {
+      // Partial Mockito mocks in unit tests may omit optional ConnectionWrapper getters.
+      return;
+    }
+    final int denom = max(expectedRemote, max(workingCount, openNonClosedCount));
+    final bool isCreatingMore =
+        !connectedToSignaling || pendingOutgoingCount > 0;
+    final bool hasProblem = hasNetProb ||
+        maxIceRestartStep > 0 ||
+        (expectedRemote > 0 && workingCount < expectedRemote);
+    final bool showSpinner = hasProblem || isCreatingMore;
+
+    int litBars = 0;
+    String accentColor;
+    if (latencyMs == null || workingCount == 0) {
+      litBars = 0;
+      accentColor = hasProblem
+          ? '#ff5e4d'
+          : (isCreatingMore ? '#5ce6ff' : 'rgba(255, 255, 255, 0.45)');
+    } else if (latencyMs <= 60) {
+      litBars = 4;
+      accentColor = '#5ee85e';
+    } else if (latencyMs <= 130) {
+      litBars = 3;
+      accentColor = '#d9e84a';
+    } else if (latencyMs <= 220) {
+      litBars = 2;
+      accentColor = '#ff9f3b';
+    } else {
+      litBars = 1;
+      accentColor = '#ff5e4d';
+    }
+    if (hasProblem && litBars > 1) {
+      accentColor = '#ffbe3b';
+    }
+
+    final String pingText = latencyMs == null
+        ? '--ms'
+        : (latencyMs <= 0 ? '<1ms' : '${latencyMs}ms');
+    final String label = '$pingText · $workingCount/$denom';
+
+    context.save();
+    context.resetTransform();
+    context.font = 'bold 12px Arial, sans-serif';
+    final double textW = context.measureText(label).width.toDouble();
+    final double badgeW = isCommander ? 18.0 : 0.0;
+    const double barsW = 22.0;
+    final double spinW = showSpinner ? 22.0 : 0.0;
+    final double pillW = badgeW + barsW + textW + spinW + 18.0;
+    const double pillH = 26.0;
+    final double x = max(8.0, canvasWidth - pillW - 12.0);
+    const double y = 8.0;
+    const double r = 13.0;
+
+    final double pulse = hasProblem ? (0.65 + 0.35 * sin(timeSeconds * 6.0)) : 1.0;
+
+    context.fillStyle = 'rgba(14, 22, 36, 0.78)'.toJS;
+    context.beginPath();
+    context.roundRect(x, y, pillW, pillH, r.toJS);
+    context.fill();
+    context.globalAlpha = pulse;
+    context.strokeStyle = accentColor.toJS;
+    context.lineWidth = 1.6;
+    context.stroke();
+    context.globalAlpha = 1.0;
+
+    double cursorX = x + 10.0;
+    if (isCommander) {
+      drawCommanderBadge(context, cursorX + 5.0, y + pillH * 0.5);
+      cursorX += badgeW;
+    }
+
+    final double byBottom = y + pillH - 6.0;
+    for (int b = 0; b < 4; b++) {
+      final double bh = 4.0 + b * 3.0;
+      context.fillStyle =
+          (b < litBars ? accentColor : 'rgba(255, 255, 255, 0.22)').toJS;
+      context.fillRect(cursorX + b * 4.5, byBottom - bh, 3.0, bh);
+    }
+    cursorX += barsW;
+
+    context.fillStyle = '#f4f7fb'.toJS;
+    context.textAlign = 'left';
+    context.textBaseline = 'middle';
+    context.fillText(label, cursorX, y + pillH * 0.5 + 0.5);
+
+    if (showSpinner) {
+      final int visualStep = maxIceRestartStep > 0 ? maxIceRestartStep : 1;
+      drawIceRestartSnakeIcon(
+        context,
+        x + pillW - 15.0,
+        y + pillH * 0.5,
+        visualStep,
+        stepElapsedSeconds: maxIceStepElapsed,
+      );
     }
 
     context.restore();

@@ -130,7 +130,7 @@ extension GetItInjectableX on _i174.GetIt {
             ));
         gh.singleton<_i106.HudMessages>(() => _i106.HudMessages(
               gh<_i906.KeyState>(),
-              gh<_i207.PacketListenerBindings>(),
+              gh<_i835.PacketListenerBindings>(),
             ));
         gh.singleton<_i333.GameState>(() => _i333.GameState(
               gh<_i207.PacketListenerBindings>(),

@@ -1393,6 +1393,12 @@ class MockHudMessages extends _i1.Mock implements _i5.HudMessages {
   );
 
   @override
+  void tick(double? timeSpent) => super.noSuchMethod(
+    Invocation.method(#tick, [timeSpent]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void render(
     _i4.WormWorld? world,
     _i16.CanvasRenderingContext2D? context,

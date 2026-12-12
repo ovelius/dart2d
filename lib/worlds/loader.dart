@@ -7,6 +7,7 @@ import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/negotiator.dart';
 import 'package:dart2d/util/fps_counter.dart';
+import 'package:dart2d/util/hud_messages.dart';
 import 'package:dart2d/worlds/worlds.dart';
 import 'package:web/web.dart';
 import 'package:dart2d/bindings/annotations.dart';
@@ -196,6 +197,14 @@ class Loader {
     _loaderFrameCounter.timeSingleFrame(duration);
     DateTime now = DateTime.now();
     _loaderTickInternal(duration);
+    if (!completed()) {
+      HudMessages.drawNetworkStatusPill(
+        _context,
+        _network,
+        _width.toDouble(),
+        timeSeconds: DateTime.now().millisecondsSinceEpoch / 1000.0,
+      );
+    }
     int millis = DateTime.now().millisecondsSinceEpoch - now.millisecondsSinceEpoch;
     if (millis > 100) {
       log.warning("!!Loader tick took ${millis}");

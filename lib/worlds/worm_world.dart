@@ -421,7 +421,6 @@ class WormWorld extends World {
   }
 
   void connectTo(var id, [String? name = null, bool startGame = true]) {
-    hudMessages.display("Connecting to ${id}");
     _network.peer.connectTo(id);
     _network.gameState.gameStateProto.actingCommanderId = "";
     if (startGame) {
@@ -510,7 +509,8 @@ class WormWorld extends World {
         // A joiner that received REJECT_ENDED stays in the win screen until reset to player select.
         return;
       } else {
-        // Tick the loader.
+        // Tick the loader and decay pre-game HUD messages so they don't flood on join.
+        hudMessages.tick(duration);
         loader.loaderTick(duration);
       }
       // Don't run the generic game loop.
@@ -703,6 +703,12 @@ class WormWorld extends World {
     // 1 since we count how many times this method is called.
     drawFpsCounters();
     hudMessages.render(this, _canvas, duration);
+    HudMessages.drawNetworkStatusPill(
+      _canvas,
+      _network,
+      width().toDouble(),
+      timeSeconds: clock.now().millisecondsSinceEpoch / 1000.0,
+    );
 
     _mobileControls.draw(duration);
     playerSprite?.weaponState?.drawWeaponHelper(_canvas,
@@ -1358,8 +1364,6 @@ class WormWorld extends World {
         if (selfId != null &&
             info.connectionId != selfId &&
             (selfId.compareTo(info.connectionId) < 0 || !loader.completed())) {
-          hudMessages.display(
-              "Creating neighbour connection to ${info.name}");
           ConnectionWrapper conn = _network.peer.connectTo(info.connectionId);
           if (selfJoinedGame && info.connectionId != commanderId) {
             conn.markAsClientToClientConnection();
