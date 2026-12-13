@@ -42,6 +42,7 @@ enum SpriteConstructor {
   WHALE,
   SPACE_ROCK,
   MUMMY_PART,
+  SEWER_CROC,
   BLUEBOTTLE,
   PENCIL_YETI,
   PENCIL_YETI_ERASE,
@@ -159,6 +160,9 @@ class SpriteIndex {
     SpriteConstructor.MUMMY_PART:
         (WormWorld world, int spriteId, String connectionId) =>
             new MummyPartSprite(world, 0.0, 0.0),
+    SpriteConstructor.SEWER_CROC:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new SewerCrocSprite(world, 0.0, 0.0),
     SpriteConstructor.BLUEBOTTLE:
         (WormWorld world, int spriteId, String connectionId) =>
             new BluebottleProjectile.remote(world),

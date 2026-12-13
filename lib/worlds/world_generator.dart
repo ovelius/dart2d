@@ -152,6 +152,8 @@ class WorldGenerator {
         break;
     }
 
+    _drawBuriedUndergroundFeatures(tCtx, theme.id, theme.width, theme.height, rng);
+
     tCtx.restore();
     bCtx.restore();
 
@@ -811,23 +813,38 @@ class WorldGenerator {
     double maxY = 820.0,
   }) {
     final int count = (w ~/ step) + 2;
+    final int archetype = rng.nextInt(5);
     final double p1 = rng.nextDouble() * 2 * pi;
     final double p2 = rng.nextDouble() * 2 * pi;
     final double p3 = rng.nextDouble() * 2 * pi;
-    // Higher harmonic counts suited for the 30% wider 2080px arena!
-    final double f1 = 1.9 + rng.nextDouble() * 1.3;
-    final double f2 = 4.2 + rng.nextDouble() * 2.0;
-    final double f3 = 7.8 + rng.nextDouble() * 3.4;
+    final double f1 = 1.9 + rng.nextDouble() * 1.4;
+    final double f2 = 4.2 + rng.nextDouble() * 2.2;
+    final double f3 = 7.8 + rng.nextDouble() * 3.6;
+    final bool flipAsym = rng.nextBool();
 
     final List<double> ys = List.filled(count, baseY);
     for (int i = 0; i < count; i++) {
       final double u = (i * step) / w;
-      final double wave = sin(u * pi * f1 + p1) * amp * 0.54 +
-          sin(u * pi * f2 + p2) * amp * 0.31 +
-          cos(u * pi * f3 + p3) * amp * 0.15;
+      final double detail = sin(u * pi * f2 + p2) * amp * 0.28 +
+          cos(u * pi * f3 + p3) * amp * 0.14;
+      final double macro = switch (archetype) {
+        // 1: Twin high cliffs flanking a deep central canyon/valley.
+        1 => -cos(u * pi * 2.0) * amp * 0.92 +
+            (u > 0.36 && u < 0.64 ? amp * 0.45 : 0.0),
+        // 2: Towering central mesa/plateau flanked by low valleys.
+        2 => cos(u * pi * 2.0) * amp * 0.92 -
+            (u > 0.34 && u < 0.66 ? amp * 0.35 : 0.0),
+        // 3: Quantized stepped battle terraces / cliff staircases.
+        3 => ((((u * 5.0).floor() % 2 == 0) ? -1.0 : 1.0) * amp * 0.52) +
+            ((u * 5.0).floor() - 2.0) * amp * 0.18,
+        // 4: Asymmetric high fortress cliff on one side, low basin on the other.
+        4 => ((flipAsym ? (0.5 - u) : (u - 0.5)) * 2.0) * amp * 0.95,
+        // 0: Classic rolling hills.
+        _ => sin(u * pi * f1 + p1) * amp * 0.58,
+      };
       final double edgeDist = min(u, 1.0 - u);
       final double edgeFactor = edgeDist < 0.08 ? (1.0 - edgeDist / 0.08) : 0.0;
-      final double y = (baseY + wave + edgeFactor * edgeFactor * edgeDrop)
+      final double y = (baseY + macro + detail + edgeFactor * edgeFactor * edgeDrop)
           .clamp(minY, maxY);
       ys[i] = y;
     }
@@ -1522,6 +1539,1552 @@ class WorldGenerator {
   // =========================================================================
   // 1. VILLA â€” WHIMSICAL CROOKED SWEDISH GARDEN COTTAGE
   // =========================================================================
+  /// Draws roomy, theme-specific buried underground relics, fossils, and
+  /// secret pockets onto the solid terrain (`source-atop` / `destination-out`)
+  /// so players discover them while blasting/digging below the surface.
+  static void _drawBuriedUndergroundFeatures(
+    CanvasRenderingContext2D ctx,
+    WorldThemeId themeId,
+    int w,
+    int h,
+    Random rng,
+  ) {
+    final double wf = w.toDouble();
+    final double hf = h.toDouble();
+    // Place buried items deep enough inside the ground layer (y ~ 0.78..0.90*h)
+    // while keeping Desert's central pyramid tomb (0.50*w) untouched.
+    final double leftX = wf * (0.16 + rng.nextDouble() * 0.08);
+    final double rightX = wf * (0.74 + rng.nextDouble() * 0.08);
+    final double deepY = hf * 0.83;
+
+    void drawPocket(double cx, double cy, double pw, double ph, String rim) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.strokeStyle = rim.toJS;
+      ctx.lineWidth = 10.0;
+      ctx.beginPath();
+      ctx.roundRect(cx - pw * 0.5, cy - ph * 0.5, pw, ph, 22.0.toJS);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = '#000000'.toJS;
+      ctx.beginPath();
+      ctx.roundRect(cx - pw * 0.5, cy - ph * 0.5, pw, ph, 22.0.toJS);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    switch (themeId) {
+      case WorldThemeId.desert:
+        // 1. Prehistoric Beachcomber Fossil (shark skeleton + surfboard + flip-flop).
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(leftX, deepY);
+        ctx.fillStyle = '#fef3c7'.toJS;
+        ctx.strokeStyle = '#78350f'.toJS;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(-26, 0, 26, 7, -0.2, 0, pi * 2.0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#06b6d4'.toJS;
+        ctx.fillRect(-38, -2, 24, 4);
+        ctx.strokeStyle = '#fef3c7'.toJS;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(10, 4);
+        ctx.lineTo(44, 4);
+        for (final double rx in const [18.0, 26.0, 34.0]) {
+          ctx.moveTo(rx, -4);
+          ctx.lineTo(rx, 12);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Cat-Mummy's Secret Cubby (gold-and-blue cat sarcophagus).
+        drawPocket(rightX, deepY, 114, 74, '#b45309');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(rightX, deepY + 28);
+        ctx.fillStyle = '#eab308'.toJS;
+        ctx.strokeStyle = '#1e3a8a'.toJS;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.roundRect(-12, -38, 24, 38, 6.0.toJS);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-10, -38);
+        ctx.lineTo(-12, -48);
+        ctx.lineTo(-3, -38);
+        ctx.moveTo(10, -38);
+        ctx.lineTo(12, -48);
+        ctx.lineTo(3, -38);
+        ctx.fill();
+        ctx.fillStyle = '#22c55e'.toJS;
+        ctx.beginPath();
+        ctx.arc(-4, -28, 2.0, 0, pi * 2.0);
+        ctx.arc(4, -28, 2.0, 0, pi * 2.0);
+        ctx.fill();
+        ctx.restore();
+        break;
+
+      case WorldThemeId.spooky:
+        // 1. Vampire's Cozy Nap Nook (crimson velvet + coffin + alarm clock).
+        drawPocket(leftX, deepY, 118, 76, '#7f1d1d');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(leftX, deepY + 28);
+        ctx.fillStyle = '#78350f'.toJS;
+        ctx.strokeStyle = '#1c1917'.toJS;
+        ctx.lineWidth = 2.0;
+        ctx.fillRect(-30, -16, 46, 16);
+        ctx.strokeRect(-30, -16, 46, 16);
+        ctx.fillStyle = '#facc15'.toJS;
+        ctx.beginPath();
+        ctx.arc(28, -8, 7, 0, pi * 2.0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Mad-Scientist Relic Strata (copper coils + neon brain-in-a-jar).
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(rightX, deepY);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.72)'.toJS;
+        ctx.strokeStyle = '#334155'.toJS;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect(-14, -20, 28, 36, 6.0.toJS);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#84cc16'.toJS;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 9, 11, 0, 0, pi * 2.0);
+        ctx.fill();
+        ctx.restore();
+        break;
+
+      case WorldThemeId.volcano:
+        // 1. Stuck Retro Mole-Drill Pod wedged diagonally in basalt!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(leftX, deepY);
+        ctx.rotate(0.42);
+        ctx.fillStyle = '#dc2626'.toJS;
+        ctx.strokeStyle = '#1c1917'.toJS;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(-24, -14, 34, 28, 6.0.toJS);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#eab308'.toJS;
+        ctx.beginPath();
+        ctx.moveTo(10, -14);
+        ctx.lineTo(34, 0);
+        ctx.lineTo(10, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Superheated Magma-Popcorn Pocket!
+        drawPocket(rightX, deepY, 114, 74, '#9a3412');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(rightX, deepY + 26);
+        ctx.fillStyle = '#ef4444'.toJS;
+        ctx.fillRect(-14, -20, 28, 20);
+        ctx.fillStyle = '#ffffff'.toJS;
+        ctx.fillRect(-6, -20, 6, 20);
+        ctx.fillStyle = '#fef08a'.toJS;
+        for (final (double px, double py) in [(-10.0, -24.0), (0.0, -27.0), (9.0, -23.0), (20.0, -4.0)]) {
+          ctx.beginPath();
+          ctx.arc(px, py, 5.5, 0, pi * 2.0);
+          ctx.fill();
+        }
+        ctx.restore();
+        break;
+
+      case WorldThemeId.glacier:
+        // 1. Frozen Woolly Mammoth suspended in clear ice!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(leftX, deepY);
+        ctx.fillStyle = '#78350f'.toJS;
+        ctx.strokeStyle = '#291507'.toJS;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(-6, 2, 24, 18, 0, 0, pi * 2.0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(16, -6, 13, 0, pi * 2.0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#fef3c7'.toJS;
+        ctx.lineWidth = 4.0;
+        ctx.beginPath();
+        ctx.moveTo(24, 2);
+        ctx.quadraticCurveTo(38, 12, 42, -4);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Yeti's Cozy Ice-Cave Den (armchair & hot cocoa)!
+        drawPocket(rightX, deepY, 114, 74, '#0284c7');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(rightX, deepY + 26);
+        ctx.fillStyle = '#dc2626'.toJS;
+        ctx.fillRect(-20, -24, 22, 24);
+        ctx.fillStyle = '#78350f'.toJS;
+        ctx.fillRect(10, -10, 14, 10);
+        ctx.fillStyle = '#ffffff'.toJS;
+        ctx.fillRect(14, -18, 8, 8);
+        ctx.restore();
+        break;
+
+      case WorldThemeId.candy:
+        // 1. Gummy-Bear Rock-Candy Mine!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(leftX, deepY);
+        ctx.fillStyle = '#ec4899'.toJS;
+        for (final double vx in const [-26.0, -4.0, 18.0]) {
+          ctx.beginPath();
+          ctx.moveTo(vx, 12);
+          ctx.lineTo(vx + 8, -18);
+          ctx.lineTo(vx + 16, 12);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = '#facc15'.toJS;
+        ctx.beginPath();
+        ctx.arc(-18, -6, 6, pi, 0);
+        ctx.fill();
+        ctx.restore();
+
+        // 2. "Prize Baked Inside the Cake" Capsule + Diamond Ring!
+        drawPocket(rightX, deepY, 114, 74, '#be185d');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(rightX, deepY + 24);
+        ctx.fillStyle = '#facc15'.toJS;
+        ctx.beginPath();
+        ctx.arc(-14, -10, 12, 0, pi);
+        ctx.fill();
+        ctx.strokeStyle = '#eab308'.toJS;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.arc(10, -10, 8, 0, pi * 2.0);
+        ctx.stroke();
+        ctx.fillStyle = '#38bdf8'.toJS;
+        ctx.beginPath();
+        ctx.moveTo(10, -24);
+        ctx.lineTo(16, -18);
+        ctx.lineTo(10, -14);
+        ctx.lineTo(4, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        break;
+
+      case WorldThemeId.lunar:
+        // 1. Golden Swiss-Cheese Core + Space Mouse!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(wf * 0.56, deepY);
+        ctx.fillStyle = '#facc15'.toJS;
+        ctx.beginPath();
+        ctx.roundRect(-48, -22, 96, 44, 14.0.toJS);
+        ctx.fill();
+        ctx.fillStyle = '#ca8a04'.toJS;
+        for (final (double hx, double hy, double hr) in [
+          (-26.0, -6.0, 7.0),
+          (6.0, 8.0, 9.0),
+          (28.0, -8.0, 6.0),
+        ]) {
+          ctx.beginPath();
+          ctx.arc(hx, hy, hr, 0, pi * 2.0);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 2. Crashed Retro Tin-Can Satellite!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(rightX, deepY);
+        ctx.fillStyle = '#cbd5e1'.toJS;
+        ctx.strokeStyle = '#334155'.toJS;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, pi * 2.0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-10, -10);
+        ctx.lineTo(-28, -24);
+        ctx.moveTo(10, -10);
+        ctx.lineTo(28, -24);
+        ctx.stroke();
+        ctx.fillStyle = '#ef4444'.toJS;
+        ctx.beginPath();
+        ctx.arc(0, -4, 3.0, 0, pi * 2.0);
+        ctx.fill();
+        ctx.restore();
+        break;
+
+      case WorldThemeId.toyland:
+        // 1. Giant Wind-Up Clockwork Works (interlocking gears)!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(leftX, deepY);
+        for (final (double gx, double gy, double gr, String gc) in [
+          (-18.0, 0.0, 16.0, '#eab308'),
+          (14.0, 8.0, 14.0, '#ef4444'),
+          (16.0, -18.0, 11.0, '#3b82f6'),
+        ]) {
+          ctx.fillStyle = gc.toJS;
+          ctx.strokeStyle = '#1e293b'.toJS;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(gx, gy, gr, 0, pi * 2.0);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 2. "Lost Under the Couch" Pocket (sock, coins & pencil)!
+        drawPocket(rightX, deepY, 116, 74, '#92400e');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(rightX, deepY + 24);
+        ctx.fillStyle = '#ef4444'.toJS;
+        ctx.fillRect(-24, -18, 12, 18);
+        ctx.fillStyle = '#ffffff'.toJS;
+        ctx.fillRect(-24, -12, 12, 4);
+        ctx.fillStyle = '#facc15'.toJS;
+        ctx.beginPath();
+        ctx.arc(6, -6, 5, 0, pi * 2.0);
+        ctx.arc(16, -5, 5, 0, pi * 2.0);
+        ctx.fill();
+        ctx.restore();
+        break;
+
+      case WorldThemeId.jungle:
+        // 1. Giant Amber-Trapped Mosquito!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(leftX, deepY);
+        ctx.fillStyle = '#f59e0b'.toJS;
+        ctx.strokeStyle = '#78350f'.toJS;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 26, 18, 0.2, 0, pi * 2.0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#1c1917'.toJS;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 8, 4, 0, 0, pi * 2.0);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)'.toJS;
+        ctx.beginPath();
+        ctx.ellipse(-4, -5, 9, 3.5, -0.5, 0, pi * 2.0);
+        ctx.fill();
+        ctx.restore();
+
+        // 2. Golden Banana Idol Vault!
+        drawPocket(rightX, deepY, 114, 74, '#57534e');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(rightX, deepY + 26);
+        ctx.fillStyle = '#991b1b'.toJS;
+        ctx.fillRect(-18, -10, 36, 10);
+        ctx.strokeStyle = '#facc15'.toJS;
+        ctx.lineWidth = 5.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, -22, 10, 0.2 * pi, 0.9 * pi);
+        ctx.stroke();
+        ctx.restore();
+        break;
+
+      case WorldThemeId.ocean:
+        // 1. Buried Brass Deep-Sea Diving Helmet with glowing crab eyes!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(wf * 0.20, hf * 0.88);
+        ctx.fillStyle = '#d97706'.toJS;
+        ctx.strokeStyle = '#451a03'.toJS;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, pi * 2.0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a'.toJS;
+        ctx.beginPath();
+        ctx.arc(0, 0, 9, 0, pi * 2.0);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444'.toJS;
+        ctx.beginPath();
+        ctx.arc(-3, 0, 2.2, 0, pi * 2.0);
+        ctx.arc(3, 0, 2.2, 0, pi * 2.0);
+        ctx.fill();
+        ctx.restore();
+
+        // 2. Sleeping Giant Clam Nook with glowing pink pearl!
+        drawPocket(wf * 0.80, hf * 0.86, 110, 72, '#0e7490');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(wf * 0.80, hf * 0.86 + 24);
+        ctx.fillStyle = '#a855f7'.toJS;
+        ctx.beginPath();
+        ctx.ellipse(0, -6, 22, 10, 0, 0, pi);
+        ctx.fill();
+        ctx.fillStyle = '#fbcfe8'.toJS;
+        ctx.beginPath();
+        ctx.arc(0, -10, 7, 0, pi * 2.0);
+        ctx.fill();
+        ctx.restore();
+        break;
+
+      case WorldThemeId.farm:
+        // 1. Colossal Underground Carrot!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(leftX, deepY);
+        ctx.fillStyle = '#f97316'.toJS;
+        ctx.strokeStyle = '#7c2d12'.toJS;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-18, -28);
+        ctx.lineTo(18, -28);
+        ctx.lineTo(0, 34);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Badger's Timber-Propped Living Room!
+        drawPocket(rightX, deepY, 116, 74, '#78350f');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(rightX, deepY + 26);
+        ctx.fillStyle = '#dc2626'.toJS;
+        ctx.fillRect(-16, -14, 24, 14);
+        ctx.fillStyle = '#ffffff'.toJS;
+        ctx.fillRect(-10, -14, 6, 14);
+        ctx.restore();
+        break;
+
+      case WorldThemeId.villa:
+        // 1. Garden Gnomes' Secret Hot Tub!
+        drawPocket(leftX, deepY, 118, 76, '#7c2d12');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(leftX, deepY + 26);
+        ctx.fillStyle = '#92400e'.toJS;
+        ctx.fillRect(-26, -16, 52, 16);
+        ctx.fillStyle = '#38bdf8'.toJS;
+        ctx.fillRect(-22, -18, 44, 4);
+        // Gnome red hat!
+        ctx.fillStyle = '#ef4444'.toJS;
+        ctx.beginPath();
+        ctx.moveTo(-14, -18);
+        ctx.lineTo(-8, -32);
+        ctx.lineTo(-2, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // 2. Buried 1980s Time Capsule (cassette tape + roller skate)!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(rightX, deepY);
+        ctx.fillStyle = '#94a3b8'.toJS;
+        ctx.strokeStyle = '#1e293b'.toJS;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect(-22, -12, 44, 24, 8.0.toJS);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ec4899'.toJS;
+        ctx.fillRect(-10, -6, 20, 12);
+        ctx.restore();
+        break;
+
+      case WorldThemeId.city:
+        // 1. 1983 Video-Game Landfill Layer buried under the deep foundation!
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.save();
+        ctx.translate(wf * 0.25, hf * 0.94);
+        for (int i = 0; i < 6; i++) {
+          ctx.fillStyle = i.isEven ? '#9ca3af'.toJS : '#d6d3d1'.toJS;
+          ctx.strokeStyle = '#1f2937'.toJS;
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(-38 + i * 13, (i % 2) * 5 - 8, 12, 16);
+          ctx.strokeRect(-38 + i * 13, (i % 2) * 5 - 8, 12, 16);
+        }
+        ctx.restore();
+
+        // 2. Secret Heist Escape-Tunnel Room ("$" money bags)!
+        drawPocket(wf * 0.72, hf * 0.93, 114, 70, '#475569');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(wf * 0.72, hf * 0.93 + 24);
+        for (final double mx in const [-16.0, 10.0]) {
+          ctx.fillStyle = '#d97706'.toJS;
+          ctx.beginPath();
+          ctx.arc(mx, -10, 11, 0, pi * 2.0);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a'.toJS;
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(r'$', mx, -7);
+        }
+        ctx.restore();
+        break;
+    }
+    ctx.restore();
+  }
+
+  /// Carves a bowl-shaped surface crater (`destination-out`) with a subtle
+  /// shaded inner rim (`source-atop`) for sculpted static terrain variety.
+  static void _carveTerrainCrater(
+    CanvasRenderingContext2D ctx,
+    double cx,
+    double cy,
+    double rx,
+    double ry,
+  ) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)'.toJS;
+    ctx.lineWidth = 8.0;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx + 3, ry + 3, 0, 0, pi * 2.0);
+    ctx.stroke();
+
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000000'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /// Draws a randomized stack of destructible themed crates/barrels/boxes
+  /// (`26x26px` each) on top of [groundY] for varied cover.
+  static void _drawCrateStack(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double groundY,
+    Random rng, {
+    String style = 'wood',
+    int maxCols = 2,
+  }) {
+    const double s = 26.0;
+    final int cols = 1 + rng.nextInt(maxCols);
+    final (String fill, String stroke, String accent) = switch (style) {
+      'hazard' => ('#ef4444', '#450a0a', '#facc15'),
+      'gift' => ('#ec4899', '#831843', '#fef08a'),
+      'ice' => ('#bae6fd', '#0369a1', '#f0f9ff'),
+      'stone' => ('#a8a29e', '#44403c', '#eab308'),
+      'hay' => ('#facc15', '#713f12', '#ca8a04'),
+      _ => ('#c4874b', '#3b220e', '#8f5927'),
+    };
+    ctx.save();
+    for (int c = 0; c < cols; c++) {
+      final int stackH = 1 + rng.nextInt(2);
+      final double bx = x + (c - (cols - 1) * 0.5) * (s + 2.0) - s * 0.5;
+      for (int r = 0; r < stackH; r++) {
+        final double by = groundY - (r + 1) * s + 2.0;
+        final CanvasGradient boxGrad = ctx.createLinearGradient(bx, by, bx + s, by + s);
+        boxGrad.addColorStop(0.0, fill);
+        boxGrad.addColorStop(1.0, stroke);
+        ctx.fillStyle = boxGrad;
+        ctx.strokeStyle = stroke.toJS;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, s, s, 3.0.toJS);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner recessed plank/panel & top-left highlight bevel.
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)'.toJS;
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(bx + 2.5, by + 2.5, s - 5.0, s - 5.0);
+
+        ctx.strokeStyle = accent.toJS;
+        ctx.lineWidth = 2.0;
+        if (style == 'gift' || style == 'hazard') {
+          ctx.fillStyle = accent.toJS;
+          ctx.fillRect(bx + s * 0.4, by + 2, s * 0.2, s - 4);
+          ctx.fillRect(bx + 2, by + s * 0.4, s - 4, s * 0.2);
+          if (style == 'gift') {
+            // Bow loops on top of gift box!
+            ctx.beginPath();
+            ctx.arc(bx + s * 0.36, by - 2.0, 3.5, 0, pi * 2.0);
+            ctx.arc(bx + s * 0.64, by - 2.0, 3.5, 0, pi * 2.0);
+            ctx.fill();
+          }
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(bx + 4, by + 4);
+          ctx.lineTo(bx + s - 4, by + s - 4);
+          ctx.moveTo(bx + s - 4, by + 4);
+          ctx.lineTo(bx + 4, by + s - 4);
+          ctx.stroke();
+          // Corner rivets.
+          ctx.fillStyle = stroke.toJS;
+          for (final (double rx, double ry) in [
+            (bx + 4.5, by + 4.5),
+            (bx + s - 4.5, by + 4.5),
+            (bx + 4.5, by + s - 4.5),
+            (bx + s - 4.5, by + s - 4.5),
+          ]) {
+            ctx.beginPath();
+            ctx.arc(rx, ry, 1.3, 0, pi * 2.0);
+            ctx.fill();
+          }
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  /// Big, visually unmistakable cartoon easter-egg setpieces per theme.
+  static void _drawDesertSetpieces(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    int w,
+    Random rng,
+  ) {
+    // 1. Giant Sandworm Maw + Secondary Segmented Tail erupting from dunes!
+    final double mawX = w * (0.16 + rng.nextDouble() * 0.05);
+    final double mawY = _sampleHeight(heights, mawX, step) + 6;
+    ctx.save();
+    ctx.translate(mawX, mawY);
+    // Segmented armored worm collar rings.
+    ctx.fillStyle = '#9333ea'.toJS;
+    ctx.strokeStyle = '#3b0764'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(0, -16, 33, pi, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#7e22ce'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, -18, 26, pi, 0);
+    ctx.fill();
+    ctx.stroke();
+    // Deep concentric throat & radial ring of sharp teeth.
+    ctx.fillStyle = '#1c1917'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, -18, 18, pi, 0);
+    ctx.fill();
+    ctx.fillStyle = '#fef3c7'.toJS;
+    for (int i = 0; i < 8; i++) {
+      final double a = pi + (i + 0.5) * (pi / 8.0);
+      ctx.beginPath();
+      ctx.moveTo(cos(a) * 19, -18 + sin(a) * 19);
+      ctx.lineTo(cos(a) * 11, -18 + sin(a) * 11);
+      ctx.lineTo(cos(a + 0.14) * 19, -18 + sin(a + 0.14) * 19);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Curving segmented sandworm tail on opposite dune!
+    final double tailX = w * (0.66 + rng.nextDouble() * 0.04);
+    final double tailY = _sampleHeight(heights, tailX, step) + 4;
+    ctx.save();
+    ctx.translate(tailX, tailY);
+    for (int s = 0; s < 4; s++) {
+      ctx.fillStyle = s.isEven ? '#7e22ce'.toJS : '#d97706'.toJS;
+      ctx.strokeStyle = '#3b0764'.toJS;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(s * 6.0, -s * 11.0 - 6, 13.0 - s * 2.2, 8.0 - s * 1.0, 0.25, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Lone Turquoise Porta-Potty with vent pipe, "OCCUPIED" sign & tumbleweed!
+    final double ppX = w * (0.86 + rng.nextDouble() * 0.04);
+    final double ppY = _sampleHeight(heights, ppX, step) + 2;
+    ctx.save();
+    ctx.translate(ppX, ppY);
+    ctx.fillStyle = '#e2e8f0'.toJS;
+    ctx.strokeStyle = '#083344'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.fillRect(6, -66, 6, 14);
+    ctx.strokeRect(6, -66, 6, 14);
+    ctx.fillStyle = '#06b6d4'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(-16, -54, 32, 54, 4.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc'.toJS;
+    ctx.fillRect(-14, -54, 28, 9);
+    ctx.strokeRect(-10, -40, 20, 36);
+    // Door vents & red occupied latch.
+    ctx.fillStyle = '#0e7490'.toJS;
+    for (final double vy in const [-36.0, -32.0, -28.0]) {
+      ctx.fillRect(-6, vy, 12, 2);
+    }
+    ctx.fillStyle = '#ef4444'.toJS;
+    ctx.fillRect(3, -22, 5, 5);
+    // Tumbleweed resting at base!
+    ctx.strokeStyle = '#92400e'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(-22, -7, 7, 0, pi * 2.0);
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Painted-On Cliff Tunnel with paint bucket, brush & fused TNT Crate!
+    final double tunX = w * (0.31 + rng.nextDouble() * 0.05);
+    final double tunY = _sampleHeight(heights, tunX, step) + 4;
+    ctx.save();
+    ctx.translate(tunX, tunY);
+    ctx.fillStyle = '#b45309'.toJS;
+    ctx.strokeStyle = '#451a03'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.roundRect(-30, -58, 60, 58, 7.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#09090b'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, -24, 18, pi, 0);
+    ctx.lineTo(18, 0);
+    ctx.lineTo(-18, 0);
+    ctx.closePath();
+    ctx.fill();
+    // Black paint bucket & brush!
+    ctx.fillStyle = '#94a3b8'.toJS;
+    ctx.fillRect(-26, -12, 10, 12);
+    ctx.strokeRect(-26, -12, 10, 12);
+    ctx.fillStyle = '#09090b'.toJS;
+    ctx.fillRect(-25, -13, 8, 3);
+    // Fused red TNT crate!
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.fillRect(34, -24, 24, 24);
+    ctx.strokeRect(34, -24, 24, 24);
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.fillRect(36, -16, 20, 9);
+    ctx.fillStyle = '#7f1d1d'.toJS;
+    ctx.font = 'bold 7.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('TNT', 46, -9);
+    ctx.strokeStyle = '#fbbf24'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(46, -24);
+    ctx.quadraticCurveTo(50, -34, 58, -32);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  static void _drawSpookySetpieces(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    int w,
+    Random rng,
+  ) {
+    // 1. Crypt Disco Ball with faceted grid, dual light beams & dancing skeleton!
+    final double dbX = w * 0.50;
+    final double dbY = _sampleHeight(heights, dbX, step) - 18;
+    ctx.save();
+    ctx.translate(dbX, dbY);
+    ctx.fillStyle = 'rgba(192, 132, 252, 0.24)'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-42, 46);
+    ctx.lineTo(10, 46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.22)'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-10, 46);
+    ctx.lineTo(42, 46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0'.toJS;
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#94a3b8'.toJS;
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(-13, 0);
+    ctx.lineTo(13, 0);
+    ctx.moveTo(0, -13);
+    ctx.lineTo(0, 13);
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Ghost-Trap Box tethered by cable to bubbling Neon Ectoplasm Slime Puddle!
+    final double gtX = w * (0.28 + rng.nextDouble() * 0.06);
+    final double gtY = _sampleHeight(heights, gtX, step) + 2;
+    ctx.save();
+    ctx.translate(gtX, gtY);
+    ctx.strokeStyle = '#18181b'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(12, -6);
+    ctx.quadraticCurveTo(22, -16, 30, -2);
+    ctx.stroke();
+    ctx.fillStyle = '#84cc16'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(38, 0, 24, 6.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#bef264'.toJS;
+    ctx.beginPath();
+    ctx.arc(34, -6, 3.5, 0, pi * 2.0);
+    ctx.arc(44, -8, 2.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.strokeStyle = '#18181b'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.fillRect(-15, -14, 30, 14);
+    ctx.strokeRect(-15, -14, 30, 14);
+    ctx.fillStyle = '#18181b'.toJS;
+    for (final double sx in const [-10.0, 0.0, 10.0]) {
+      ctx.fillRect(sx - 2, -14, 4, 14);
+    }
+    ctx.fillStyle = '#ef4444'.toJS;
+    ctx.beginPath();
+    ctx.arc(-8, -17, 2.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  static void _drawVolcanoSetpieces(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    int w,
+    int h,
+    Random rng,
+  ) {
+    // 1. Chrome Robot Arm giving a heroic Thumbs-Up out of bubbling lava!
+    final double armX = w * (0.52 + (rng.nextDouble() - 0.5) * 0.08);
+    final double armY = h - 28.0;
+    ctx.save();
+    ctx.translate(armX, armY);
+    final CanvasGradient chrome = ctx.createLinearGradient(-10, -68, 12, 0);
+    chrome.addColorStop(0.0, '#f8fafc');
+    chrome.addColorStop(0.5, '#94a3b8');
+    chrome.addColorStop(1.0, '#475569');
+    ctx.fillStyle = chrome;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.fillRect(-8, -36, 16, 38);
+    ctx.strokeRect(-8, -36, 16, 38);
+    ctx.beginPath();
+    ctx.roundRect(-12, -54, 24, 20, 5.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-4, -70, 9, 18, 4.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    // Knuckle lines & lava glow ring at wrist.
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.lineWidth = 1.5;
+    for (final double ky in const [-48.0, -43.0, -38.0]) {
+      ctx.beginPath();
+      ctx.moveTo(4, ky);
+      ctx.lineTo(11, ky);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fb923c'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 16, 4.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Hot-Pink Flamingo Floatie wearing sunglasses + tiny beach umbrella!
+    final double flX = w * 0.34;
+    final double flY = h - 22.0;
+    ctx.save();
+    ctx.translate(flX, flY);
+    ctx.fillStyle = '#f472b6'.toJS;
+    ctx.strokeStyle = '#831843'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 23, 10, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f9a8d4'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-2, -3, 12, 5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#f472b6'.toJS;
+    ctx.beginPath();
+    ctx.arc(14, -19, 7, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#18181b'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(21, -19);
+    ctx.lineTo(27, -15);
+    ctx.lineTo(21, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(11, -22, 9, 4);
+    ctx.restore();
+  }
+
+  static void _drawGlacierSetpieces(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    int w,
+    Random rng,
+  ) {
+    // 1. Frozen-Solid Caveman with bone club in a Clear Ice Cube!
+    final double iceX = w * (0.34 + rng.nextDouble() * 0.06);
+    final double iceY = _sampleHeight(heights, iceX, step) + 2;
+    ctx.save();
+    ctx.translate(iceX, iceY);
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.82)'.toJS;
+    ctx.strokeStyle = '#0284c7'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.fillRect(-25, -54, 50, 54);
+    ctx.strokeRect(-25, -54, 50, 54);
+    // Caveman inside ice: spotted tunic, wide eyes & bone club!
+    ctx.fillStyle = '#d97706'.toJS;
+    ctx.fillRect(-10, -32, 20, 22);
+    ctx.fillStyle = '#78350f'.toJS;
+    ctx.beginPath();
+    ctx.arc(-4, -26, 2.5, 0, pi * 2.0);
+    ctx.arc(4, -18, 2.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#fde68a'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, -40, 8.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(-3, -41, 2.4, 0, pi * 2.0);
+    ctx.arc(3, -41, 2.4, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#f5f5f4'.toJS;
+    ctx.fillRect(11, -38, 5, 18);
+    // Ice sheen diagonal highlight.
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(-18, -48);
+    ctx.lineTo(-6, -36);
+    ctx.moveTo(8, -16);
+    ctx.lineTo(18, -6);
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Yellow Submarine Conning Tower & Periscope bursting through pack ice!
+    final double subX = w * (0.86 + rng.nextDouble() * 0.04);
+    final double subY = _sampleHeight(heights, subX, step) + 2;
+    ctx.save();
+    ctx.translate(subX, subY);
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.strokeStyle = '#713f12'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-24, -28, 48, 28, 8.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#eab308'.toJS;
+    ctx.fillRect(-24, -18, 48, 4);
+    ctx.fillRect(-4, -48, 8, 22);
+    ctx.strokeRect(-4, -48, 8, 22);
+    ctx.fillRect(-4, -48, 17, 7);
+    ctx.strokeRect(-4, -48, 17, 7);
+    ctx.fillStyle = '#38bdf8'.toJS;
+    ctx.beginPath();
+    ctx.arc(-9, -13, 4.5, 0, pi * 2.0);
+    ctx.arc(9, -13, 4.5, 0, pi * 2.0);
+    ctx.arc(13, -44.5, 2.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  static void _drawCandySetpieces(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    int w,
+    Random rng,
+  ) {
+    // 1. Colossal Cracked Jawbreaker Meteor with rainbow layers & tiny pickaxe!
+    final double jbX = w * (0.22 + rng.nextDouble() * 0.06);
+    final double jbY = _sampleHeight(heights, jbX, step) + 4;
+    ctx.save();
+    ctx.translate(jbX, jbY - 22);
+    const List<String> layers = ['#ec4899', '#facc15', '#38bdf8', '#4ade80', '#ffffff'];
+    for (int i = 0; i < layers.length; i++) {
+      ctx.fillStyle = layers[i].toJS;
+      ctx.strokeStyle = '#4a044e'.toJS;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 29.0 - i * 5.2, 0, pi * 2.0);
+      ctx.fill();
+      if (i == 0) ctx.stroke();
+    }
+    // Tiny pickaxe wedged in the top!
+    ctx.strokeStyle = '#78350f'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(4, -24);
+    ctx.lineTo(14, -42);
+    ctx.stroke();
+    ctx.strokeStyle = '#94a3b8'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(6, -42);
+    ctx.lineTo(22, -38);
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Fizzing Cola-Bottle Geyser with tumbling mints & foamy plume!
+    final double cbX = w * (0.78 + rng.nextDouble() * 0.05);
+    final double cbY = _sampleHeight(heights, cbX, step) + 2;
+    ctx.save();
+    ctx.translate(cbX, cbY);
+    ctx.rotate(-0.18);
+    ctx.fillStyle = '#78350f'.toJS;
+    ctx.strokeStyle = '#291507'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-13, -48, 26, 48, 8.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ef4444'.toJS;
+    ctx.fillRect(-13, -32, 26, 12);
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(-2, -52, 3.2, 0, pi * 2.0);
+    ctx.arc(3, -55, 3.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#fef3c7'.toJS;
+    for (final List<double> b in const [
+      [0.0, -60.0, 9.5],
+      [-7.0, -72.0, 7.5],
+      [8.0, -78.0, 6.5],
+      [0.0, -88.0, 5.5],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(b[0], b[1], b[2], 0, pi * 2.0);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  static void _drawLunarSetpieces(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    int w,
+    Random rng,
+  ) {
+    // 1. Parked Cherry-Red Convertible in Space with windshield & astronaut!
+    final double carX = w * (0.44 + rng.nextDouble() * 0.06);
+    final double carY = _sampleHeight(heights, carX, step) + 2;
+    ctx.save();
+    ctx.translate(carX, carY);
+    ctx.fillStyle = '#ef4444'.toJS;
+    ctx.strokeStyle = '#450a0a'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-30, -22, 60, 16, 6.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    // Windshield & chrome bumper!
+    ctx.strokeStyle = '#38bdf8'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(8, -22);
+    ctx.lineTo(18, -32);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(-4, -29, 7.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.fillRect(-2, -31, 6, 4);
+    ctx.fillStyle = '#18181b'.toJS;
+    ctx.beginPath();
+    ctx.arc(-17, -5, 7.5, 0, pi * 2.0);
+    ctx.arc(17, -5, 7.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1'.toJS;
+    ctx.beginPath();
+    ctx.arc(-17, -5, 3.0, 0, pi * 2.0);
+    ctx.arc(17, -5, 3.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Mini-Saucer with Glowing Green Cow-Abduction Beam & Spotted Cow!
+    final double ufoX = w * (0.72 + rng.nextDouble() * 0.05);
+    final double ufoY = _sampleHeight(heights, ufoX, step) - 64;
+    ctx.save();
+    ctx.translate(ufoX, ufoY);
+    ctx.fillStyle = 'rgba(132, 204, 22, 0.32)'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-10, 8);
+    ctx.lineTo(-28, 62);
+    ctx.lineTo(28, 62);
+    ctx.lineTo(10, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, -3, 12, pi, 0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 28, 8.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    // Dangling spotted cow inside beam!
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(0, 36, 11, 6.5, 0.25, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#18181b'.toJS;
+    ctx.beginPath();
+    ctx.arc(-3, 35, 3, 0, pi * 2.0);
+    ctx.arc(4, 38, 2.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  static void _drawToylandSetpieces(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    int w,
+    Random rng,
+  ) {
+    // 1. Giant Squeaky Yellow Rubber Duck with Pirate Eyepatch & Wing!
+    final double dkX = w * (0.37 + rng.nextDouble() * 0.06);
+    final double dkY = _sampleHeight(heights, dkX, step) + 2;
+    ctx.save();
+    ctx.translate(dkX, dkY);
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.strokeStyle = '#713f12'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -16, 27, 16, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde047'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-4, -15, 13, 8, -0.15, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.beginPath();
+    ctx.arc(15, -36, 13, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f97316'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(28, -34, 8, 4.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(4, -42);
+    ctx.lineTo(26, -34);
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(18, -38, 4.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Sprung Jack-in-the-Box Jester with hinged lid, crank & jester bells!
+    final double jbX = w * (0.62 + rng.nextDouble() * 0.06);
+    final double jbY = _sampleHeight(heights, jbX, step) + 2;
+    ctx.save();
+    ctx.translate(jbX, jbY);
+    ctx.fillStyle = '#ef4444'.toJS;
+    ctx.strokeStyle = '#1e293b'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.fillRect(-19, -32, 38, 32);
+    ctx.strokeRect(-19, -32, 38, 32);
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.fillRect(-11, -32, 8, 32);
+    ctx.fillRect(5, -32, 8, 32);
+    // Open lid & crank handle.
+    ctx.fillStyle = '#3b82f6'.toJS;
+    ctx.fillRect(-28, -40, 12, 8);
+    ctx.strokeRect(-28, -40, 12, 8);
+    ctx.strokeStyle = '#64748b'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(0, -32);
+    ctx.lineTo(-8, -44);
+    ctx.lineTo(8, -54);
+    ctx.lineTo(0, -64);
+    ctx.stroke();
+    ctx.fillStyle = '#a855f7'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, -72, 10, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.beginPath();
+    ctx.arc(-11, -82, 3.5, 0, pi * 2.0);
+    ctx.arc(11, -82, 3.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  static void _drawJungleSetpieces(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    int w,
+    Random rng,
+  ) {
+    // 1. Temple Rolling Stone Boulder + Dropped Fedora Hat & Coiled Whip!
+    final double bX = w * (0.28 + rng.nextDouble() * 0.06);
+    final double bY = _sampleHeight(heights, bX, step) + 2;
+    ctx.save();
+    ctx.translate(bX, bY);
+    ctx.fillStyle = '#78716c'.toJS;
+    ctx.strokeStyle = '#292524'.toJS;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.arc(0, -28, 28, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#44403c'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-12, -40);
+    ctx.lineTo(4, -26);
+    ctx.lineTo(-4, -14);
+    ctx.stroke();
+    // Dropped brown fedora with dark band!
+    ctx.fillStyle = '#92400e'.toJS;
+    ctx.strokeStyle = '#292524'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(38, -4, 15, 4.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(30, -14, 16, 10);
+    ctx.fillStyle = '#1c1917'.toJS;
+    ctx.fillRect(30, -8, 16, 3);
+    ctx.restore();
+
+    // 2. Giant Googly-Eyed Carnivorous Flytrap with teeth & pith helmet!
+    final double fpX = w * (0.74 + rng.nextDouble() * 0.05);
+    final double fpY = _sampleHeight(heights, fpX, step) + 2;
+    ctx.save();
+    ctx.translate(fpX, fpY);
+    ctx.strokeStyle = '#15803d'.toJS;
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-8, -24, 0, -44);
+    ctx.stroke();
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.strokeStyle = '#450a0a'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, -52, 19, 0.18 * pi, 1.82 * pi);
+    ctx.lineTo(0, -52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff'.toJS;
+    for (final double tx in const [6.0, 12.0]) {
+      ctx.beginPath();
+      ctx.arc(tx, -57, 2.2, 0, pi * 2.0);
+      ctx.arc(tx, -47, 2.2, 0, pi * 2.0);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(-6, -65, 5.5, 0, pi * 2.0);
+    ctx.arc(5, -63, 5.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.beginPath();
+    ctx.arc(-6, -65, 2.2, 0, pi * 2.0);
+    ctx.arc(5, -63, 2.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  static void _drawOceanSetpieces(
+    CanvasRenderingContext2D ctx,
+    double Function(double) lowerSurfaceY,
+    double wf,
+  ) {
+    // 1. Sunken Cartoon Pineapple House with cross-hatch skin & steel vault door!
+    final double px = wf * 0.21;
+    final double py = lowerSurfaceY(px) + 4;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.fillStyle = '#16a34a'.toJS;
+    for (final double a in const [-0.45, 0.0, 0.45]) {
+      ctx.beginPath();
+      ctx.ellipse(a * 24, -68, 8, 22, a, 0, pi * 2.0);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#f97316'.toJS;
+    ctx.strokeStyle = '#7c2d12'.toJS;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -30, 25, 35, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8'.toJS;
+    ctx.beginPath();
+    ctx.roundRect(-7, -22, 14, 22, 7.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#38bdf8'.toJS;
+    ctx.beginPath();
+    ctx.arc(-10, -40, 6, 0, pi * 2.0);
+    ctx.arc(10, -40, 6, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Red Telephone Booth with window panes & glowing anglerfish bulb inside!
+    final double tx = wf * 0.78;
+    final double ty = lowerSurfaceY(tx) + 4;
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.strokeStyle = '#450a0a'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.fillRect(-15, -54, 30, 54);
+    ctx.strokeRect(-15, -54, 30, 54);
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.fillRect(-10, -44, 20, 30);
+    ctx.strokeStyle = '#7f1d1d'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -44);
+    ctx.lineTo(0, -14);
+    ctx.moveTo(-10, -29);
+    ctx.lineTo(10, -29);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  static void _drawFarmSetpieces(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    double wf,
+    Random rng,
+  ) {
+    // 1. House-Sized State-Fair Mega-Pumpkin with ribs, door & "1st PRIZE" ribbon!
+    final double px = wf * (0.48 + (rng.nextDouble() - 0.5) * 0.08);
+    final double py = _sampleHeight(heights, px, step) + 4;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.fillStyle = '#15803d'.toJS;
+    ctx.fillRect(-5, -62, 10, 14);
+    ctx.fillStyle = '#f97316'.toJS;
+    ctx.strokeStyle = '#7c2d12'.toJS;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(0, -26, 36, 28, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#c2410c'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(0, -26, 18, 28, 0, 0, pi * 2.0);
+    ctx.stroke();
+    ctx.fillStyle = '#78350f'.toJS;
+    ctx.fillRect(-7, -20, 14, 20);
+    ctx.strokeRect(-7, -20, 14, 20);
+    // Blue 1st-prize rosette ribbon!
+    ctx.fillStyle = '#2563eb'.toJS;
+    ctx.fillRect(14, -26, 4, 14);
+    ctx.fillRect(20, -26, 4, 14);
+    ctx.beginPath();
+    ctx.arc(19, -30, 8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  static void _drawVillaSetpieces(
+    CanvasRenderingContext2D ctx,
+    List<double> heights,
+    int step,
+    int w,
+    Random rng,
+  ) {
+    // 1. Topiary T-Rex Hedge Sculpture holding silver hedge clippers!
+    final double tx = w * (0.45 + (rng.nextDouble() - 0.5) * 0.06);
+    final double ty = _sampleHeight(heights, tx, step) + 2;
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.fillStyle = '#16a34a'.toJS;
+    ctx.strokeStyle = '#052e16'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-16, -46, 30, 46, 6.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-4, -66, 30, 22, 6.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    // Tiny T-Rex arms + silver clippers!
+    ctx.strokeStyle = '#94a3b8'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(14, -32);
+    ctx.lineTo(26, -36);
+    ctx.moveTo(14, -32);
+    ctx.lineTo(26, -28);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(16, -57, 3.8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Polka-Dot Kiddie Pool with Giant Grey Shark Fin!
+    final double kpX = w * (0.86 + rng.nextDouble() * 0.04);
+    final double kpY = _sampleHeight(heights, kpX, step) + 2;
+    ctx.save();
+    ctx.translate(kpX, kpY);
+    ctx.fillStyle = '#38bdf8'.toJS;
+    ctx.strokeStyle = '#0369a1'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-28, -14, 56, 14, 6.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff'.toJS;
+    for (final double dx in const [-18.0, -6.0, 6.0, 18.0]) {
+      ctx.beginPath();
+      ctx.arc(dx, -7, 2.5, 0, pi * 2.0);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#64748b'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-6, -14);
+    ctx.quadraticCurveTo(4, -36, 15, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  static void _drawCitySetpieces(
+    CanvasRenderingContext2D ctx,
+    double wf,
+    double hf,
+    double streetY,
+  ) {
+    // 1. Rooftop Searchlight "Zoo-Signal" beaming a glowing circle & duck silhouette!
+    ctx.save();
+    final double sx = wf * 0.50;
+    final double sy = hf * 0.23 - 20.0;
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.22)'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx - 46, sy - 114);
+    ctx.lineTo(sx + 46, sy - 114);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.55)'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy - 114, 34, 16, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#334155'.toJS;
+    ctx.fillRect(sx - 8, sy - 10, 16, 12);
+    ctx.restore();
+
+    // 2. Mini-Kaiju Ape clinging to Building 4's rooftop antenna!
+    ctx.save();
+    final double kx = wf * 0.785;
+    final double ky = hf * 0.17 - 12.0;
+    ctx.translate(kx, ky);
+    ctx.fillStyle = '#44403c'.toJS;
+    ctx.strokeStyle = '#0c0a09'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 13, 16, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -32, 9, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.beginPath();
+    ctx.arc(-3, -34, 1.8, 0, pi * 2.0);
+    ctx.arc(3, -34, 1.8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /// Shared cartoon wooden/painted sign helper for playful world easter eggs.
+  static void _drawEasterEggSign(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double y,
+    String text, {
+    double tilt = -0.05,
+    String bg = '#f5d79b',
+    String border = '#4a2e10',
+    String textColor = '#3b1e08',
+  }) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.fillStyle = '#7c4d25'.toJS;
+    ctx.strokeStyle = border.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.fillRect(-3.5, -24, 7, 26);
+    ctx.strokeRect(-3.5, -24, 7, 26);
+
+    final double bw = max(56.0, text.length * 6.2 + 14.0);
+    ctx.fillStyle = bg.toJS;
+    ctx.beginPath();
+    ctx.roundRect(-bw * 0.5, -46, bw, 24, 5.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = textColor.toJS;
+    ctx.font = 'bold 9.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 0, -34);
+    ctx.restore();
+  }
+
   static void _generateVilla(
     CanvasRenderingContext2D ctx,
     CanvasRenderingContext2D bCtx,
@@ -1533,8 +3096,11 @@ class WorldGenerator {
     final List<double> heights =
         _buildHeightfield(w, h * 0.65, 95.0, rng, step: step, edgeDrop: 95.0);
 
-    // Flatten a nice sunny plateau for the crooked villa around 0.34*w!
-    final double villaX = w * (0.31 + rng.nextDouble() * 0.06);
+    // Randomize whether the crooked villa sits on the left or right meadow!
+    final bool flipVilla = rng.nextBool();
+    final double villaX = flipVilla
+        ? w * (0.63 + rng.nextDouble() * 0.06)
+        : w * (0.30 + rng.nextDouble() * 0.06);
     final double villaGroundY = _sampleHeight(heights, villaX, step).clamp(500.0, 610.0);
     for (int i = 0; i < heights.length; i++) {
       final double x = (i * step).toDouble();
@@ -1584,28 +3150,47 @@ class WorldGenerator {
     }
 
     // White wooden garden picket fence stretches!
-    _drawPicketFence(ctx, heights, step, w * 0.08, w * 0.21);
-    _drawPicketFence(ctx, heights, step, w * 0.50, w * 0.59);
+    _drawPicketFence(ctx, heights, step, w * 0.08, w * 0.20);
+    _drawPicketFence(ctx, heights, step, w * 0.49, w * 0.57);
 
-    // HERO CENTERPIECE: Crooked Multi-Story Colorful Wooden Villa + Spotted Horse + Pippi's Monkey!
+    // HERO CENTERPIECE: Crooked Multi-Story Colorful Wooden Villa + Spotted Horse + Monkey!
     _drawCrookedVilla(ctx, villaX, villaGroundY + 6.0);
-    _drawSpottedHorse(ctx, villaX + 112, villaGroundY - 2.0, 1.0);
-    _drawVillaMonkey(ctx, villaX + 118, villaGroundY - 91.0, 1.15,
-        facingLeft: true);
-    final double carX = villaX + 210.0;
+    _drawSpottedHorse(
+        ctx, villaX + (flipVilla ? -112.0 : 112.0), villaGroundY - 2.0, 1.0);
+    _drawVillaMonkey(
+        ctx, villaX + (flipVilla ? -118.0 : 118.0), villaGroundY - 91.0, 1.15,
+        facingLeft: !flipVilla);
+    final double carX = villaX + (flipVilla ? -210.0 : 210.0);
     _drawVillaHypercar(
         ctx, carX, _sampleHeight(heights, carX, step) + 2.0, 1.08,
-        facingLeft: true);
+        facingLeft: !flipVilla);
 
     // GIMMICK 2: Giant Gnarled Lemonade/Soda Tree with dangling glass bottles & hollow hideout!
-    final double treeX = w * (0.64 + rng.nextDouble() * 0.04);
+    final double treeX = flipVilla
+        ? w * (0.28 + rng.nextDouble() * 0.05)
+        : w * (0.64 + rng.nextDouble() * 0.05);
     final double treeY = _sampleHeight(heights, treeX, step) + 6.0;
     _drawSodaTree(ctx, treeX, treeY);
 
-    // GIMMICK 3: Overflowing Pirate Gold Treasure Chest on the right meadow ridge!
-    final double chestX = w * (0.81 + rng.nextDouble() * 0.04);
+    // GIMMICK 3: Overflowing Pirate Gold Treasure Chest on the opposite meadow ridge!
+    final double chestX = flipVilla
+        ? w * (0.14 + rng.nextDouble() * 0.04)
+        : w * (0.81 + rng.nextDouble() * 0.04);
     final double chestY = _sampleHeight(heights, chestX, step) + 2.0;
     _drawTreasureChest(ctx, chestX, chestY, 1.15);
+
+    // Hidden Underground "Fika" Cellar Nook (steaming coffee & cinnamon bun)!
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = '#3b2210'.toJS;
+    ctx.fillRect(villaX - 32, villaGroundY + 52, 64, 34);
+    ctx.fillStyle = '#d97706'.toJS;
+    ctx.beginPath();
+    ctx.arc(villaX - 10, villaGroundY + 72, 8, 0, 2 * pi);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc'.toJS;
+    ctx.fillRect(villaX + 8, villaGroundY + 64, 14, 14);
+    ctx.restore();
 
     // Cute apple trees on the left & right hills!
     _drawAppleTree(ctx, w * 0.13, _sampleHeight(heights, w * 0.13, step) + 4, 0.95);
@@ -1685,6 +3270,39 @@ class WorldGenerator {
       h: 36,
       style: _BedrockStyle.ironVault,
     );
+    // Villa Easter Eggs: "NO HORSE INDOORS!" sign + sunglasses garden flamingo + garden crate stacks.
+    _drawVillaSetpieces(ctx, heights, step, w, rng);
+    _drawCrateStack(ctx, w * (0.19 + rng.nextDouble() * 0.04), _sampleHeight(heights, w * 0.20, step), rng, style: 'wood');
+    _drawCrateStack(ctx, w * (0.73 + rng.nextDouble() * 0.04), _sampleHeight(heights, w * 0.74, step), rng, style: 'wood');
+    _drawEasterEggSign(
+      ctx,
+      villaX - 96,
+      villaGroundY + 2,
+      'NO HORSE INDOORS!',
+      tilt: -0.06,
+    );
+    ctx.save();
+    ctx.translate(w * 0.34, _sampleHeight(heights, w * 0.34, step) + 2);
+    ctx.strokeStyle = '#64748b'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -18);
+    ctx.stroke();
+    ctx.fillStyle = '#f472b6'.toJS;
+    ctx.strokeStyle = '#831843'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(-2, -22, 10, 6.5, -0.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(8, -32, 4.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.fillRect(6, -34, 6, 3);
+    ctx.restore();
     // 5. Armored iron root-cellar roof girder under the lemonade tree!
     _drawBedrockGirder(
       bCtx,
@@ -2279,10 +3897,10 @@ class WorldGenerator {
       ctx.fillRect(b[0] - 2.5, b[1] - 17, 5, 5);
     }
 
-    // Carve a hollow tree-trunk hideout hole!
+    // Carve a roomy hollow tree-trunk hideout hole (>=52px wide for player clearance)!
     ctx.globalCompositeOperation = 'destination-out';
     ctx.beginPath();
-    ctx.ellipse(0, -42, 18, 26, 0, 0, 2 * pi);
+    ctx.ellipse(0, -34, 27, 30, 0, 0, 2 * pi);
     ctx.fill();
     ctx.restore();
   }
@@ -2340,12 +3958,25 @@ class WorldGenerator {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(s, s);
-    ctx.fillStyle = '#855029'.toJS;
+    // Shaded bark trunk + wood grain lines.
+    final CanvasGradient trunk = ctx.createLinearGradient(-10, 0, 10, 0);
+    trunk.addColorStop(0.0, '#9a5f32');
+    trunk.addColorStop(1.0, '#6b3e1d');
+    ctx.fillStyle = trunk;
     ctx.strokeStyle = '#331c0b'.toJS;
     ctx.lineWidth = 3.2;
     ctx.fillRect(-10, -48, 20, 52);
     ctx.strokeRect(-10, -48, 20, 52);
+    ctx.strokeStyle = '#4a2a12'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-3, -40);
+    ctx.lineTo(-3, -8);
+    ctx.moveTo(4, -32);
+    ctx.lineTo(4, -4);
+    ctx.stroke();
 
+    // Leafy canopy with sunlit top highlight puffs.
     ctx.fillStyle = '#52cf40'.toJS;
     ctx.strokeStyle = '#184d16'.toJS;
     ctx.lineWidth = 3.4;
@@ -2355,17 +3986,28 @@ class WorldGenerator {
     ctx.arc(0, -82, 28, 0, 2 * pi);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = 'rgba(187, 247, 208, 0.35)'.toJS;
+    ctx.beginPath();
+    ctx.arc(-6, -88, 16, 0, 2 * pi);
+    ctx.fill();
 
-    // Bright red apples!
-    ctx.fillStyle = '#ff4444'.toJS;
+    // Glossy red apples with stems & white shine dots!
     for (final List<double> a in const [
       [-16.0, -68.0],
       [14.0, -58.0],
       [2.0, -84.0],
       [-4.0, -54.0],
     ]) {
+      ctx.fillStyle = '#ff4444'.toJS;
+      ctx.strokeStyle = '#7f1d1d'.toJS;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.arc(a[0], a[1], 5.5, 0, 2 * pi);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff'.toJS;
+      ctx.beginPath();
+      ctx.arc(a[0] - 1.8, a[1] - 1.8, 1.5, 0, 2 * pi);
       ctx.fill();
     }
     ctx.restore();
@@ -2460,9 +4102,9 @@ class WorldGenerator {
     for (int i = 0; i < towerXs.length; i++) {
       final double tx = towerXs[i];
       final double baseY = _sampleHeight(heights, tx, step) + 12.0;
-      final double tw = (i == 1 || i == 2 ? 156.0 : 124.0);
+      final double tw = (i == 1 || i == 2 ? 156.0 : 124.0) + (rng.nextDouble() - 0.5) * 18.0;
       final double th =
-          (i == 1 ? 270.0 : (i == 2 ? 245.0 : 195.0)) + rng.nextDouble() * 30.0;
+          (i == 1 ? 260.0 : (i == 2 ? 235.0 : 180.0)) + rng.nextDouble() * 65.0;
       towerTops.add(baseY - th);
       _drawSpookyTower(ctx, tx, baseY, tw, th, rng);
     }
@@ -2558,6 +4200,46 @@ class WorldGenerator {
     _drawSolidSpookyGhost(ctx, w * 0.19, h * 0.40, 1.05, facingLeft: false);
     _drawSolidSpookyGhost(ctx, w * 0.50, h * 0.36, 1.15, facingLeft: true);
     _drawSolidSpookyGhost(ctx, w * 0.80, h * 0.41, 1.0, facingLeft: true);
+    // Spooky Easter Eggs: cheeky "NO WI-FI" gravestone + rubber ducky + haunted crate stacks!
+    _drawSpookySetpieces(ctx, heights, step, w, rng);
+    _drawCrateStack(ctx, w * (0.25 + rng.nextDouble() * 0.03), _sampleHeight(heights, w * 0.26, step), rng, style: 'wood');
+    _drawCrateStack(ctx, w * (0.76 + rng.nextDouble() * 0.03), _sampleHeight(heights, w * 0.77, step), rng, style: 'wood');
+    _drawEasterEggSign(
+      ctx,
+      w * 0.33,
+      _sampleHeight(heights, w * 0.33, step) + 2,
+      'R.I.P. NO WI-FI',
+      tilt: 0.08,
+      bg: '#94a3b8',
+      border: '#1e293b',
+      textColor: '#0f172a',
+    );
+    _drawEasterEggSign(
+      ctx,
+      w * 0.72,
+      _sampleHeight(heights, w * 0.72, step) + 2,
+      'BRB',
+      tilt: -0.07,
+      bg: '#94a3b8',
+      border: '#1e293b',
+      textColor: '#0f172a',
+    );
+    ctx.save();
+    ctx.translate(w * 0.62, _sampleHeight(heights, w * 0.62, step) - 4);
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.strokeStyle = '#713f12'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7, 5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(5, -5, 3.8, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f97316'.toJS;
+    ctx.fillRect(8, -6, 4, 2.5);
+    ctx.restore();
 
     // THEMATIC INDESTRUCTIBLE BEDROCK (7 CLEAR SECTIONS):
     // 1-4. Forged black-iron rune foundations anchoring every gothic tower!
@@ -2729,8 +4411,7 @@ class WorldGenerator {
       CanvasRenderingContext2D ctx, double x, double y) {
     ctx.save();
     ctx.translate(x, y);
-    // Glowing neon-green potion bubbles!
-    ctx.fillStyle = '#6eff54'.toJS;
+    // Glowing neon-green potion bubbles with glossy highlights!
     ctx.strokeStyle = '#195414'.toJS;
     ctx.lineWidth = 2.6;
     for (final List<double> b in const [
@@ -2739,13 +4420,25 @@ class WorldGenerator {
       [18.0, -44.0, 8.0],
       [-2.0, -68.0, 6.0],
     ]) {
+      ctx.fillStyle = '#6eff54'.toJS;
       ctx.beginPath();
       ctx.arc(b[0], b[1], b[2], 0, 2 * pi);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = '#ecfccb'.toJS;
+      ctx.beginPath();
+      ctx.arc(b[0] - b[2] * 0.3, b[1] - b[2] * 0.3, b[2] * 0.28, 0, 2 * pi);
+      ctx.fill();
     }
-    // Iron cauldron pot.
-    ctx.fillStyle = '#2d3140'.toJS;
+    // Cast-iron cauldron pot with metallic sheen, rim rivets & glowing embers below!
+    ctx.fillStyle = '#fb923c'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 22, 5, 0, 0, 2 * pi);
+    ctx.fill();
+    final CanvasGradient iron = ctx.createRadialGradient(-10, -28, 4, 0, -22, 32);
+    iron.addColorStop(0.0, '#475569');
+    iron.addColorStop(1.0, '#1e293b');
+    ctx.fillStyle = iron;
     ctx.strokeStyle = '#0f111a'.toJS;
     ctx.lineWidth = 3.6;
     ctx.beginPath();
@@ -2754,6 +4447,12 @@ class WorldGenerator {
     ctx.stroke();
     ctx.fillRect(-34, -44, 68, 10);
     ctx.strokeRect(-34, -44, 68, 10);
+    ctx.fillStyle = '#94a3b8'.toJS;
+    for (final double rx in const [-26.0, -10.0, 10.0, 26.0]) {
+      ctx.beginPath();
+      ctx.arc(rx, -39, 1.8, 0, 2 * pi);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -2824,7 +4523,10 @@ class WorldGenerator {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-    ctx.fillStyle = '#8b8ca3'.toJS;
+    final CanvasGradient stone = ctx.createLinearGradient(-15, -39, 15, 4);
+    stone.addColorStop(0.0, '#a1a1aa');
+    stone.addColorStop(1.0, '#63667a');
+    ctx.fillStyle = stone;
     ctx.strokeStyle = '#242533'.toJS;
     ctx.lineWidth = 3.0;
     ctx.beginPath();
@@ -2834,14 +4536,21 @@ class WorldGenerator {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // Carved cross, weathered crack & moss tuft!
     ctx.strokeStyle = '#3b3c4d'.toJS;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(0, -26);
-    ctx.lineTo(0, -10);
-    ctx.moveTo(-6, -20);
-    ctx.lineTo(6, -20);
+    ctx.moveTo(0, -28);
+    ctx.lineTo(0, -12);
+    ctx.moveTo(-6, -22);
+    ctx.lineTo(6, -22);
+    ctx.moveTo(14, -10);
+    ctx.lineTo(7, -5);
     ctx.stroke();
+    ctx.fillStyle = '#4d7c0f'.toJS;
+    ctx.beginPath();
+    ctx.arc(-11, 2, 4.5, pi, 0);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -3257,25 +4966,55 @@ class WorldGenerator {
     _drawBedrockGirder(
       bCtx,
       x: w * 0.5 - 92,
-      y: h * 0.62,
+      y: h * 0.66,
       w: 184,
       h: 30,
       style: _BedrockStyle.lavaForged,
     );
-    // 6-7. Volcanic bunker arch vaults shielding the left & right lava tubes!
+    // Volcano Easter Eggs: scorched "DON'T TOUCH LAVA" sign + caveman square wheel + craters & hazard barrels!
+    _drawVolcanoSetpieces(ctx, heights, step, w, h, rng);
+    for (int i = 0; i < 2; i++) {
+      final double cx = w * (0.26 + i * 0.48 + (rng.nextDouble() - 0.5) * 0.06);
+      _carveTerrainCrater(ctx, cx, _sampleHeight(heights, cx, step), 44.0 + rng.nextDouble() * 18.0, 26.0);
+    }
+    _drawCrateStack(ctx, w * (0.18 + rng.nextDouble() * 0.03), _sampleHeight(heights, w * 0.19, step), rng, style: 'hazard');
+    _drawCrateStack(ctx, w * (0.80 + rng.nextDouble() * 0.03), _sampleHeight(heights, w * 0.81, step), rng, style: 'hazard');
+    _drawEasterEggSign(
+      ctx,
+      w * 0.43,
+      _sampleHeight(heights, w * 0.43, step) + 2,
+      "DON'T TOUCH LAVA",
+      tilt: -0.09,
+      bg: '#fed7aa',
+      border: '#431407',
+      textColor: '#7c2d12',
+    );
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    final double cwY = h * 0.80;
+    ctx.strokeStyle = '#fde68a'.toJS;
+    ctx.lineWidth = 2.0;
+    ctx.strokeRect(w * 0.22 - 10, cwY - 10, 20, 20);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.22 - 12, cwY - 12);
+    ctx.lineTo(w * 0.22 + 12, cwY + 12);
+    ctx.arc(w * 0.22 + 30, cwY, 10, 0, pi * 2.0);
+    ctx.stroke();
+    ctx.restore();
+    // 6-7. Volcanic bunker arch vaults shielding the left & right lava tubes (with >=48px pillar gap)!
     _drawBedrockArchVault(
       bCtx,
-      cx: w * 0.31,
+      cx: w * 0.295,
       y: h * 0.72,
-      span: 164,
+      span: 136,
       thickness: 24,
       style: _BedrockStyle.lavaForged,
     );
     _drawBedrockArchVault(
       bCtx,
-      cx: w * 0.69,
+      cx: w * 0.705,
       y: h * 0.73,
-      span: 164,
+      span: 136,
       thickness: 24,
       style: _BedrockStyle.lavaForged,
     );
@@ -3389,9 +5128,9 @@ class WorldGenerator {
     ctx.lineWidth = 10.0;
     ctx.stroke();
 
-    // Arching fossil ribs along the spine!
-    for (int i = -3; i <= 3; i++) {
-      final double rx = cx + i * (span / 8.0);
+    // Arching fossil ribs along the spine (>=50px spacing)!
+    for (int i = -2; i <= 2; i++) {
+      final double rx = cx + i * (span / 5.0);
       final double ry = y - 4 + (i.abs() * 4.5);
       ctx.strokeStyle = '#3b2e26'.toJS;
       ctx.lineWidth = 10.0;
@@ -3682,8 +5421,24 @@ class WorldGenerator {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // Glowing magma fissure & rising steam puffs!
+    ctx.strokeStyle = '#fb923c'.toJS;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-6, -48);
+    ctx.lineTo(-10, -26);
+    ctx.lineTo(-4, -10);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.52)'.toJS;
+    for (final List<double> p in const [[-4.0, -70.0, 8.0], [5.0, -82.0, 10.0], [-2.0, -96.0, 7.0]]) {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], p[2], 0, 2 * pi);
+      ctx.fill();
+    }
     // Glowing lava mouth rim!
     ctx.fillStyle = '#ff9824'.toJS;
+    ctx.strokeStyle = '#1a0a0d'.toJS;
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
     ctx.ellipse(0, -56, 17, 6, 0, 0, 2 * pi);
     ctx.fill();
@@ -3769,12 +5524,41 @@ class WorldGenerator {
     _drawArcticLighthouse(ctx, lightX, _sampleHeight(heights, lightX, step) + 8.0);
 
     // GIMMICK 3: Igloo Village + Cheerful Snowmen + Snowy Pine Forest + Ice Crystals!
-    final double iglooX = w * 0.54;
+    final double iglooX = w * 0.52;
     _drawIgloo(ctx, iglooX, _sampleHeight(heights, iglooX, step) + 6, 1.35);
-    _drawIgloo(ctx, iglooX + 92, _sampleHeight(heights, iglooX + 92, step) + 6, 0.85);
+    _drawIgloo(ctx, iglooX + 128, _sampleHeight(heights, iglooX + 128, step) + 6, 0.95);
 
     _drawSnowman(ctx, w * 0.15, _sampleHeight(heights, w * 0.15, step) + 2, 1.05);
     _drawSnowman(ctx, w * 0.66, _sampleHeight(heights, w * 0.66, step) + 2, 0.95);
+    // Glacier Easter Eggs: "MELT = BAD" sign + frozen fish + ice-block cover stacks!
+    _drawGlacierSetpieces(ctx, heights, step, w, rng);
+    _drawCrateStack(ctx, w * (0.28 + rng.nextDouble() * 0.04), _sampleHeight(heights, w * 0.30, step), rng, style: 'ice');
+    _drawCrateStack(ctx, w * (0.71 + rng.nextDouble() * 0.04), _sampleHeight(heights, w * 0.72, step), rng, style: 'ice');
+    _drawEasterEggSign(
+      ctx,
+      w * 0.19,
+      _sampleHeight(heights, w * 0.19, step) + 2,
+      'MELT = BAD',
+      tilt: 0.06,
+      bg: '#e0f2fe',
+      border: '#0c4a6e',
+      textColor: '#0369a1',
+    );
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.strokeStyle = '#e0f2fe'.toJS;
+    ctx.lineWidth = 2.0;
+    final double fx = w * 0.45;
+    final double fy = h * 0.82;
+    ctx.beginPath();
+    ctx.moveTo(fx - 18, fy);
+    ctx.lineTo(fx + 16, fy);
+    for (final double rx in const [-10.0, -2.0, 6.0]) {
+      ctx.moveTo(fx + rx, fy - 7);
+      ctx.lineTo(fx + rx, fy + 7);
+    }
+    ctx.stroke();
+    ctx.restore();
 
     for (final double frac in const [0.08, 0.21, 0.44, 0.88, 0.94]) {
       final double tx = w * frac;
@@ -4350,12 +6134,15 @@ class WorldGenerator {
     ctx.fill();
     ctx.stroke();
 
-    // Hollow entrance tunnel arch!
-    ctx.globalCompositeOperation = 'destination-out';
+    // Shaded entrance tunnel arch (visual depth, no cramped <44px cutout trap)!
+    ctx.fillStyle = '#0f294a'.toJS;
     ctx.beginPath();
     ctx.arc(14 * s, 0, 15 * s, pi, 2 * pi);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#1d4d80'.toJS;
+    ctx.lineWidth = 2.2 * s;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -4440,13 +6227,13 @@ class WorldGenerator {
     _drawLicoriceAllsortsStack(
         ctx, licoriceX, _sampleHeight(heights, licoriceX, step) + 8.0);
 
-    // Giant glossy Gummy Bears in 4 fruity flavors!
-    _drawGummyBear(ctx, w * 0.18, _sampleHeight(heights, w * 0.18, step) + 4.0,
-        '#ff5277', '#b8143a', 1.05, 0.08);
-    _drawGummyBear(ctx, w * 0.50, _sampleHeight(heights, w * 0.50, step) + 4.0,
-        '#68f27c', '#1c9636', 1.12, -0.06);
-    _drawGummyBear(ctx, w * 0.82, _sampleHeight(heights, w * 0.82, step) + 4.0,
-        '#ffe047', '#cc8800', 1.05, -0.10);
+    // Swedish Lösgodis Variety: Dammsugare, Pastel Foam Cars, Hallon/Lakrits-båtar,
+    // Two-Tone Sour Skulls, Polkagris, Lakritssnurra & Kanelbulle!
+    _drawSwedishCandyPiece(ctx, w * 0.18, _sampleHeight(heights, w * 0.18, step) + 2.0, 0); // Dammsugare
+    _drawSwedishCandyPiece(ctx, w * 0.50, _sampleHeight(heights, w * 0.50, step) + 2.0, 1); // Pastel Foam Cars
+    _drawSwedishCandyPiece(ctx, w * 0.82, _sampleHeight(heights, w * 0.82, step) + 2.0, 2); // Two-Tone Sour Skull
+    _drawSwedishCandyPiece(ctx, w * 0.30, _sampleHeight(heights, w * 0.30, step) + 2.0, 3); // Hallon/Lakrits-båtar
+    _drawSwedishCandyPiece(ctx, w * 0.68, _sampleHeight(heights, w * 0.68, step) + 2.0, 4); // Lakritssnurra
 
     // GIMMICK 2: Arched Red-and-White Candy Cane Bridge spanning the center valley!
     _drawCandyCaneBridge(ctx, w * 0.50, h * 0.56, 260.0);
@@ -4465,15 +6252,15 @@ class WorldGenerator {
       _drawFrostedDonut(ctx, dx, dy, donuts[i][2], donuts[i][3], glazes[i]);
     }
 
-    // Floating twisted-wrapper hard candy bonbons in mid-air!
+    // Floating twisted-wrapper hard candy bonbons in mid-air (>=48px above girders)!
     _drawWrappedBonbonCandy(
-        ctx, w * 0.28, h * 0.35, '#ff62b0', '#fff0fa', 1.05, -0.08);
+        ctx, w * 0.28, h * 0.29, '#ff62b0', '#fff0fa', 1.05, -0.08);
     _drawWrappedBonbonCandy(
         ctx, w * 0.50, h * 0.16, '#4be6ff', '#fff9d2', 1.10, 0.0);
     _drawWrappedBonbonCandy(
-        ctx, w * 0.73, h * 0.35, '#b26bff', '#ffe866', 1.05, 0.08);
+        ctx, w * 0.73, h * 0.29, '#b26bff', '#ffe866', 1.05, 0.08);
 
-    // Giant swirled lollipops & candy corn peaks along the hills!
+    // Mixed Swedish Lösgodis & Polkagris along the hills (randomized per seed)!
     for (int i = 0; i < 6; i++) {
       final double lx = w * (0.06 + i * 0.168 + rng.nextDouble() * 0.015);
       if ((lx - gHouseX).abs() < 80 ||
@@ -4484,10 +6271,15 @@ class WorldGenerator {
         continue;
       }
       final double ly = _sampleHeight(heights, lx, step);
-      if (i.isOdd) {
+      final int kind = (i + rng.nextInt(5)) % 8;
+      if (kind == 5) {
+        _drawLollipop(ctx, lx, ly, i.isEven ? '#ff5488' : '#4be6ff', 1.05);
+      } else if (kind == 6) {
+        _drawGummyBear(ctx, lx, ly + 2.0, '#68f27c', '#1c9636', 0.95, 0.0);
+      } else if (kind == 7) {
         _drawCandyCornCluster(ctx, lx, ly + 4.0);
       } else {
-        _drawLollipop(ctx, lx, ly, i % 4 == 0 ? '#ff5488' : '#4be6ff', 1.05);
+        _drawSwedishCandyPiece(ctx, lx, ly + 2.0, kind);
       }
     }
 
@@ -4532,6 +6324,33 @@ class WorldGenerator {
       thickness: 26,
       style: _BedrockStyle.peppermintSteel,
     );
+    // Candy Easter Eggs: "DENTIST CLOSED" sign + Excalibur toothbrush + gift-box stacks!
+    _drawCandySetpieces(ctx, heights, step, w, rng);
+    _drawCrateStack(ctx, w * (0.18 + rng.nextDouble() * 0.04), _sampleHeight(heights, w * 0.20, step), rng, style: 'gift');
+    _drawCrateStack(ctx, w * (0.81 + rng.nextDouble() * 0.04), _sampleHeight(heights, w * 0.82, step), rng, style: 'gift');
+    _drawEasterEggSign(
+      ctx,
+      gHouseX + 68,
+      _sampleHeight(heights, gHouseX + 68, step) + 2,
+      'DENTIST CLOSED',
+      tilt: -0.05,
+      bg: '#fce7f3',
+      border: '#831843',
+      textColor: '#9d174d',
+    );
+    ctx.save();
+    final double tbX = w * 0.86;
+    final double tbY = _sampleHeight(heights, tbX, step);
+    ctx.translate(tbX, tbY);
+    ctx.rotate(0.18);
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.strokeStyle = '#713f12'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(-3, -36, 6, 38);
+    ctx.strokeRect(-3, -36, 6, 38);
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.fillRect(3, -36, 9, 8);
+    ctx.restore();
   }
 
   static void _drawGingerbreadHouse(
@@ -5066,6 +6885,133 @@ class WorldGenerator {
   // =========================================================================
   // 6. LUNAR BASE (Open Saturn V Crater + 4 Diggable Corners + Mineshaft!)
   // =========================================================================
+  /// Draws iconic Swedish lösgodis pieces (Dammsugare, Foam Cars, Sour Skull,
+  /// Hallon/Lakrits-båtar, Lakritssnurra, Polkagris, Kanelbulle).
+  static void _drawSwedishCandyPiece(
+    CanvasRenderingContext2D ctx,
+    double x,
+    double groundY,
+    int kind,
+  ) {
+    ctx.save();
+    ctx.translate(x, groundY);
+    switch (kind % 5) {
+      case 0:
+        // Dammsugare (Punschrulle): shaded green marzipan roll + dark chocolate ends + sugar highlight!
+        final CanvasGradient marzipan = ctx.createLinearGradient(0, -26, 0, 0);
+        marzipan.addColorStop(0.0, '#86efac');
+        marzipan.addColorStop(0.55, '#4ade80');
+        marzipan.addColorStop(1.0, '#16a34a');
+        ctx.fillStyle = marzipan;
+        ctx.strokeStyle = '#14532d'.toJS;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.roundRect(-28, -26, 56, 26, 10.0.toJS);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#3b1c0a'.toJS;
+        ctx.fillRect(-28, -26, 12, 26);
+        ctx.fillRect(16, -26, 12, 26);
+        ctx.strokeRect(-28, -26, 56, 26);
+        // Glossy sugar highlight & chocolate drizzle.
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'.toJS;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-12, -21);
+        ctx.lineTo(12, -21);
+        ctx.stroke();
+        break;
+      case 1:
+        // Pastel Swedish Marshmallow Cars (pink, mint, white) with wheel arches & windows!
+        final List<(double, String)> cars = [
+          (-18.0, '#f9a8d4'),
+          (18.0, '#86efac'),
+          (0.0, '#f8fafc'),
+        ];
+        for (int i = 0; i < cars.length; i++) {
+          final double cx = cars[i].$1;
+          final double cy = i == 2 ? -22.0 : -8.0;
+          ctx.fillStyle = cars[i].$2.toJS;
+          ctx.strokeStyle = '#64748b'.toJS;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.roundRect(cx - 16, cy - 10, 32, 14, 6.0.toJS);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx - 2, cy - 10, 8, pi, 0);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'.toJS;
+          ctx.beginPath();
+          ctx.arc(cx - 8, cy + 3, 4.0, 0, pi * 2.0);
+          ctx.arc(cx + 8, cy + 3, 4.0, 0, pi * 2.0);
+          ctx.fill();
+        }
+        break;
+      case 2:
+        // Two-Tone Sour Candy Skull (pink & black) with hollow teeth & sugar crystals!
+        ctx.fillStyle = '#ec4899'.toJS;
+        ctx.strokeStyle = '#18181b'.toJS;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, -24, 20, 0, pi * 2.0);
+        ctx.fill();
+        ctx.fillStyle = '#18181b'.toJS;
+        ctx.beginPath();
+        ctx.arc(0, -24, 20, -pi * 0.5, pi * 0.5);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, -24, 20, 0, pi * 2.0);
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a'.toJS;
+        ctx.beginPath();
+        ctx.arc(-7, -26, 4.2, 0, pi * 2.0);
+        ctx.arc(7, -26, 4.2, 0, pi * 2.0);
+        ctx.fill();
+        ctx.fillRect(-5, -15, 2.5, 4);
+        ctx.fillRect(-1, -15, 2.5, 4);
+        ctx.fillRect(3, -15, 2.5, 4);
+        break;
+      case 3:
+        // Hallonbåt & Lakritsbåt with boat hull shading & sugar sparkles!
+        for (final (double bx, String col) in [(-16.0, '#ef4444'), (16.0, '#18181b')]) {
+          ctx.fillStyle = col.toJS;
+          ctx.strokeStyle = '#450a0a'.toJS;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(bx - 18, -14);
+          ctx.lineTo(bx + 18, -14);
+          ctx.lineTo(bx + 11, 0);
+          ctx.lineTo(bx - 11, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'.toJS;
+          ctx.fillRect(bx - 12, -11, 24, 3);
+        }
+        break;
+      default:
+        // Lakritssnurra (coiled black licorice wheel with multi-turn spiral)!
+        ctx.fillStyle = '#18181b'.toJS;
+        ctx.strokeStyle = '#09090b'.toJS;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, -20, 20, 0, pi * 2.0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#52525b'.toJS;
+        ctx.lineWidth = 2.0;
+        for (final double r in const [14.0, 8.0]) {
+          ctx.beginPath();
+          ctx.arc(0, -20, r, 0, pi * 1.7);
+          ctx.stroke();
+        }
+        break;
+    }
+    ctx.restore();
+  }
+
   static void _generateLunar(
     CanvasRenderingContext2D ctx,
     CanvasRenderingContext2D bCtx,
@@ -5160,7 +7106,7 @@ class WorldGenerator {
     final double mineFloorY = h * 0.84;
     final double mineTopY = h * 0.70;
     final double chamberLeft = w * 0.12;
-    final double chamberRight = w * 0.42;
+    final double chamberRight = w * 0.33;
 
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
@@ -5210,8 +7156,8 @@ class WorldGenerator {
 
     // Space Easter Eggs: Buried UFO + Realistic Alien inside the mineshaft,
     // plus sealed Moon Lander & Monolith in the right-hand vaults!
-    _drawBuriedUfo(ctx, w * 0.29, mineFloorY - 20.0);
-    _drawLunarAlien(ctx, w * 0.365, mineFloorY - 2.0);
+    _drawBuriedUfo(ctx, w * 0.22, mineFloorY - 20.0);
+    _drawLunarAlien(ctx, w * 0.295, mineFloorY - 2.0);
     _drawLunarLander(ctx, landerVaultX, landerVaultY + 36.0);
     _drawSpaceMonolith(ctx, monolithVaultX, monolithVaultY + 38.0);
     _drawMoonOreCrystals(ctx, chamberLeft + 26.0, mineFloorY, '#38bdf8');
@@ -5232,6 +7178,43 @@ class WorldGenerator {
 
     final double roverX = w * 0.62;
     _drawMoonRover(ctx, roverX, _sampleHeight(heights, roverX, step) + 2);
+    // Lunar Easter Eggs: "NO PARKING" ticket + "HOLE IN 1" flag + Swiss cheese + surface craters!
+    _drawLunarSetpieces(ctx, heights, step, w, rng);
+    for (int i = 0; i < 3; i++) {
+      final double cx = w * (0.44 + i * 0.16 + (rng.nextDouble() - 0.5) * 0.04);
+      _carveTerrainCrater(ctx, cx, _sampleHeight(heights, cx, step), 38.0 + rng.nextDouble() * 20.0, 22.0);
+    }
+    _drawCrateStack(ctx, w * (0.55 + rng.nextDouble() * 0.03), _sampleHeight(heights, w * 0.56, step), rng, style: 'stone');
+    _drawEasterEggSign(
+      ctx,
+      roverX + 34,
+      _sampleHeight(heights, roverX + 34, step) + 2,
+      'NO PARKING',
+      tilt: 0.08,
+      bg: '#fef08a',
+      border: '#713f12',
+      textColor: '#854d0e',
+    );
+    _drawEasterEggSign(
+      ctx,
+      w * 0.85,
+      _sampleHeight(heights, w * 0.85, step) + 2,
+      'HOLE IN 1',
+      tilt: -0.04,
+      bg: '#dcfce7',
+      border: '#14532d',
+      textColor: '#166534',
+    );
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.58, h * 0.83);
+    ctx.lineTo(w * 0.58 + 26, h * 0.83 - 10);
+    ctx.lineTo(w * 0.58 + 26, h * 0.83 + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
     _drawSatelliteDish(
         ctx, w * 0.115, _sampleHeight(heights, w * 0.115, step) + 2);
@@ -6365,18 +8348,18 @@ class WorldGenerator {
     ];
     final double leftFortX = w * (0.14 + rng.nextDouble() * 0.03);
     final double leftBaseY = _sampleHeight(heights, leftFortX, step) + 10.0;
-    _drawAlphabetBlock(ctx, leftFortX - 46, leftBaseY - 86, 88,
+    _drawAlphabetBlock(ctx, leftFortX - 42, leftBaseY - 86, 88,
         blockLetters[0], blockTrimColors[0]);
-    _drawAlphabetBlock(ctx, leftFortX + 46, leftBaseY - 86, 88,
+    _drawAlphabetBlock(ctx, leftFortX + 42, leftBaseY - 86, 88,
         blockLetters[1], blockTrimColors[1]);
     _drawAlphabetBlock(ctx, leftFortX, leftBaseY - 174, 88,
         blockLetters[2], blockTrimColors[2]);
 
     final double rightFortX = w * (0.84 + rng.nextDouble() * 0.03);
     final double rightBaseY = _sampleHeight(heights, rightFortX, step) + 10.0;
-    _drawAlphabetBlock(ctx, rightFortX - 46, rightBaseY - 86, 88,
+    _drawAlphabetBlock(ctx, rightFortX - 42, rightBaseY - 86, 88,
         blockLetters[3], blockTrimColors[3]);
-    _drawAlphabetBlock(ctx, rightFortX + 46, rightBaseY - 86, 88,
+    _drawAlphabetBlock(ctx, rightFortX + 42, rightBaseY - 86, 88,
         blockLetters[4], blockTrimColors[4]);
     _drawAlphabetBlock(ctx, rightFortX, rightBaseY - 174, 88,
         blockLetters[5], blockTrimColors[5]);
@@ -6398,8 +8381,40 @@ class WorldGenerator {
     _drawWoodenToyTrain(ctx, trainX, trainY);
 
     // 4. Giant Retro Tin Wind-Up Robot & Rainbow Ring-Stacker Props!
-    final double robotX = w * 0.23;
+    final double robotX = w * 0.245;
     _drawTinWindUpRobot(ctx, robotX, _sampleHeight(heights, robotX, step) + 8.0);
+    // Toyland Easter Eggs: "WET PAINT!" + paint puddle + "STEP ON BRICK = OUCH" + gift-box cover stacks!
+    _drawToylandSetpieces(ctx, heights, step, w, rng);
+    _drawCrateStack(ctx, w * (0.19 + rng.nextDouble() * 0.03), _sampleHeight(heights, w * 0.20, step), rng, style: 'gift', maxCols: 3);
+    _drawCrateStack(ctx, w * (0.79 + rng.nextDouble() * 0.03), _sampleHeight(heights, w * 0.80, step), rng, style: 'gift', maxCols: 3);
+    ctx.save();
+    final double paintX = w * 0.39;
+    final double paintY = _sampleHeight(heights, paintX, step);
+    ctx.fillStyle = '#3b82f6'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(paintX + 18, paintY + 2, 22, 5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.restore();
+    _drawEasterEggSign(
+      ctx,
+      paintX,
+      paintY + 2,
+      'WET PAINT!',
+      tilt: -0.06,
+      bg: '#dbeafe',
+      border: '#1e3a8a',
+      textColor: '#1d4ed8',
+    );
+    _drawEasterEggSign(
+      ctx,
+      w * 0.62,
+      _sampleHeight(heights, w * 0.62, step) + 2,
+      'STEP ON BRICK = OUCH',
+      tilt: 0.05,
+      bg: '#fee2e2',
+      border: '#7f1d1d',
+      textColor: '#991b1b',
+    );
 
     final double stackerX = w * 0.76;
     _drawRingStackerToy(
@@ -7161,11 +9176,12 @@ class WorldGenerator {
       h: 28,
       style: _BedrockStyle.mayanGold,
     );
-    // 6. Ancient gold-trimmed temple vault arch shielding the deep central chamber!
+    // 6. Ancient gold-trimmed temple vault arch below the central pyramid chamber!
+    _drawJungleSetpieces(ctx, heights, step, w, rng);
     _drawBedrockArchVault(
       bCtx,
       cx: centerTempleX,
-      y: h * 0.77,
+      y: _sampleHeight(heights, centerTempleX, step) + 115.0,
       span: 188,
       thickness: 26,
       style: _BedrockStyle.mayanGold,
@@ -7200,6 +9216,15 @@ class WorldGenerator {
     ctx.lineWidth = 3.2;
     ctx.fillRect(cx - 22, baseY - totalH - 26, 44, 26);
     ctx.strokeRect(cx - 22, baseY - totalH - 26, 44, 26);
+    // Jungle Easter Egg: winking Mayan smiley glyph on the idol!
+    ctx.fillStyle = '#4a3208'.toJS;
+    ctx.beginPath();
+    ctx.arc(cx - 7, baseY - totalH - 16, 2.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillRect(cx + 4, baseY - totalH - 17, 6, 2.2);
+    ctx.beginPath();
+    ctx.arc(cx, baseY - totalH - 12, 6, 0.1 * pi, 0.9 * pi);
+    ctx.stroke();
 
     // Hollow inner temple chamber at ground level!
     ctx.globalCompositeOperation = 'destination-out';
@@ -7209,6 +9234,16 @@ class WorldGenerator {
     ctx.lineTo(cx - 30, baseY + 4);
     ctx.closePath();
     ctx.fill();
+    // Jungle Easter Egg: Golden Banana resting on stone pedestal inside chamber!
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#78716c'.toJS;
+    ctx.fillRect(cx - 10, baseY - 12, 20, 12);
+    ctx.strokeStyle = '#facc15'.toJS;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, baseY - 20, 9, 0.2 * pi, 0.9 * pi);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -8248,6 +10283,17 @@ class WorldGenerator {
       );
       ctx.stroke();
     }
+    // Side kelp leaf blades & tiny rising bubbles!
+    ctx.fillStyle = color.toJS;
+    ctx.strokeStyle = outlineColor.toJS;
+    ctx.lineWidth = 1.6;
+    for (final double t in const [0.35, 0.65]) {
+      final double ly = baseY - height * t;
+      ctx.beginPath();
+      ctx.ellipse(x + (t < 0.5 ? -8 : 8), ly, 8, 3.5, t < 0.5 ? -0.4 : 0.4, 0, 2 * pi);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -9138,6 +11184,38 @@ class WorldGenerator {
 
     _drawCoralCluster(tCtx, wf * 0.73, ledgeSurfaceY(2, wf * 0.73), '#ffd166', '#5c3c08', 0.90, brainCoral: true);
     _drawCoralCluster(tCtx, wf * 0.81, ledgeSurfaceY(2, wf * 0.81), '#3ee8b5', '#0a4d3a', 0.92);
+    // Ocean Easter Eggs: sunken "NO FISHING" sign + yellow toy submarine + message bottle!
+    _drawOceanSetpieces(tCtx, lowerSurfaceY, wf);
+    _drawEasterEggSign(
+      tCtx,
+      wf * 0.34,
+      lowerSurfaceY(wf * 0.34) + 2,
+      'NO FISHING',
+      tilt: -0.10,
+      bg: '#bae6fd',
+      border: '#0c4a6e',
+      textColor: '#0369a1',
+    );
+    tCtx.save();
+    final double subX = wf * 0.64;
+    final double subY = lowerSurfaceY(subX) - 6;
+    tCtx.translate(subX, subY);
+    tCtx.rotate(0.22);
+    tCtx.fillStyle = '#facc15'.toJS;
+    tCtx.strokeStyle = '#713f12'.toJS;
+    tCtx.lineWidth = 2.0;
+    tCtx.beginPath();
+    tCtx.ellipse(0, 0, 18, 9, 0, 0, pi * 2.0);
+    tCtx.fill();
+    tCtx.stroke();
+    tCtx.fillRect(-4, -15, 8, 7);
+    tCtx.strokeRect(-4, -15, 8, 7);
+    tCtx.fillStyle = '#38bdf8'.toJS;
+    tCtx.beginPath();
+    tCtx.arc(-5, 0, 3, 0, pi * 2.0);
+    tCtx.arc(5, 0, 3, 0, pi * 2.0);
+    tCtx.fill();
+    tCtx.restore();
   }
 
   static void _drawPreviewOcean(CanvasRenderingContext2D ctx, double w, double h) {
@@ -9185,7 +11263,10 @@ class WorldGenerator {
     ctx.translate(x, baseY);
     final double wBot = height * 0.24;
     final double wTop = height * 0.14;
-    ctx.fillStyle = '#e6bd70'.toJS;
+    final CanvasGradient sandstone = ctx.createLinearGradient(-wBot * 0.5, 0, wBot * 0.5, 0);
+    sandstone.addColorStop(0.0, '#f3d08a');
+    sandstone.addColorStop(1.0, '#c69348');
+    ctx.fillStyle = sandstone;
     ctx.strokeStyle = '#522c0c'.toJS;
     ctx.lineWidth = 3.2;
     ctx.beginPath();
@@ -9194,6 +11275,16 @@ class WorldGenerator {
     ctx.lineTo(0, -height);
     ctx.lineTo(wTop * 0.5, -height * 0.84);
     ctx.lineTo(wBot * 0.5, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gleaming golden pyramidion cap!
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-wTop * 0.5, -height * 0.84);
+    ctx.lineTo(0, -height);
+    ctx.lineTo(wTop * 0.5, -height * 0.84);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -10038,6 +12129,31 @@ class WorldGenerator {
       tCtx.restore();
     }
 
+    // Desert Easter Eggs: "OASIS 999 KM ->" sign + hieroglyphs + wind-carved craters & stone crates!
+    _drawDesertSetpieces(tCtx, heights, step, w, rng);
+    _carveTerrainCrater(tCtx, wf * (0.29 + rng.nextDouble() * 0.05), _sampleHeight(heights, wf * 0.31, step), 46.0, 24.0);
+    _drawCrateStack(tCtx, wf * (0.62 + rng.nextDouble() * 0.03), _sampleHeight(heights, wf * 0.63, step), rng, style: 'stone');
+    _drawEasterEggSign(
+      tCtx,
+      wf * 0.36,
+      _sampleHeight(heights, wf * 0.36, step) + 2,
+      'OASIS 999 KM ->',
+      tilt: -0.06,
+    );
+    tCtx.save();
+    tCtx.globalCompositeOperation = 'source-atop';
+    tCtx.strokeStyle = '#fde68a'.toJS;
+    tCtx.lineWidth = 1.8;
+    final double hY = hf * 0.80;
+    tCtx.beginPath();
+    tCtx.arc(wf * 0.14, hY, 5, 0, pi * 2.0);
+    tCtx.moveTo(wf * 0.14, hY + 5);
+    tCtx.lineTo(wf * 0.14, hY + 18);
+    tCtx.moveTo(wf * 0.14, hY + 10);
+    tCtx.lineTo(wf * 0.14 + 14, hY + 6);
+    tCtx.stroke();
+    tCtx.restore();
+
     // Sandstone Tomb Bedrock Foundations!
     _drawBedrockBlock(
       bCtx,
@@ -10093,6 +12209,12 @@ class WorldGenerator {
       ctx.lineWidth = 2.4;
       ctx.fillRect(x - 4, y - 34, 8, 38);
       ctx.strokeRect(x - 4, y - 34, 8, 38);
+      // Nail heads on each fence post!
+      ctx.fillStyle = '#475569'.toJS;
+      ctx.beginPath();
+      ctx.arc(x, y - 26, 1.5, 0, 2 * pi);
+      ctx.arc(x, y - 14, 1.5, 0, 2 * pi);
+      ctx.fill();
     }
     for (final double railOff in [-26.0, -14.0]) {
       ctx.beginPath();
@@ -11061,7 +13183,33 @@ class WorldGenerator {
       1.05,
     );
 
-    // Grazing Holstein Dairy Cows across the rolling farm pastures!
+    // Grazing Holstein Dairy Cows + Farm Easter Eggs ("FREE EGGS" & peeking mud-pit pig) + hay stacks!
+    _drawFarmSetpieces(tCtx, heights, step, wf, rng);
+    _drawCrateStack(tCtx, wf * (0.42 + rng.nextDouble() * 0.03), _sampleHeight(heights, wf * 0.43, step), rng, style: 'hay', maxCols: 3);
+    _drawCrateStack(tCtx, wf * (0.58 + rng.nextDouble() * 0.03), _sampleHeight(heights, wf * 0.59, step), rng, style: 'wood');
+    _drawEasterEggSign(
+      tCtx,
+      wf * 0.37,
+      _sampleHeight(heights, wf * 0.37, step) + 2,
+      'FREE EGGS',
+      tilt: 0.05,
+    );
+    tCtx.save();
+    final double pigX = wf * 0.50;
+    final double pigY = _sampleHeight(heights, pigX, step) + 2;
+    tCtx.fillStyle = '#f9a8d4'.toJS;
+    tCtx.strokeStyle = '#831843'.toJS;
+    tCtx.lineWidth = 1.8;
+    tCtx.beginPath();
+    tCtx.arc(pigX, pigY - 4, 10, pi, 0);
+    tCtx.closePath();
+    tCtx.fill();
+    tCtx.stroke();
+    tCtx.fillStyle = '#f472b6'.toJS;
+    tCtx.beginPath();
+    tCtx.ellipse(pigX, pigY - 2, 5, 3.2, 0, 0, pi * 2.0);
+    tCtx.fill();
+    tCtx.restore();
     _drawFarmCow(
       tCtx,
       wf * 0.132,
@@ -12919,7 +15067,7 @@ class WorldGenerator {
     final double tunnelRight = wf * 0.985;
     const double shaftW = 138.0; // +50% wider (was 92.0) for roomy vertical traversal
     const double shaftHalfW = shaftW * 0.5;
-    final List<double> upperShafts = [wf * 0.22, wf * 0.46, wf * 0.70, wf * 0.945];
+    final List<double> upperShafts = [wf * 0.205, wf * 0.46, wf * 0.68, wf * 0.945];
     final List<double> deepShafts = [wf * 0.14, wf * 0.35, wf * 0.58, wf * 0.83];
 
     tCtx.save();
@@ -13010,10 +15158,10 @@ class WorldGenerator {
       tCtx.fillStyle = '#32c759'.toJS;
       tCtx.strokeStyle = '#124f24'.toJS;
       tCtx.lineWidth = 3.5;
-      tCtx.fillRect(tunnelLeft - 24.0, floorY - 94.0, 26.0, 86.0);
-      tCtx.strokeRect(tunnelLeft - 24.0, floorY - 94.0, 26.0, 86.0);
-      tCtx.fillRect(tunnelRight - 2.0, floorY - 94.0, 26.0, 86.0);
-      tCtx.strokeRect(tunnelRight - 2.0, floorY - 94.0, 26.0, 86.0);
+      tCtx.fillRect(tunnelLeft - 24.0, floorY - 76.0, 26.0, 68.0);
+      tCtx.strokeRect(tunnelLeft - 24.0, floorY - 76.0, 26.0, 68.0);
+      tCtx.fillRect(tunnelRight - 2.0, floorY - 76.0, 26.0, 68.0);
+      tCtx.strokeRect(tunnelRight - 2.0, floorY - 76.0, 26.0, 68.0);
 
       // Shallow glowing green sewer runoff stream along top of each floor slab,
       // keeping vertical shaft openings unblocked!
@@ -13090,7 +15238,7 @@ class WorldGenerator {
       };
       for (int p = 0; p < pipeXs.length; p++) {
         final double px = pipeXs[p];
-        final double pipeY = topY + 28.0;
+        final double pipeY = topY + 48.0;
         tCtx.fillStyle = '#8d5b3e'.toJS;
         tCtx.strokeStyle = '#361e12'.toJS;
         tCtx.lineWidth = 2.4;
@@ -13203,6 +15351,30 @@ class WorldGenerator {
 
     // 2003 "Big Rigs: Over the Road Racing" semi-truck parked on the wide right street!
     _drawBigRigsTruck(tCtx, wf * 0.922, streetY, 1.04, facingLeft: true);
+    // City Easter Eggs: fire hydrant + "ZOOBLAST WAS HERE" + street & sewer crate/barrel barricades!
+    _drawCitySetpieces(tCtx, wf, hf, streetY);
+    _drawCrateStack(tCtx, wf * (0.37 + rng.nextDouble() * 0.03), streetY, rng, style: 'hazard');
+    _drawCrateStack(tCtx, wf * (0.61 + rng.nextDouble() * 0.03), streetY, rng, style: 'wood');
+    tCtx.save();
+    tCtx.fillStyle = '#ef4444'.toJS;
+    tCtx.strokeStyle = '#450a0a'.toJS;
+    tCtx.lineWidth = 2.0;
+    tCtx.fillRect(wf * 0.82 - 7, streetY - 22, 14, 22);
+    tCtx.strokeRect(wf * 0.82 - 7, streetY - 22, 14, 22);
+    tCtx.fillStyle = '#facc15'.toJS;
+    tCtx.font = 'bold 11px sans-serif';
+    tCtx.fillText('ZOOBLAST WAS HERE', wf * 0.52, sewerLevels[1][1] - 42);
+    tCtx.restore();
+    _drawEasterEggSign(
+      tCtx,
+      wf * 0.79,
+      streetY + 2,
+      'DOGS ONLY',
+      tilt: 0.04,
+      bg: '#fee2e2',
+      border: '#7f1d1d',
+      textColor: '#991b1b',
+    );
 
     // 5. Giant Miami-Style "Zooblast" Sunglass-Shark Rooftop Billboard + Skybridge!
     _drawFloatingCartoonIsland(
@@ -13224,9 +15396,9 @@ class WorldGenerator {
     // street floor, inter-level sewer slabs & deep foundation!
     _drawBedrockGirder(
       bCtx,
-      x: wf * 0.30,
-      y: hf * 0.168,
-      w: 360,
+      x: wf * 0.418,
+      y: hf * 0.184,
+      w: 174,
       h: 26,
       style: _BedrockStyle.subwayConcrete,
     );

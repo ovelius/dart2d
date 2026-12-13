@@ -818,6 +818,18 @@ class WormWorld extends World {
         return SpaceRockSprite(w, startX, startY, variant: 1);
       },
     ],
+    WorldThemeId.city: [
+      (WormWorld w) {
+        // Patrol along the Sewer Level 2 floor (hf * 0.725).
+        final double startX = w.byteWorld.width * 0.45;
+        final double floorY = w.byteWorld.height * 0.725;
+        return SewerCrocSprite(
+          w,
+          startX,
+          floorY - SewerCrocSprite.CROC_HEIGHT + 2.0,
+        );
+      },
+    ],
   };
 
   void _ensureThemeEntities(ParsedGeneratedMap? activeMap) {

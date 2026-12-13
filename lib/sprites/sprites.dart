@@ -8,6 +8,7 @@ export 'powerup.dart';
 export 'mods.dart';
 export 'mummy_sprite.dart';
 export 'rope.dart';
+export 'sewer_croc_sprite.dart';
 export 'space_rock_sprite.dart';
 export 'sprite.dart';
 export 'sprite_index.dart';

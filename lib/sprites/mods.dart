@@ -28,6 +28,7 @@ enum Mod {
   DROWNING("Water"),
   LAVA("Lava"),
   MUMMY("Pharaoh's Mummy"),
+  SEWER_CROC("Sewer Crocodile"),
   UNKNOWN("Unknown");
 
   /// Human-readable display name for this weapon or hazard.
@@ -168,6 +169,9 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killed woke the Pharaoh's Mummy!",
     (killed, killer) => "$killed got wrapped up by the Pharaoh's Mummy!",
   ],
+  Mod.SEWER_CROC: [
+    (killed, killer) => "$killed got chomped by the Sewer Crocodile!",
+  ],
   Mod.UNKNOWN: [
     (killed, killer) => "$killed went poof thanks to $killer!",
     (killed, killer) => "$killed met a cartoon end courtesy of $killer!",
@@ -195,6 +199,7 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.DROWNING: (p) => _drowningSelfMessages[_modRandom.nextInt(_drowningSelfMessages.length)](p),
   Mod.LAVA: (p) => _lavaSelfMessages[_modRandom.nextInt(_lavaSelfMessages.length)](p),
   Mod.MUMMY: (p) => "$p disturbed the Pharaoh's tomb and got wrapped by the Mummy!",
+  Mod.SEWER_CROC: (p) => "$p became lunch for the City Sewer Crocodile!",
 };
 
 final List<String Function(String player)> _yetiSelfMessages = [
