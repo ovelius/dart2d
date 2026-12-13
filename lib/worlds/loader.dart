@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -362,9 +362,14 @@ class Loader {
     _network.gameState.reset();
     _network.clearDiscoveredGames();
     _completed = false;
+    bufferedByteWorldOps.clear();
+    _pendingSeedLogOps = null;
+    _loadedViaSeedLog = false;
+    _nextClientConnectSendTime = 0.0;
     _activeJoinCommanderId = null;
     _lastClientEnterCommanderId = null;
     _nextClientEnterSendTime = 0.0;
+    _chunkHelper.resetTransferForIndex(ImageIndex.WORLD_IMAGE_INDEX);
   }
 
   void rollbackForMapTieBreak() {

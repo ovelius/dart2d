@@ -9,6 +9,7 @@ import 'package:dart2d/util/util.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:dart2d/worlds/loader.dart';
 import 'package:dart2d/worlds/player_world_selector.dart';
+import 'package:dart2d/worlds/world_util.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:test/test.dart';
 import 'package:web/web.dart';
@@ -1136,6 +1137,100 @@ void main() {
       expect(HudMessages.handlePillTouchDown(100, const Point<double>(10, 10)),
           isFalse);
       expect(HudMessages.isPillDetailsVisible, isFalse);
+    });
+
+    test('Win screen stays open without timer until Continue button is pressed', () async {
+      final WormWorld worldA = await createTestWorld('a');
+      worldA.startAsServer('Alice');
+      worldA.frameDraw(0.2);
+
+      // Declare Alice winner -> match ends.
+      final PlayerInfoProto winnerInfo = worldA.playerSprite!.info;
+      winnerInfo.score = worldA.config().getInt(ConfigParam.MAX_FRAGS);
+      worldA.checkWinner(winnerInfo);
+      expect(worldA.network().getGameState().hasWinner(), isTrue);
+
+      // Advancing for 20+ seconds must NOT auto-exit the win screen.
+      for (int i = 0; i < 25; i++) {
+        worldA.frameDraw(1.0);
+      }
+      expect(worldA.winScreenActive, isTrue);
+      expect(worldA.network().getGameState().hasWinner(), isTrue);
+
+      // Tapping outside Continue button keeps win screen open.
+      worldA.mobileControls.touchDown(50, 10, 10);
+      worldA.mobileControls.touchUp(50);
+      expect(worldA.winScreenActive, isTrue);
+
+      // Tapping Continue button exits win screen and resets to PLAYER_SELECT.
+      final Rectangle<double> btn =
+          winContinueButtonRect(worldA.width().toInt(), worldA.height().toInt());
+      worldA.mobileControls.touchDown(
+        51,
+        (btn.left + btn.width * 0.5).round(),
+        (btn.top + btn.height * 0.5).round(),
+      );
+      worldA.mobileControls.touchUp(51);
+      expect(worldA.winScreenActive, isFalse);
+      expect(worldA.network().getGameState().hasWinner(), isFalse);
+      expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+    });
+
+    test('Multiplayer win screen Continue removes leaving client from commander and returns cleanly to player select', () async {
+      logConnectionData = false;
+      throwIfLoggingUnexpected = false;
+      addTearDown(() => throwIfLoggingUnexpected = true);
+
+      final WormWorld worldA = await createTestWorld('a');
+      final WormWorld worldB = await createTestWorld('b');
+      worldA.startAsServer('Alice');
+      worldB.connectTo('a', 'Bob');
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      expect(worldA.network().gameState.playerInfoByConnectionId('b'), isNotNull);
+
+      // Declare Alice winner -> both worlds enter the win screen.
+      final PlayerInfoProto winnerInfo = worldA.playerSprite!.info;
+      winnerInfo.score = worldA.config().getInt(ConfigParam.MAX_FRAGS);
+      worldA.checkWinner(winnerInfo);
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      expect(worldA.winScreenActive, isTrue);
+      expect(worldB.winScreenActive, isTrue);
+
+      // Client Bob presses Continue first -> leaves cleanly and is removed from Alice's gameState.
+      final Rectangle<double> btnB =
+          winContinueButtonRect(worldB.width().toInt(), worldB.height().toInt());
+      worldB.mobileControls.touchDown(
+        60,
+        (btnB.left + btnB.width * 0.5).round(),
+        (btnB.top + btnB.height * 0.5).round(),
+      );
+      worldB.mobileControls.touchUp(60);
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.1);
+        worldB.frameDraw(0.1);
+      }
+      expect(worldB.winScreenActive, isFalse);
+      expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(worldA.winScreenActive, isTrue);
+      expect(worldA.network().gameState.playerInfoByConnectionId('b'), isNull);
+
+      // Commander Alice presses Continue -> returns cleanly to PLAYER_SELECT.
+      final Rectangle<double> btnA =
+          winContinueButtonRect(worldA.width().toInt(), worldA.height().toInt());
+      worldA.mobileControls.touchDown(
+        61,
+        (btnA.left + btnA.width * 0.5).round(),
+        (btnA.top + btnA.height * 0.5).round(),
+      );
+      worldA.mobileControls.touchUp(61);
+      expect(worldA.winScreenActive, isFalse);
+      expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
     });
   });
 }

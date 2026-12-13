@@ -113,6 +113,18 @@ class Network {
         (ConnectionWrapper connection, StateUpdate stateUpdate) {
       _forwardUpdateToDisconnectedPeers(connection, stateUpdate);
     });
+    _packetListenerBindings.bindHandler(StateUpdate_Update.leaveEndedMatch,
+        (ConnectionWrapper connection, _) {
+      connection.resetHandshakeReceived();
+      final PlayerInfoProto? removed =
+          gameState.removeByConnectionId(world, connection.id);
+      if (removed != null) {
+        gameState.removeOwnedProjectilesForPlayer(world, removed);
+      }
+      if (isCommander()) {
+        gameState.markAsUrgent();
+      }
+    });
 
     _packetListenerBindings.bindHandler(StateUpdate_Update.commanderGameReply,
         (ConnectionWrapper connection, StateUpdate stateUpdate) {

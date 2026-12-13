@@ -44,6 +44,14 @@ class GameStateUpdateHandler {
       _network.removeDiscoveredGame(connection.id);
       return;
     }
+    // While sitting on an ended match's win screen, ignore GameStates from a
+    // different match until the user clicks Continue.
+    if (_network.safeLoaderCompleted() &&
+        _network.gameState.hasWinner() &&
+        newGameState.gameUuid.isNotEmpty &&
+        newGameState.gameUuid != _network.gameState.gameStateProto.gameUuid) {
+      return;
+    }
     if (!_network.matchesTargetGameUuid(newGameState.gameUuid)) {
       return;
     }

@@ -5,6 +5,7 @@ import 'package:dart2d/net/state_updates.pb.dart';
 import 'dart:math';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/config_params.dart';
+import 'package:dart2d/util/death_clip_recorder.dart';
 import 'package:dart2d/util/death_score_reporter.dart';
 import 'package:dart2d/util/emojis.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
@@ -288,6 +289,14 @@ class LocalPlayerSprite extends MovingSprite {
       if (data.extraString.length > 3) {
         _deathScoreText =
             data.extraString[3].isNotEmpty ? data.extraString[3] : null;
+        if (_ownedByThisWorld() && _deathScoreText != null) {
+          final int? parsedScore =
+              DeathClipRecorder.parseScoreFromBanner(_deathScoreText!);
+          if (parsedScore != null) {
+            world.deathClipRecorder.onLocalDeathScore(
+                parsedScore, _deathScoreText!);
+          }
+        }
       }
     }
     if (weaponState != null &&
@@ -1512,6 +1521,10 @@ class LocalPlayerSprite extends MovingSprite {
         _deathScoreText = deathReport?.formatDeathBanner();
         if (deathReport != null) {
           info.recordDeathScore(deathReport.score);
+          if (_ownedByThisWorld()) {
+            world.deathClipRecorder.onLocalDeathScore(
+                deathReport.score, _deathScoreText!);
+          }
         }
         if (_killer != null && _killer != info) {
           _killer!.score++;

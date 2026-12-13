@@ -1,4 +1,4 @@
-﻿library dart2d;
+library dart2d;
 
 import 'package:clock/clock.dart';
 import 'package:dart2d/res/imageindex.dart';
@@ -9,6 +9,7 @@ import 'lib/test_injector.dart';
 import 'lib/test_lib.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:logging/logging.dart' show Logger, Level;
+import 'package:dart2d/worlds/world_util.dart';
 import 'package:dart2d/worlds/worlds.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/util.dart';
@@ -290,11 +291,21 @@ void main() {
       spriteA.health = 0;
       spriteA.takeDamage(1, spriteB, Mod.UNKNOWN);
 
-      // We need to wait for _winTime (10s) to pass.
-      for (int i = 0; i < 50; i++) {
+      // Draw win screen, then press Continue on both worlds.
+      for (int i = 0; i < 4; i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT);
         worldB.frameDraw(KEY_FRAME_DEFAULT);
       }
+      expect(worldA.winScreenActive, isTrue);
+      expect(worldB.winScreenActive, isTrue);
+      final btnA = winContinueButtonRect(worldA.width().toInt(), worldA.height().toInt());
+      worldA.mobileControls.touchDown(
+          90, (btnA.left + btnA.width * 0.5).round(), (btnA.top + btnA.height * 0.5).round());
+      worldA.mobileControls.touchUp(90);
+      final btnB = winContinueButtonRect(worldB.width().toInt(), worldB.height().toInt());
+      worldB.mobileControls.touchDown(
+          91, (btnB.left + btnB.width * 0.5).round(), (btnB.top + btnB.height * 0.5).round());
+      worldB.mobileControls.touchUp(91);
 
       expect(loaderA.currentState(), equals(LoaderState.PLAYER_SELECT));
       expect(loaderB.currentState(), equals(LoaderState.PLAYER_SELECT));

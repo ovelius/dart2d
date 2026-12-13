@@ -143,6 +143,7 @@ enum StateUpdate_Update {
   commanderSwitchFromClosedConnection, 
   suggestSelfCommander, 
   goodbye, 
+  leaveEndedMatch,
   notSet
 }
 
@@ -173,6 +174,7 @@ class StateUpdate extends $pb.GeneratedMessage {
     $core.String? commanderSwitchFromClosedConnection,
     ClientStatusData? suggestSelfCommander,
     $core.String? goodbye,
+    $core.bool? leaveEndedMatch,
   }) {
     final $result = create();
     if (dataReceipt != null) {
@@ -250,6 +252,9 @@ class StateUpdate extends $pb.GeneratedMessage {
     if (goodbye != null) {
       $result.goodbye = goodbye;
     }
+    if (leaveEndedMatch != null) {
+      $result.leaveEndedMatch = leaveEndedMatch;
+    }
     return $result;
   }
   StateUpdate._() : super();
@@ -281,10 +286,11 @@ class StateUpdate extends $pb.GeneratedMessage {
     24 : StateUpdate_Update.commanderSwitchFromClosedConnection,
     25 : StateUpdate_Update.suggestSelfCommander,
     26 : StateUpdate_Update.goodbye,
+    27 : StateUpdate_Update.leaveEndedMatch,
     0 : StateUpdate_Update.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'StateUpdate', package: const $pb.PackageName(_omitMessageNames ? '' : 'dart2d_proto'), createEmptyInstance: create)
-    ..oo(0, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26])
+    ..oo(0, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27])
     ..a<$core.int>(1, _omitFieldNames ? '' : 'dataReceipt', $pb.PbFieldType.O3)
     ..aOS(3, _omitFieldNames ? '' : 'userMessage')
     ..a<$core.int>(4, _omitFieldNames ? '' : 'spriteRemoval', $pb.PbFieldType.O3)
@@ -310,6 +316,7 @@ class StateUpdate extends $pb.GeneratedMessage {
     ..aOS(24, _omitFieldNames ? '' : 'commanderSwitchFromClosedConnection')
     ..aOM<ClientStatusData>(25, _omitFieldNames ? '' : 'suggestSelfCommander', subBuilder: ClientStatusData.create)
     ..aOS(26, _omitFieldNames ? '' : 'goodbye')
+    ..aOB(27, _omitFieldNames ? '' : 'leaveEndedMatch')
     ..hasRequiredFields = false
   ;
 
@@ -605,6 +612,15 @@ class StateUpdate extends $pb.GeneratedMessage {
   $core.bool hasGoodbye() => $_has(24);
   @$pb.TagNumber(26)
   void clearGoodbye() => clearField(26);
+
+  @$pb.TagNumber(27)
+  $core.bool get leaveEndedMatch => $_getBF(25);
+  @$pb.TagNumber(27)
+  set leaveEndedMatch($core.bool v) { $_setBool(25, v); }
+  @$pb.TagNumber(27)
+  $core.bool hasLeaveEndedMatch() => $_has(25);
+  @$pb.TagNumber(27)
+  void clearLeaveEndedMatch() => clearField(27);
 }
 
 class WebRtcNegotiationProto extends $pb.GeneratedMessage {

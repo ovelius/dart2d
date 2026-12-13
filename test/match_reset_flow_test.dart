@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/sprites/sprites.dart';
+import 'package:dart2d/worlds/world_util.dart';
 import 'package:dart2d/worlds/worlds.dart';
 import 'package:test/test.dart';
 
@@ -152,14 +155,28 @@ void main() {
       expect(worldB.network().getGameState().gameStateProto.winnerPlayerId,
           equals('a'));
 
-      // 6. Advance past the 10s win screen timer so both peers reset cleanly.
-      for (int i = 0;
-          i < 260 &&
-              (worldA.loader.currentState() != LoaderState.PLAYER_SELECT ||
-                  worldB.loader.currentState() != LoaderState.PLAYER_SELECT);
-          i++) {
-        _pumpBoth(worldA, worldB, 1, 0.05);
-      }
+      // 6. Verify win screen stays open until both players press Continue.
+      _pumpBoth(worldA, worldB, 5, 0.05);
+      expect(worldA.winScreenActive, isTrue);
+      expect(worldB.winScreenActive, isTrue);
+
+      final Rectangle<double> btnA =
+          winContinueButtonRect(worldA.width().toInt(), worldA.height().toInt());
+      worldA.mobileControls.touchDown(
+        90,
+        (btnA.left + btnA.width * 0.5).round(),
+        (btnA.top + btnA.height * 0.5).round(),
+      );
+      worldA.mobileControls.touchUp(90);
+
+      final Rectangle<double> btnB =
+          winContinueButtonRect(worldB.width().toInt(), worldB.height().toInt());
+      worldB.mobileControls.touchDown(
+        91,
+        (btnB.left + btnB.width * 0.5).round(),
+        (btnB.top + btnB.height * 0.5).round(),
+      );
+      worldB.mobileControls.touchUp(91);
 
       expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT),
           reason: 'Round $round: worldA should reset to PLAYER_SELECT');

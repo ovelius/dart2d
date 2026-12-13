@@ -147,6 +147,13 @@ class WormWorld extends World {
     this.mobileControls.isWeaponSelectorOpen = () =>
         (playerSprite?.weaponState?.changeTime ?? 0.0) > 0.0 &&
         (playerSprite?.drawWeaponHelpers() ?? false);
+    this.mobileControls.listenForTouch((int x, int y) {
+      if (_winScreenActive &&
+          winContinueButtonRect(_width, _height)
+              .containsPoint(Point<double>(x.toDouble(), y.toDouble()))) {
+        continueFromWinScreen();
+      }
+    });
     this._packetListenerBindings.bindHandler(StateUpdate_Update.userMessage,
         (ConnectionWrapper connection, StateUpdate stateUpdate) {
       _handleRemoteUserMessage(connection.id, stateUpdate.userMessage);
@@ -462,10 +469,35 @@ class WormWorld extends World {
 
   bool loaderCompleted() => loader.completed();
 
-  double _winTime = 10.0;
+  bool _winScreenActive = false;
+  bool get winScreenActive => _winScreenActive;
+
+  /// Tears down match state and returns to player select when the user taps
+  /// the Continue button on the win screen.
+  void continueFromWinScreen() {
+    if (!_winScreenActive) {
+      return;
+    }
+    _winScreenActive = false;
+    for (ConnectionWrapper connection
+        in network().safeActiveConnections().values) {
+      connection.sendSingleUpdate(StateUpdate()..leaveEndedMatch = true);
+    }
+    network().peer.clearClosedConnections();
+    spriteIndex.clear();
+    playerSprite = null;
+    byteWorld.reset();
+    _powerupManager.reset();
+    _deathScoreReporter.reset();
+    deathClipRecorder.resetForNewMatch();
+    network().getGameState().reset();
+    network().resetGameConnections();
+    _imageIndex.clearImageLoader(ImageIndex.WORLD_IMAGE_INDEX);
+    loader.resetToPlayerSelect();
+  }
 
   /// Renders the win/scorescreen when a winner exists for an active or joining
-  /// flow, counts down [_winTime], and resets back to player select once done.
+  /// flow, staying on screen until [continueFromWinScreen] is triggered.
   bool _drawWinScreenIfNeeded(double duration) {
     final bool inActiveOrJoiningFlow = playerSprite != null ||
         loader.completed() ||
@@ -479,9 +511,11 @@ class WormWorld extends World {
     // Only hijack the screen if a winner exists and we are actively playing or joining
     // (avoid pulling idle lobby peers in WAITING_FOR_NAME/PLAYER_SELECT into a win screen).
     if (!network().getGameState().hasWinner() || !inActiveOrJoiningFlow) {
+      _winScreenActive = false;
       return false;
     }
 
+    _winScreenActive = true;
     drawWinView(
         _canvas,
         this,
@@ -490,20 +524,6 @@ class WormWorld extends World {
         playerSprite,
         spriteIndex,
         _imageIndex);
-    _winTime -= duration;
-    // After the scorescreen timer expires, tear down match state and return to player select.
-    if (_winTime < 0) {
-      spriteIndex.clear();
-      playerSprite = null;
-      _winTime = 10.0;
-      byteWorld.reset();
-      _powerupManager.reset();
-      _deathScoreReporter.reset();
-      network().getGameState().reset();
-      network().resetGameConnections();
-      _imageIndex.clearImageLoader(ImageIndex.WORLD_IMAGE_INDEX);
-      loader.resetToPlayerSelect();
-    }
     return true;
   }
 
@@ -520,11 +540,15 @@ class WormWorld extends World {
         _gaReporter.reportEvent("join game", "StartType");
       } else if (_drawWinScreenIfNeeded(duration)) {
         // A joiner that received REJECT_ENDED stays in the win screen until reset to player select.
+        _drawFps.timeWithFrames(duration, 1);
+        drawFpsCounters();
         return;
       } else {
         // Tick the loader and decay pre-game HUD messages so they don't flood on join.
         hudMessages.tick(duration);
         loader.loaderTick(duration);
+        _drawFps.timeWithFrames(duration, 1);
+        drawFpsCounters();
       }
       // Don't run the generic game loop.
       return;
@@ -732,6 +756,12 @@ class WormWorld extends World {
         _mobileControls.buttonLocation(MobileControls.WEAPON_SELECT_BUTTON), true);
 
     _canvas.restore();
+
+    if (_network.getGameState().hasWinner()) {
+      deathClipRecorder.showOnMatchEnd();
+    } else {
+      deathClipRecorder.maybeCaptureFrame(duration, _canvas.canvas, qualityTier);
+    }
 
   }
 
@@ -1504,7 +1534,8 @@ class WormWorld extends World {
     _canvas.strokeStyle = 'rgba(0, 0, 0, 0.45)'.toJS;
     _canvas.lineWidth = 2.0;
     _canvas.fillStyle = 'rgba(255, 255, 255, 0.58)'.toJS;
-    final String discreteFps = '${_drawFps.fps().round()} fps';
+    final String discreteFps =
+        '${_width}x${_height} ${_drawFps.fps().round()}fps';
     _canvas.strokeText(discreteFps, 8, 6);
     _canvas.fillText(discreteFps, 8, 6);
     _canvas.restore();
@@ -1565,6 +1596,7 @@ class WormWorld extends World {
   toString() => "World[${_network.peer.id}] commander ${_network.isCommander()}";
 
   final PerformanceGovernor performanceGovernor = PerformanceGovernor();
+  final DeathClipRecorder deathClipRecorder = DeathClipRecorder();
 
   QualityTier get qualityTier => performanceGovernor.tier;
 

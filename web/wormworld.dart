@@ -182,7 +182,7 @@ void init() {
         if (now - lastTouchMillis < 650) {
           return;
         }
-        if (!world.loaderCompleted()) {
+        if (!world.loaderCompleted() || world.winScreenActive) {
           final MouseEvent m = ev as MouseEvent;
           final Point<int> pt = clientCoordsToCanvasPoint(m.clientX, m.clientY);
           final bool wasTouch = controls.isTouchSupported;

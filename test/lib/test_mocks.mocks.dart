@@ -124,118 +124,124 @@ class _FakePerformanceGovernor_15 extends _i1.SmartFake
     : super(parent, parentInvocation);
 }
 
-class _FakeMobileControls_16 extends _i1.SmartFake
+class _FakeDeathClipRecorder_16 extends _i1.SmartFake
+    implements _i5.DeathClipRecorder {
+  _FakeDeathClipRecorder_16(Object parent, Invocation parentInvocation)
+    : super(parent, parentInvocation);
+}
+
+class _FakeMobileControls_17 extends _i1.SmartFake
     implements _i5.MobileControls {
-  _FakeMobileControls_16(Object parent, Invocation parentInvocation)
+  _FakeMobileControls_17(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakePacketListenerBindings_17 extends _i1.SmartFake
+class _FakePacketListenerBindings_18 extends _i1.SmartFake
     implements _i11.PacketListenerBindings {
-  _FakePacketListenerBindings_17(Object parent, Invocation parentInvocation)
+  _FakePacketListenerBindings_18(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeLocalStorage_18 extends _i1.SmartFake implements _i3.LocalStorage {
-  _FakeLocalStorage_18(Object parent, Invocation parentInvocation)
+class _FakeLocalStorage_19 extends _i1.SmartFake implements _i3.LocalStorage {
+  _FakeLocalStorage_19(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeByteWorldDestruction_19 extends _i1.SmartFake
+class _FakeByteWorldDestruction_20 extends _i1.SmartFake
     implements _i12.ByteWorldDestruction {
-  _FakeByteWorldDestruction_19(Object parent, Invocation parentInvocation)
+  _FakeByteWorldDestruction_20(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeByteWorldDraw_20 extends _i1.SmartFake
+class _FakeByteWorldDraw_21 extends _i1.SmartFake
     implements _i12.ByteWorldDraw {
-  _FakeByteWorldDraw_20(Object parent, Invocation parentInvocation)
+  _FakeByteWorldDraw_21(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeNetwork_21 extends _i1.SmartFake implements _i13.Network {
-  _FakeNetwork_21(Object parent, Invocation parentInvocation)
+class _FakeNetwork_22 extends _i1.SmartFake implements _i13.Network {
+  _FakeNetwork_22(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeImageIndex_22 extends _i1.SmartFake implements _i14.ImageIndex {
-  _FakeImageIndex_22(Object parent, Invocation parentInvocation)
+class _FakeImageIndex_23 extends _i1.SmartFake implements _i14.ImageIndex {
+  _FakeImageIndex_23(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeFpsCounter_23 extends _i1.SmartFake implements _i5.FpsCounter {
-  _FakeFpsCounter_23(Object parent, Invocation parentInvocation)
+class _FakeFpsCounter_24 extends _i1.SmartFake implements _i5.FpsCounter {
+  _FakeFpsCounter_24(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeConfigParams_24 extends _i1.SmartFake implements _i5.ConfigParams {
-  _FakeConfigParams_24(Object parent, Invocation parentInvocation)
+class _FakeConfigParams_25 extends _i1.SmartFake implements _i5.ConfigParams {
+  _FakeConfigParams_25(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeDateTime_25 extends _i1.SmartFake implements DateTime {
-  _FakeDateTime_25(Object parent, Invocation parentInvocation)
+class _FakeDateTime_26 extends _i1.SmartFake implements DateTime {
+  _FakeDateTime_26(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeRandom_26 extends _i1.SmartFake implements _i7.Random {
-  _FakeRandom_26(Object parent, Invocation parentInvocation)
+class _FakeRandom_27 extends _i1.SmartFake implements _i7.Random {
+  _FakeRandom_27(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeNegotiator_27 extends _i1.SmartFake implements _i15.Negotiator {
-  _FakeNegotiator_27(Object parent, Invocation parentInvocation)
+class _FakeNegotiator_28 extends _i1.SmartFake implements _i15.Negotiator {
+  _FakeNegotiator_28(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeDuration_28 extends _i1.SmartFake implements Duration {
-  _FakeDuration_28(Object parent, Invocation parentInvocation)
+class _FakeDuration_29 extends _i1.SmartFake implements Duration {
+  _FakeDuration_29(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeReliableHelper_29 extends _i1.SmartFake
+class _FakeReliableHelper_30 extends _i1.SmartFake
     implements _i11.ReliableHelper {
-  _FakeReliableHelper_29(Object parent, Invocation parentInvocation)
+  _FakeReliableHelper_30(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeKeyStateProto_30 extends _i1.SmartFake
+class _FakeKeyStateProto_31 extends _i1.SmartFake
     implements _i12.KeyStateProto {
-  _FakeKeyStateProto_30(Object parent, Invocation parentInvocation)
+  _FakeKeyStateProto_31(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeGameStateProto_31 extends _i1.SmartFake
+class _FakeGameStateProto_32 extends _i1.SmartFake
     implements _i12.GameStateProto {
-  _FakeGameStateProto_31(Object parent, Invocation parentInvocation)
+  _FakeGameStateProto_32(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakePlayerInfoProto_32 extends _i1.SmartFake
+class _FakePlayerInfoProto_33 extends _i1.SmartFake
     implements _i12.PlayerInfoProto {
-  _FakePlayerInfoProto_32(Object parent, Invocation parentInvocation)
+  _FakePlayerInfoProto_33(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeDataCounter_33 extends _i1.SmartFake implements _i13.DataCounter {
-  _FakeDataCounter_33(Object parent, Invocation parentInvocation)
+class _FakeDataCounter_34 extends _i1.SmartFake implements _i13.DataCounter {
+  _FakeDataCounter_34(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeResourceRequest_34 extends _i1.SmartFake
+class _FakeResourceRequest_35 extends _i1.SmartFake
     implements _i12.ResourceRequest {
-  _FakeResourceRequest_34(Object parent, Invocation parentInvocation)
+  _FakeResourceRequest_35(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeMovingSprite_35 extends _i1.SmartFake implements _i10.MovingSprite {
-  _FakeMovingSprite_35(Object parent, Invocation parentInvocation)
+class _FakeMovingSprite_36 extends _i1.SmartFake implements _i10.MovingSprite {
+  _FakeMovingSprite_36(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeExtraSpriteData_36 extends _i1.SmartFake
+class _FakeExtraSpriteData_37 extends _i1.SmartFake
     implements _i12.ExtraSpriteData {
-  _FakeExtraSpriteData_36(Object parent, Invocation parentInvocation)
+  _FakeExtraSpriteData_37(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
@@ -2362,14 +2368,29 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
           as _i5.PerformanceGovernor);
 
   @override
+  _i5.DeathClipRecorder get deathClipRecorder =>
+      (super.noSuchMethod(
+            Invocation.getter(#deathClipRecorder),
+            returnValue: _FakeDeathClipRecorder_16(
+              this,
+              Invocation.getter(#deathClipRecorder),
+            ),
+            returnValueForMissingStub: _FakeDeathClipRecorder_16(
+              this,
+              Invocation.getter(#deathClipRecorder),
+            ),
+          )
+          as _i5.DeathClipRecorder);
+
+  @override
   _i5.MobileControls get mobileControls =>
       (super.noSuchMethod(
             Invocation.getter(#mobileControls),
-            returnValue: _FakeMobileControls_16(
+            returnValue: _FakeMobileControls_17(
               this,
               Invocation.getter(#mobileControls),
             ),
-            returnValueForMissingStub: _FakeMobileControls_16(
+            returnValueForMissingStub: _FakeMobileControls_17(
               this,
               Invocation.getter(#mobileControls),
             ),
@@ -2380,11 +2401,11 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   _i11.PacketListenerBindings get packetListenerBindings =>
       (super.noSuchMethod(
             Invocation.getter(#packetListenerBindings),
-            returnValue: _FakePacketListenerBindings_17(
+            returnValue: _FakePacketListenerBindings_18(
               this,
               Invocation.getter(#packetListenerBindings),
             ),
-            returnValueForMissingStub: _FakePacketListenerBindings_17(
+            returnValueForMissingStub: _FakePacketListenerBindings_18(
               this,
               Invocation.getter(#packetListenerBindings),
             ),
@@ -2410,6 +2431,15 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
           as double);
 
   @override
+  bool get winScreenActive =>
+      (super.noSuchMethod(
+            Invocation.getter(#winScreenActive),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   bool get isCommander =>
       (super.noSuchMethod(
             Invocation.getter(#isCommander),
@@ -2422,11 +2452,11 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   _i3.LocalStorage get localStorage =>
       (super.noSuchMethod(
             Invocation.getter(#localStorage),
-            returnValue: _FakeLocalStorage_18(
+            returnValue: _FakeLocalStorage_19(
               this,
               Invocation.getter(#localStorage),
             ),
-            returnValueForMissingStub: _FakeLocalStorage_18(
+            returnValueForMissingStub: _FakeLocalStorage_19(
               this,
               Invocation.getter(#localStorage),
             ),
@@ -2629,6 +2659,12 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
             returnValueForMissingStub: false,
           )
           as bool);
+
+  @override
+  void continueFromWinScreen() => super.noSuchMethod(
+    Invocation.method(#continueFromWinScreen, []),
+    returnValueForMissingStub: null,
+  );
 
   @override
   void frameDraw([double? duration = 0.01, bool? slowDown = false]) =>
@@ -2848,7 +2884,7 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
               damage,
               addParticles,
             ]),
-            returnValue: _FakeByteWorldDestruction_19(
+            returnValue: _FakeByteWorldDestruction_20(
               this,
               Invocation.method(#destructionAsNetworkUpdate, [
                 pos,
@@ -2858,7 +2894,7 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
                 addParticles,
               ]),
             ),
-            returnValueForMissingStub: _FakeByteWorldDestruction_19(
+            returnValueForMissingStub: _FakeByteWorldDestruction_20(
               this,
               Invocation.method(#destructionAsNetworkUpdate, [
                 pos,
@@ -2879,11 +2915,11 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   ) =>
       (super.noSuchMethod(
             Invocation.method(#drawAsNetworkUpdate, [pos, size, colorString]),
-            returnValue: _FakeByteWorldDraw_20(
+            returnValue: _FakeByteWorldDraw_21(
               this,
               Invocation.method(#drawAsNetworkUpdate, [pos, size, colorString]),
             ),
-            returnValueForMissingStub: _FakeByteWorldDraw_20(
+            returnValueForMissingStub: _FakeByteWorldDraw_21(
               this,
               Invocation.method(#drawAsNetworkUpdate, [pos, size, colorString]),
             ),
@@ -2968,8 +3004,8 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   _i13.Network network() =>
       (super.noSuchMethod(
             Invocation.method(#network, []),
-            returnValue: _FakeNetwork_21(this, Invocation.method(#network, [])),
-            returnValueForMissingStub: _FakeNetwork_21(
+            returnValue: _FakeNetwork_22(this, Invocation.method(#network, [])),
+            returnValueForMissingStub: _FakeNetwork_22(
               this,
               Invocation.method(#network, []),
             ),
@@ -2980,11 +3016,11 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   _i14.ImageIndex imageIndex() =>
       (super.noSuchMethod(
             Invocation.method(#imageIndex, []),
-            returnValue: _FakeImageIndex_22(
+            returnValue: _FakeImageIndex_23(
               this,
               Invocation.method(#imageIndex, []),
             ),
-            returnValueForMissingStub: _FakeImageIndex_22(
+            returnValueForMissingStub: _FakeImageIndex_23(
               this,
               Invocation.method(#imageIndex, []),
             ),
@@ -2995,11 +3031,11 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   _i5.FpsCounter drawFps() =>
       (super.noSuchMethod(
             Invocation.method(#drawFps, []),
-            returnValue: _FakeFpsCounter_23(
+            returnValue: _FakeFpsCounter_24(
               this,
               Invocation.method(#drawFps, []),
             ),
-            returnValueForMissingStub: _FakeFpsCounter_23(
+            returnValueForMissingStub: _FakeFpsCounter_24(
               this,
               Invocation.method(#drawFps, []),
             ),
@@ -3010,11 +3046,11 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   _i5.ConfigParams config() =>
       (super.noSuchMethod(
             Invocation.method(#config, []),
-            returnValue: _FakeConfigParams_24(
+            returnValue: _FakeConfigParams_25(
               this,
               Invocation.method(#config, []),
             ),
-            returnValueForMissingStub: _FakeConfigParams_24(
+            returnValueForMissingStub: _FakeConfigParams_25(
               this,
               Invocation.method(#config, []),
             ),
@@ -3167,11 +3203,11 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   DateTime get lastSentFrameTime =>
       (super.noSuchMethod(
             Invocation.getter(#lastSentFrameTime),
-            returnValue: _FakeDateTime_25(
+            returnValue: _FakeDateTime_26(
               this,
               Invocation.getter(#lastSentFrameTime),
             ),
-            returnValueForMissingStub: _FakeDateTime_25(
+            returnValueForMissingStub: _FakeDateTime_26(
               this,
               Invocation.getter(#lastSentFrameTime),
             ),
@@ -3203,8 +3239,8 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   _i7.Random get r =>
       (super.noSuchMethod(
             Invocation.getter(#r),
-            returnValue: _FakeRandom_26(this, Invocation.getter(#r)),
-            returnValueForMissingStub: _FakeRandom_26(
+            returnValue: _FakeRandom_27(this, Invocation.getter(#r)),
+            returnValueForMissingStub: _FakeRandom_27(
               this,
               Invocation.getter(#r),
             ),
@@ -3308,11 +3344,11 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   _i15.Negotiator get negotiator =>
       (super.noSuchMethod(
             Invocation.getter(#negotiator),
-            returnValue: _FakeNegotiator_27(
+            returnValue: _FakeNegotiator_28(
               this,
               Invocation.getter(#negotiator),
             ),
-            returnValueForMissingStub: _FakeNegotiator_27(
+            returnValueForMissingStub: _FakeNegotiator_28(
               this,
               Invocation.getter(#negotiator),
             ),
@@ -3669,11 +3705,11 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   Duration lastDataReceived() =>
       (super.noSuchMethod(
             Invocation.method(#lastDataReceived, []),
-            returnValue: _FakeDuration_28(
+            returnValue: _FakeDuration_29(
               this,
               Invocation.method(#lastDataReceived, []),
             ),
-            returnValueForMissingStub: _FakeDuration_28(
+            returnValueForMissingStub: _FakeDuration_29(
               this,
               Invocation.method(#lastDataReceived, []),
             ),
@@ -3735,11 +3771,11 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   Duration expectedLatency() =>
       (super.noSuchMethod(
             Invocation.method(#expectedLatency, []),
-            returnValue: _FakeDuration_28(
+            returnValue: _FakeDuration_29(
               this,
               Invocation.method(#expectedLatency, []),
             ),
-            returnValueForMissingStub: _FakeDuration_28(
+            returnValueForMissingStub: _FakeDuration_29(
               this,
               Invocation.method(#expectedLatency, []),
             ),
@@ -3750,11 +3786,11 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   Duration oneWayDelay() =>
       (super.noSuchMethod(
             Invocation.method(#oneWayDelay, []),
-            returnValue: _FakeDuration_28(
+            returnValue: _FakeDuration_29(
               this,
               Invocation.method(#oneWayDelay, []),
             ),
-            returnValueForMissingStub: _FakeDuration_28(
+            returnValueForMissingStub: _FakeDuration_29(
               this,
               Invocation.method(#oneWayDelay, []),
             ),
@@ -3765,11 +3801,11 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
   _i11.ReliableHelper reliableHelper() =>
       (super.noSuchMethod(
             Invocation.method(#reliableHelper, []),
-            returnValue: _FakeReliableHelper_29(
+            returnValue: _FakeReliableHelper_30(
               this,
               Invocation.method(#reliableHelper, []),
             ),
-            returnValueForMissingStub: _FakeReliableHelper_29(
+            returnValueForMissingStub: _FakeReliableHelper_30(
               this,
               Invocation.method(#reliableHelper, []),
             ),
@@ -3965,11 +4001,11 @@ class MockKeyState extends _i1.Mock implements _i5.KeyState {
   _i12.KeyStateProto toKeyStateProto() =>
       (super.noSuchMethod(
             Invocation.method(#toKeyStateProto, []),
-            returnValue: _FakeKeyStateProto_30(
+            returnValue: _FakeKeyStateProto_31(
               this,
               Invocation.method(#toKeyStateProto, []),
             ),
-            returnValueForMissingStub: _FakeKeyStateProto_30(
+            returnValueForMissingStub: _FakeKeyStateProto_31(
               this,
               Invocation.method(#toKeyStateProto, []),
             ),
@@ -3995,11 +4031,11 @@ class MockKeyState extends _i1.Mock implements _i5.KeyState {
   Duration lastUserInput() =>
       (super.noSuchMethod(
             Invocation.method(#lastUserInput, []),
-            returnValue: _FakeDuration_28(
+            returnValue: _FakeDuration_29(
               this,
               Invocation.method(#lastUserInput, []),
             ),
-            returnValueForMissingStub: _FakeDuration_28(
+            returnValueForMissingStub: _FakeDuration_29(
               this,
               Invocation.method(#lastUserInput, []),
             ),
@@ -4027,11 +4063,11 @@ class MockGameState extends _i1.Mock implements _i5.GameState {
   _i12.GameStateProto get gameStateProto =>
       (super.noSuchMethod(
             Invocation.getter(#gameStateProto),
-            returnValue: _FakeGameStateProto_31(
+            returnValue: _FakeGameStateProto_32(
               this,
               Invocation.getter(#gameStateProto),
             ),
-            returnValueForMissingStub: _FakeGameStateProto_31(
+            returnValueForMissingStub: _FakeGameStateProto_32(
               this,
               Invocation.getter(#gameStateProto),
             ),
@@ -4212,11 +4248,11 @@ class MockGameState extends _i1.Mock implements _i5.GameState {
   _i12.PlayerInfoProto playerInfoBySpriteId(int? id) =>
       (super.noSuchMethod(
             Invocation.method(#playerInfoBySpriteId, [id]),
-            returnValue: _FakePlayerInfoProto_32(
+            returnValue: _FakePlayerInfoProto_33(
               this,
               Invocation.method(#playerInfoBySpriteId, [id]),
             ),
-            returnValueForMissingStub: _FakePlayerInfoProto_32(
+            returnValueForMissingStub: _FakePlayerInfoProto_33(
               this,
               Invocation.method(#playerInfoBySpriteId, [id]),
             ),
@@ -4440,8 +4476,8 @@ class MockChunkHelper extends _i1.Mock implements _i13.ChunkHelper {
   _i13.DataCounter get counter =>
       (super.noSuchMethod(
             Invocation.getter(#counter),
-            returnValue: _FakeDataCounter_33(this, Invocation.getter(#counter)),
-            returnValueForMissingStub: _FakeDataCounter_33(
+            returnValue: _FakeDataCounter_34(this, Invocation.getter(#counter)),
+            returnValueForMissingStub: _FakeDataCounter_34(
               this,
               Invocation.getter(#counter),
             ),
@@ -4559,11 +4595,11 @@ class MockChunkHelper extends _i1.Mock implements _i13.ChunkHelper {
   _i12.ResourceRequest buildImageChunkRequest(int? index) =>
       (super.noSuchMethod(
             Invocation.method(#buildImageChunkRequest, [index]),
-            returnValue: _FakeResourceRequest_34(
+            returnValue: _FakeResourceRequest_35(
               this,
               Invocation.method(#buildImageChunkRequest, [index]),
             ),
-            returnValueForMissingStub: _FakeResourceRequest_34(
+            returnValueForMissingStub: _FakeResourceRequest_35(
               this,
               Invocation.method(#buildImageChunkRequest, [index]),
             ),
@@ -4694,11 +4730,11 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   _i12.PlayerInfoProto get info =>
       (super.noSuchMethod(
             Invocation.getter(#info),
-            returnValue: _FakePlayerInfoProto_32(
+            returnValue: _FakePlayerInfoProto_33(
               this,
               Invocation.getter(#info),
             ),
-            returnValueForMissingStub: _FakePlayerInfoProto_32(
+            returnValueForMissingStub: _FakePlayerInfoProto_33(
               this,
               Invocation.getter(#info),
             ),
@@ -4757,8 +4793,8 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   _i10.MovingSprite get gun =>
       (super.noSuchMethod(
             Invocation.getter(#gun),
-            returnValue: _FakeMovingSprite_35(this, Invocation.getter(#gun)),
-            returnValueForMissingStub: _FakeMovingSprite_35(
+            returnValue: _FakeMovingSprite_36(this, Invocation.getter(#gun)),
+            returnValueForMissingStub: _FakeMovingSprite_36(
               this,
               Invocation.getter(#gun),
             ),
@@ -5424,11 +5460,11 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   _i12.ExtraSpriteData getCommanderToOwnerData() =>
       (super.noSuchMethod(
             Invocation.method(#getCommanderToOwnerData, []),
-            returnValue: _FakeExtraSpriteData_36(
+            returnValue: _FakeExtraSpriteData_37(
               this,
               Invocation.method(#getCommanderToOwnerData, []),
             ),
-            returnValueForMissingStub: _FakeExtraSpriteData_36(
+            returnValueForMissingStub: _FakeExtraSpriteData_37(
               this,
               Invocation.method(#getCommanderToOwnerData, []),
             ),
@@ -5600,11 +5636,11 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   _i12.ExtraSpriteData addExtraNetworkData() =>
       (super.noSuchMethod(
             Invocation.method(#addExtraNetworkData, []),
-            returnValue: _FakeExtraSpriteData_36(
+            returnValue: _FakeExtraSpriteData_37(
               this,
               Invocation.method(#addExtraNetworkData, []),
             ),
-            returnValueForMissingStub: _FakeExtraSpriteData_36(
+            returnValueForMissingStub: _FakeExtraSpriteData_37(
               this,
               Invocation.method(#addExtraNetworkData, []),
             ),

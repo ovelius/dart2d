@@ -82,6 +82,9 @@ message StateUpdate {
 
     // Graceful disconnect notification with optional reason.
     string goodbye = 26;
+
+    // Player clicked Continue on the win screen and returned to player select.
+    bool leave_ended_match = 27;
   }
 }
 

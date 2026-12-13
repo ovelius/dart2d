@@ -6,6 +6,7 @@ import 'package:dart2d/worlds/world_util.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:mockito/mockito.dart';
 import 'package:test/test.dart';
+import 'package:web/web.dart';
 
 import 'lib/test_factories.dart';
 import 'lib/test_injector.dart';
@@ -314,4 +315,127 @@ void main() {
       );
     });
   });
+
+  group('DeathClipRecorder', () {
+    test('No-ops when WebCodecs backend is unsupported', () {
+      final _FakeDeathClipBackend backend = _FakeDeathClipBackend(supported: false);
+      final DeathClipRecorder recorder = DeathClipRecorder(backend);
+      final HTMLCanvasElement canvas = FakeCanvas().context2D.canvas;
+
+      recorder.maybeCaptureFrame(0.05, canvas, QualityTier.high);
+      expect(backend.capturedFrames, equals(0));
+      expect(recorder.onLocalDeathScore(500, 'Death score 500'), isFalse);
+      expect(recorder.showOnMatchEnd(), isFalse);
+    });
+
+    test('Captures at 24 FPS, pauses at QualityTier.low, snapshots highest score, and resets', () {
+      final _FakeDeathClipBackend backend = _FakeDeathClipBackend(supported: true);
+      final DeathClipRecorder recorder = DeathClipRecorder(backend);
+      final HTMLCanvasElement canvas = FakeCanvas().context2D.canvas;
+
+      // Sub-interval frame does not trigger yet; second brings total >= 1/24s.
+      recorder.maybeCaptureFrame(0.02, canvas, QualityTier.high);
+      expect(backend.capturedFrames, equals(0));
+      recorder.maybeCaptureFrame(0.025, canvas, QualityTier.high);
+      expect(backend.capturedFrames, equals(1));
+
+      // QualityTier.low skips capture.
+      recorder.maybeCaptureFrame(0.10, canvas, QualityTier.low);
+      expect(backend.capturedFrames, equals(1));
+
+      // Snapshots highest death score after 1s post-death capture window.
+      expect(recorder.onLocalDeathScore(250, 'Death score 250'), isTrue);
+      expect(recorder.bestCapturedScore, equals(250));
+      expect(recorder.hasPendingPostDeathCapture, isTrue);
+      expect(backend.hasBestClip(), isFalse);
+      expect(recorder.onLocalDeathScore(180, 'Death score 180'), isFalse);
+      expect(recorder.bestCapturedScore, equals(250));
+
+      // Capturing for 0.5s still keeps post-death recording active.
+      recorder.maybeCaptureFrame(0.5, canvas, QualityTier.high);
+      expect(recorder.hasPendingPostDeathCapture, isTrue);
+      expect(backend.hasBestClip(), isFalse);
+
+      // Crossing 1.0s post-death finalizes the snapshot.
+      recorder.maybeCaptureFrame(0.6, canvas, QualityTier.high);
+      expect(recorder.hasPendingPostDeathCapture, isFalse);
+      expect(backend.hasBestClip(), isTrue);
+
+      // Higher score supersedes and can flush immediately on match end.
+      expect(
+        recorder.onLocalDeathScore(600, 'Death score 600: Mach 5 faceplant!'),
+        isTrue,
+      );
+      expect(recorder.bestCapturedScore, equals(600));
+      expect(recorder.hasPendingPostDeathCapture, isTrue);
+
+      // Match end flushes pending snapshot and displays overlay once.
+      expect(recorder.showOnMatchEnd(), isTrue);
+      expect(recorder.hasPendingPostDeathCapture, isFalse);
+      expect(recorder.showOnMatchEnd(), isFalse);
+      expect(backend.overlayShownCount, equals(1));
+
+      // Reset clears for next match.
+      recorder.resetForNewMatch();
+      expect(recorder.bestCapturedScore, equals(0));
+      expect(recorder.overlayShownForMatch, isFalse);
+      expect(backend.resetCount, equals(1));
+    });
+
+    test('parseScoreFromBanner extracts score cleanly', () {
+      expect(DeathClipRecorder.parseScoreFromBanner('Death score 200'), equals(200));
+      expect(
+        DeathClipRecorder.parseScoreFromBanner(
+            'Death score 800: Good job attaching your rope to that projectile!'),
+        equals(800),
+      );
+      expect(DeathClipRecorder.parseScoreFromBanner('invalid'), isNull);
+    });
+  });
+}
+
+class _FakeDeathClipBackend implements DeathClipBackend {
+  final bool supported;
+  int capturedFrames = 0;
+  bool _hasClip = false;
+  int overlayShownCount = 0;
+  int resetCount = 0;
+
+  _FakeDeathClipBackend({required this.supported});
+
+  @override
+  void init() {}
+
+  @override
+  bool isSupported() => supported;
+
+  @override
+  void captureFrame(HTMLCanvasElement canvas) {
+    capturedFrames++;
+  }
+
+  @override
+  bool snapshotBestClip(int score, String label) {
+    if (!supported) return false;
+    _hasClip = true;
+    return true;
+  }
+
+  @override
+  bool hasBestClip() => _hasClip;
+
+  @override
+  bool showReplayOverlay() {
+    overlayShownCount++;
+    return true;
+  }
+
+  @override
+  void hideReplayOverlay() {}
+
+  @override
+  void reset() {
+    _hasClip = false;
+    resetCount++;
+  }
 }

@@ -913,6 +913,45 @@ void drawPlayerStats(
 
 int _textSize = 40;
 
+Rectangle<double> winContinueButtonRect(int width, int height) {
+  final double w = min(280.0, max(160.0, width - 48.0));
+  const double h = 54.0;
+  final double x = (width - w) * 0.5;
+  final double y = min(height - h - 18.0, max(height * 0.78, height - 80.0));
+  return Rectangle<double>(x, y, w, h);
+}
+
+void _drawWinContinueButton(
+    CanvasRenderingContext2D context, int width, int height) {
+  final Rectangle<double> r = winContinueButtonRect(width, height);
+  context.save();
+  // Drop shadow.
+  context.fillStyle = "rgba(0, 0, 0, 0.55)".toJS;
+  context.beginPath();
+  context.roundRect(r.left + 3, r.top + 4, r.width, r.height, 14.0.toJS);
+  context.fill();
+
+  // Bright gold/amber cartoon pill.
+  final CanvasGradient grad =
+      context.createLinearGradient(r.left, r.top, r.left, r.top + r.height);
+  grad.addColorStop(0.0, "#ffe46b");
+  grad.addColorStop(1.0, "#f5a623");
+  context.fillStyle = grad;
+  context.strokeStyle = "#161b24".toJS;
+  context.lineWidth = 3.5;
+  context.beginPath();
+  context.roundRect(r.left, r.top, r.width, r.height, 14.0.toJS);
+  context.fill();
+  context.stroke();
+
+  context.font = 'bold 24px "Trebuchet MS", Arial, sans-serif';
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#161b24".toJS;
+  context.fillText("CONTINUE", r.left + r.width * 0.5, r.top + r.height * 0.5 + 1);
+  context.restore();
+}
+
 void drawWinView(CanvasRenderingContext2D context,
     WormWorld world,
     int width, int height,
@@ -938,6 +977,7 @@ void drawWinView(CanvasRenderingContext2D context,
     final double w = context.measureText(fallback).width;
     _drawCartoonText(context, fallback, width / 2 - w / 2, height / 4,
         fill: "#ffe04d", stroke: "#2b1600", strokeWidth: 6.5);
+    _drawWinContinueButton(context, width, height);
     context.restore();
     return;
   }
@@ -966,6 +1006,7 @@ void drawWinView(CanvasRenderingContext2D context,
         x + metrics.width + 8,  y - killerSprite.size.y - _textSize / 2,
         killerSprite.size.x * 2, killerSprite.size.y * 2);
   }
+  _drawWinContinueButton(context, width, height);
   context.restore();
 }
 
