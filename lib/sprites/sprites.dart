@@ -6,6 +6,7 @@ export 'particles.dart';
 export 'pixel_masked_sprite.dart';
 export 'powerup.dart';
 export 'mods.dart';
+export 'mummy_sprite.dart';
 export 'rope.dart';
 export 'space_rock_sprite.dart';
 export 'sprite.dart';

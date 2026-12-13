@@ -177,14 +177,7 @@ class SpaceRockSprite extends PixelMaskedMovingSprite {
   @override
   draw(CanvasRenderingContext2D context, bool debug) {
     super.draw(context, debug);
-    final HTMLCanvasElement? cached = destructibleCanvas;
-    if (cached != null) {
-      context.save();
-      context.translate(position.x + size.x / 2.0, position.y + size.y / 2.0);
-      context.rotate(angle);
-      context.drawImage(cached, -size.x / 2.0, -size.y / 2.0);
-      context.restore();
-    } else {
+    if (!drawDestructibleCanvas(context, rotate: true)) {
       _drawRock(
         context,
         position.x + size.x / 2.0,

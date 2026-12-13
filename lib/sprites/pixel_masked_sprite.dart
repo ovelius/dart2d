@@ -81,6 +81,30 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
   /// for collision mask baking.
   void drawMaskFrame(CanvasRenderingContext2D ctx, double frameTime);
 
+  /// Draws the per-pixel destructible offscreen canvas if initialized,
+  /// returning `true` if drawn or `false` if the caller should draw fallback.
+  bool drawDestructibleCanvas(
+    CanvasRenderingContext2D context, {
+    bool rotate = false,
+    bool mirror = false,
+  }) {
+    final HTMLCanvasElement? cached = destructibleCanvas;
+    if (cached == null) {
+      return false;
+    }
+    context.save();
+    context.translate(position.x + size.x / 2.0, position.y + size.y / 2.0);
+    if (rotate && angle != 0.0) {
+      context.rotate(angle);
+    }
+    if (mirror) {
+      context.scale(-1.0, 1.0);
+    }
+    context.drawImage(cached, -size.x / 2.0, -size.y / 2.0);
+    context.restore();
+    return true;
+  }
+
   /// Analytical fallback mask used in headless VM unit tests where no DOM
   /// canvas exists.
   Uint8List buildFallbackMask() {

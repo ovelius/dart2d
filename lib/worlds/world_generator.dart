@@ -9823,6 +9823,41 @@ class WorldGenerator {
     ctx.restore();
   }
 
+  /// Computes the deterministic world-space bounds of the Pharaoh's tomb
+  /// chamber inside the central Great Pyramid for [WorldThemeId.desert].
+  static ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  }) computeDesertPharaohTombBounds(int w, int h, int seed) {
+    const int step = 20;
+    final double hf = h.toDouble();
+    final List<double> heights = _buildHeightfield(
+      w,
+      hf * 0.70,
+      78.0,
+      Random(seed),
+      step: step,
+      edgeDrop: 40.0,
+      minY: hf * 0.52,
+      maxY: hf * 0.80,
+    );
+    final double pyrX = w * 0.50;
+    final double pyrBaseY = _sampleHeight(heights, pyrX, step) + 26.0;
+    final double chamberBottomY = pyrBaseY - 106.0;
+    return (
+      left: pyrX - 78.0,
+      top: chamberBottomY - 128.0,
+      right: pyrX + 78.0,
+      bottom: chamberBottomY - 8.0,
+      centerX: pyrX,
+      bottomY: chamberBottomY - 8.0,
+    );
+  }
+
   static void _generateDesert(
     CanvasRenderingContext2D tCtx,
     CanvasRenderingContext2D bCtx,

@@ -27,6 +27,7 @@ enum Mod {
   ANVIL_PORTAL("Anvil Portal", 19),
   DROWNING("Water"),
   LAVA("Lava"),
+  MUMMY("Pharaoh's Mummy"),
   UNKNOWN("Unknown");
 
   /// Human-readable display name for this weapon or hazard.
@@ -163,6 +164,10 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killed got knocked into the molten lava by $killer!",
     (killed, killer) => "$killer turned $killed into volcano fondue!",
   ],
+  Mod.MUMMY: [
+    (killed, killer) => "$killed woke the Pharaoh's Mummy!",
+    (killed, killer) => "$killed got wrapped up by the Pharaoh's Mummy!",
+  ],
   Mod.UNKNOWN: [
     (killed, killer) => "$killed went poof thanks to $killer!",
     (killed, killer) => "$killed met a cartoon end courtesy of $killer!",
@@ -189,6 +194,7 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.ANVIL_PORTAL: (p) => "$p stood right under their own Anvil Portal!",
   Mod.DROWNING: (p) => _drowningSelfMessages[_modRandom.nextInt(_drowningSelfMessages.length)](p),
   Mod.LAVA: (p) => _lavaSelfMessages[_modRandom.nextInt(_lavaSelfMessages.length)](p),
+  Mod.MUMMY: (p) => "$p disturbed the Pharaoh's tomb and got wrapped by the Mummy!",
 };
 
 final List<String Function(String player)> _yetiSelfMessages = [

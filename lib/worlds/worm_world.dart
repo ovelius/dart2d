@@ -779,6 +779,16 @@ class WormWorld extends World {
 
   }
 
+  bool _desertMummySpawned = false;
+  ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  })? _desertTombBounds;
+
   static final Map<WorldThemeId,
           List<PixelMaskedMovingSprite Function(WormWorld)>>
       _themeEntityFactories = {
@@ -833,6 +843,51 @@ class WormWorld extends World {
     }
     for (int i = existing.length; i < factories.length; i++) {
       addSprite(factories[i](this));
+    }
+  }
+
+  void _maybeSpawnDesertMummy(Vec2 location, double radius) {
+    if (_desertMummySpawned ||
+        !_network.isCommander() ||
+        !byteWorld.byteWorldReady()) {
+      return;
+    }
+    final ParsedGeneratedMap? activeMap =
+        parseGeneratedMapName(_network.getGameState().gameStateProto.mapName) ??
+            parseGeneratedMapName(loader.selectedWorldName());
+    if (activeMap == null || activeMap.theme.id != WorldThemeId.desert) {
+      return;
+    }
+    final bounds = _desertTombBounds ??= WorldGenerator.computeDesertPharaohTombBounds(
+      byteWorld.width,
+      byteWorld.height,
+      activeMap.seed,
+    );
+    if (location.x + radius < bounds.left ||
+        location.x - radius > bounds.right ||
+        location.y + radius < bounds.top ||
+        location.y - radius > bounds.bottom) {
+      return;
+    }
+    const int cols = 10;
+    const int rows = 8;
+    int solid = 0;
+    final int total = cols * rows;
+    final double dx = (bounds.right - bounds.left) / (cols - 1);
+    final double dy = (bounds.bottom - bounds.top) / (rows - 1);
+    for (int r = 0; r < rows; r++) {
+      final int py = (bounds.top + r * dy).round();
+      for (int c = 0; c < cols; c++) {
+        final int px = (bounds.left + c * dx).round();
+        if (byteWorld.isCanvasCollide(px, py)) {
+          solid++;
+        }
+      }
+    }
+    if (solid / total <= 0.12) {
+      _desertMummySpawned = true;
+      MummyPartSprite.spawnMummy(this, bounds.centerX, bounds.bottomY);
+      hudMessages.display("The Pharaoh's Mummy has awakened!");
     }
   }
 
@@ -1329,6 +1384,7 @@ class WormWorld extends World {
         s.clearAtWorld(location, radius, drawScorch: drawScorch);
       }
     }
+    _maybeSpawnDesertMummy(location, radius);
     if (canSpawnDebris && sampled is List<String> && sampled.isNotEmpty) {
       TerrainDebrisEffect debris = TerrainDebrisEffect(
         this,

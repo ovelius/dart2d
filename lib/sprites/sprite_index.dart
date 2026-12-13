@@ -1,4 +1,4 @@
-﻿import 'package:dart2d/net/net.dart';
+import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/sprites/sprites.dart';
@@ -41,6 +41,7 @@ enum SpriteConstructor {
   SKUNK_CAPSULE,
   WHALE,
   SPACE_ROCK,
+  MUMMY_PART,
   BLUEBOTTLE,
   PENCIL_YETI,
   PENCIL_YETI_ERASE,
@@ -155,6 +156,9 @@ class SpriteIndex {
     SpriteConstructor.SPACE_ROCK:
         (WormWorld world, int spriteId, String connectionId) =>
             new SpaceRockSprite(world, 0.0, 0.0),
+    SpriteConstructor.MUMMY_PART:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new MummyPartSprite(world, 0.0, 0.0),
     SpriteConstructor.BLUEBOTTLE:
         (WormWorld world, int spriteId, String connectionId) =>
             new BluebottleProjectile.remote(world),
