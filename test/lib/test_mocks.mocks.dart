@@ -1619,6 +1619,15 @@ class MockByteWorld extends _i1.Mock implements _i4.ByteWorld {
           as bool);
 
   @override
+  bool get hasCpuTerrainRgba =>
+      (super.noSuchMethod(
+            Invocation.getter(#hasCpuTerrainRgba),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   int get width =>
       (super.noSuchMethod(
             Invocation.getter(#width),
@@ -1750,6 +1759,45 @@ class MockByteWorld extends _i1.Mock implements _i4.ByteWorld {
             ),
           )
           as _i19.Uint8ClampedList);
+
+  @override
+  bool matchesCpuTerrainRgb(
+    int? wx,
+    int? wy,
+    int? targetR,
+    int? targetG,
+    int? targetB,
+    int? tolerance, {
+    int? minAlpha = 200,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #matchesCpuTerrainRgb,
+              [wx, wy, targetR, targetG, targetB, tolerance],
+              {#minAlpha: minAlpha},
+            ),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  bool isCpuTerrainWhite(
+    int? wx,
+    int? wy, {
+    int? minChannel = 250,
+    int? minAlpha = 200,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #isCpuTerrainWhite,
+              [wx, wy],
+              {#minChannel: minChannel, #minAlpha: minAlpha},
+            ),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
 
   @override
   void drawAt(_i16.CanvasRenderingContext2D? canvas, dynamic x, dynamic y) =>

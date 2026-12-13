@@ -204,40 +204,57 @@ void init() {
   startTimer();
 }
 
-Timer? _fallbackStepTimer;
+Timer? _hiddenStepTimer;
+Timer? _watchdogTimer;
 int _scheduledStepId = 0;
 bool _reloadScheduledOnCrash = false;
+late final JSFunction _rafCallback = ((num _) {
+  _runScheduledStep(_scheduledStepId);
+}).toJS;
 
 void startTimer() {
   lastStep = new DateTime.now();
+  _watchdogTimer?.cancel();
+  // Single persistent watchdog avoids per-frame setTimeout/clearTimeout churn
+  // while still stepping if requestAnimationFrame stalls when occluded.
+  _watchdogTimer = new Timer.periodic(const Duration(milliseconds: 200), (_) {
+    final int elapsedMs =
+        DateTime.now().millisecondsSinceEpoch - lastStep.millisecondsSinceEpoch;
+    if (elapsedMs >= 200 && !_reloadScheduledOnCrash) {
+      _runScheduledStep(_scheduledStepId);
+    }
+  });
   _scheduleNextStep(TIMEOUT_MILLIS);
+}
+
+void _cancelStepTimers() {
+  _hiddenStepTimer?.cancel();
+  _hiddenStepTimer = null;
+  _watchdogTimer?.cancel();
+  _watchdogTimer = null;
 }
 
 void _runScheduledStep(int scheduleId) {
   if (scheduleId != _scheduledStepId) {
     return;
   }
-  _fallbackStepTimer?.cancel();
-  _fallbackStepTimer = null;
+  if (_hiddenStepTimer != null) {
+    _hiddenStepTimer!.cancel();
+    _hiddenStepTimer = null;
+  }
   step();
 }
 
 void _scheduleNextStep(int fallbackDelayMillis) {
   final int scheduleId = ++_scheduledStepId;
-  _fallbackStepTimer?.cancel();
-  _fallbackStepTimer = null;
+  if (_hiddenStepTimer != null) {
+    _hiddenStepTimer!.cancel();
+    _hiddenStepTimer = null;
+  }
   if (!document.hidden) {
-    window.requestAnimationFrame(((num _) {
-      _runScheduledStep(scheduleId);
-    }).toJS);
-    // Watchdog in case the tab becomes hidden or occluded before the queued
-    // requestAnimationFrame callback fires, so step() seamlessly falls back
-    // to Timer ticks instead of stalling completely.
-    _fallbackStepTimer = new Timer(
-        new Duration(milliseconds: max(200, fallbackDelayMillis)),
-        () => _runScheduledStep(scheduleId));
+    window.requestAnimationFrame(_rafCallback);
   } else {
-    _fallbackStepTimer = new Timer(
+    _hiddenStepTimer = new Timer(
         new Duration(milliseconds: max(1, fallbackDelayMillis)),
         () => _runScheduledStep(scheduleId));
   }
@@ -274,8 +291,7 @@ void step() {
     } else {
       _reloadScheduledOnCrash = true;
       ++_scheduledStepId;
-      _fallbackStepTimer?.cancel();
-      _fallbackStepTimer = null;
+      _cancelStepTimers();
       Timer(const Duration(seconds: 1), () {
         window.location.reload();
       });
@@ -286,8 +302,7 @@ void step() {
 void _haltAndRenderCrash(String title, Object error, StackTrace stack) {
   _reloadScheduledOnCrash = true;
   ++_scheduledStepId;
-  _fallbackStepTimer?.cancel();
-  _fallbackStepTimer = null;
+  _cancelStepTimers();
   try {
     for (final conn in world.network().peer.connections.values.toList()) {
       conn.close("Crash");

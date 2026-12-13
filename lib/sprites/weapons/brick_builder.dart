@@ -64,7 +64,11 @@ class BrickBuilder extends WorldDamageProjectile {
     return _matchesMortarRgb(data[idx], data[idx + 1], data[idx + 2], data[idx + 3]);
   }
 
-  static bool _isBrickAtWorld(ByteWorld byteWorld, int wx, int wy, Uint8ClampedList data, int minX, int minY, int bufW, int bufH) {
+  static bool _isBrickAtWorld(ByteWorld byteWorld, int wx, int wy, Uint8ClampedList? data, int minX, int minY, int bufW, int bufH) {
+    if (data == null) {
+      return byteWorld.matchesCpuTerrainRgb(
+          wx, wy, COLOR_R, COLOR_G, COLOR_B, COLOR_TOLERANCE);
+    }
     int lx = wx - minX;
     int ly = wy - minY;
     if (lx >= 0 && ly >= 0 && lx < bufW && ly < bufH) {
@@ -77,7 +81,14 @@ class BrickBuilder extends WorldDamageProjectile {
     return _matchesBrickRgb(px[0], px[1], px[2], px[3]);
   }
 
-  static bool _isSlotOccupied(ByteWorld byteWorld, Point<int> slot, Uint8ClampedList data, int minX, int minY, int bufW, int bufH) {
+  static bool _isMortarAtWorld(ByteWorld byteWorld, int wx, int wy, Uint8ClampedList? data, int minX, int minY, int bufW, int bufH) {
+    if (data == null) {
+      return byteWorld.isCpuTerrainWhite(wx, wy);
+    }
+    return _isMortarInBuffer(data, bufW, bufH, wx - minX, wy - minY);
+  }
+
+  static bool _isSlotOccupied(ByteWorld byteWorld, Point<int> slot, Uint8ClampedList? data, int minX, int minY, int bufW, int bufH) {
     // Sample the intact 2px perimeter edges (where exact COLOR is preserved for
     // pattern matching) so textured realistic brick centers still report occupied.
     final List<Point<int>> samples = [
@@ -125,14 +136,18 @@ class BrickBuilder extends WorldDamageProjectile {
       return (origin: defaultOrigin, snappedToBrick: false);
     }
 
-    final Uint8ClampedList data;
-    try {
-      data = byteWorld.getImageDataFor(minX, minY, bufW, bufH);
-    } catch (_) {
-      return (origin: defaultOrigin, snappedToBrick: false);
-    }
-    if (data.length < bufW * bufH * 4) {
-      return (origin: defaultOrigin, snappedToBrick: false);
+    final Uint8ClampedList? data;
+    if (byteWorld.hasCpuTerrainRgba) {
+      data = null;
+    } else {
+      try {
+        data = byteWorld.getImageDataFor(minX, minY, bufW, bufH);
+      } catch (_) {
+        return (origin: defaultOrigin, snappedToBrick: false);
+      }
+      if (data.length < bufW * bufH * 4) {
+        return (origin: defaultOrigin, snappedToBrick: false);
+      }
     }
 
     // Find the closest brick-colored pixel to the impact point within snap range.
@@ -145,7 +160,6 @@ class BrickBuilder extends WorldDamageProjectile {
     int? seedY;
     int bestDistSq = 1 << 30;
     for (int wy = searchMinY; wy <= searchMaxY; wy++) {
-      int ly = wy - minY;
       int dy = wy - impactY;
       int dySq = dy * dy;
       for (int wx = searchMinX; wx <= searchMaxX; wx++) {
@@ -154,7 +168,7 @@ class BrickBuilder extends WorldDamageProjectile {
         if (distSq >= bestDistSq) {
           continue;
         }
-        if (_isBrickInBuffer(data, bufW, bufH, wx - minX, ly)) {
+        if (_isBrickAtWorld(byteWorld, wx, wy, data, minX, minY, bufW, bufH)) {
           bestDistSq = distSq;
           seedX = wx;
           seedY = wy;
@@ -173,35 +187,33 @@ class BrickBuilder extends WorldDamageProjectile {
     }
 
     // Trace the detected brick's horizontal and vertical brick-colored spans.
-    int lx = seedX - minX;
-    int ly = seedY - minY;
     int leftX = seedX;
     while (leftX - seedX > -BRICK_WIDTH &&
-        _isBrickInBuffer(data, bufW, bufH, leftX - 1 - minX, ly)) {
+        _isBrickAtWorld(byteWorld, leftX - 1, seedY, data, minX, minY, bufW, bufH)) {
       leftX--;
     }
     int rightX = seedX;
     while (rightX - leftX + 1 < BRICK_WIDTH &&
-        _isBrickInBuffer(data, bufW, bufH, rightX + 1 - minX, ly)) {
+        _isBrickAtWorld(byteWorld, rightX + 1, seedY, data, minX, minY, bufW, bufH)) {
       rightX++;
     }
     int topY = seedY;
     while (topY - seedY > -BRICK_HEIGHT &&
-        _isBrickInBuffer(data, bufW, bufH, lx, topY - 1 - minY)) {
+        _isBrickAtWorld(byteWorld, seedX, topY - 1, data, minX, minY, bufW, bufH)) {
       topY--;
     }
     int bottomY = seedY;
     while (bottomY - topY + 1 < BRICK_HEIGHT &&
-        _isBrickInBuffer(data, bufW, bufH, lx, bottomY + 1 - minY)) {
+        _isBrickAtWorld(byteWorld, seedX, bottomY + 1, data, minX, minY, bufW, bufH)) {
       bottomY++;
     }
 
     // Recover the reference brick's top-left origin (even if one edge was cratered).
     int refX;
     if (rightX - leftX + 1 == BRICK_WIDTH ||
-        _isMortarInBuffer(data, bufW, bufH, leftX - 1 - minX, ly)) {
+        _isMortarAtWorld(byteWorld, leftX - 1, seedY, data, minX, minY, bufW, bufH)) {
       refX = leftX;
-    } else if (_isMortarInBuffer(data, bufW, bufH, rightX + 1 - minX, ly)) {
+    } else if (_isMortarAtWorld(byteWorld, rightX + 1, seedY, data, minX, minY, bufW, bufH)) {
       refX = rightX - BRICK_WIDTH + 1;
     } else {
       refX = leftX;
@@ -209,9 +221,9 @@ class BrickBuilder extends WorldDamageProjectile {
 
     int refY;
     if (bottomY - topY + 1 == BRICK_HEIGHT ||
-        _isMortarInBuffer(data, bufW, bufH, lx, topY - 1 - minY)) {
+        _isMortarAtWorld(byteWorld, seedX, topY - 1, data, minX, minY, bufW, bufH)) {
       refY = topY;
-    } else if (_isMortarInBuffer(data, bufW, bufH, lx, bottomY + 1 - minY)) {
+    } else if (_isMortarAtWorld(byteWorld, seedX, bottomY + 1, data, minX, minY, bufW, bufH)) {
       refY = bottomY - BRICK_HEIGHT + 1;
     } else {
       refY = topY;

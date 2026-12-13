@@ -870,17 +870,18 @@ class Network {
    */
   bool hasNetworkProblem() {
     if (isCommander()) {
-      final List<ConnectionWrapper> validClients = safeActiveConnections()
-          .values
-          .where((ConnectionWrapper c) => c.isValidGameConnection())
-          .toList();
-      if (validClients.isEmpty) {
-        return false;
+      bool hasValidClient = false;
+      // Iterate directly without allocating a defensive Map/List copy every frame.
+      for (final ConnectionWrapper c in peer.connections.values) {
+        if (!c.isValidGameConnection()) continue;
+        hasValidClient = true;
+        // In a 2-player match (or when all clients stall), freeze until at
+        // least one valid client is healthy again.
+        if (!c.isProblematicFramesBehind()) {
+          return false;
+        }
       }
-      // In a 2-player match (or when all clients stall), freeze until at
-      // least one valid client is healthy again.
-      return validClients
-          .every((ConnectionWrapper c) => c.isProblematicFramesBehind());
+      return hasValidClient;
     }
     final ConnectionWrapper? serverConnection = getServerConnection();
     if (serverConnection == null) {

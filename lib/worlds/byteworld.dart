@@ -282,6 +282,49 @@ class ByteWorld {
     return canvas!.context2D.getImageData(x, y, w, h).data.toDart;
   }
 
+  bool get hasCpuTerrainRgba =>
+      _terrainRgba != null && _terrainRgba!.length >= _width * _height * 4;
+
+  /// Checks whether the terrain pixel at ([wx], [wy]) is solid and matches
+  /// ([targetR], [targetG], [targetB]) within [tolerance] using the CPU-side
+  /// [_terrainRgba] + [_collisionBuffer] (zero GPU->CPU `getImageData` flushes).
+  bool matchesCpuTerrainRgb(
+    int wx,
+    int wy,
+    int targetR,
+    int targetG,
+    int targetB,
+    int tolerance, {
+    int minAlpha = 200,
+  }) {
+    if (wx < 0 || wy < 0 || wx >= _width || wy >= _height) return false;
+    final Uint8ClampedList? rgba = _terrainRgba;
+    if (rgba == null) return false;
+    final int idx = wy * _width + wx;
+    if (_collisionBuffer[idx] == 0) return false;
+    final int p = idx * 4;
+    return rgba[p + 3] > minAlpha &&
+        (rgba[p] - targetR).abs() <= tolerance &&
+        (rgba[p + 1] - targetG).abs() <= tolerance &&
+        (rgba[p + 2] - targetB).abs() <= tolerance;
+  }
+
+  /// Checks whether the terrain pixel at ([wx], [wy]) is solid and near-white
+  /// using the CPU-side [_terrainRgba] + [_collisionBuffer].
+  bool isCpuTerrainWhite(int wx, int wy,
+      {int minChannel = 250, int minAlpha = 200}) {
+    if (wx < 0 || wy < 0 || wx >= _width || wy >= _height) return false;
+    final Uint8ClampedList? rgba = _terrainRgba;
+    if (rgba == null) return false;
+    final int idx = wy * _width + wx;
+    if (_collisionBuffer[idx] == 0) return false;
+    final int p = idx * 4;
+    return rgba[p + 3] > minAlpha &&
+        rgba[p] >= minChannel &&
+        rgba[p + 1] >= minChannel &&
+        rgba[p + 2] >= minChannel;
+  }
+
   void drawAt(CanvasRenderingContext2D canvas, x, y) {
     canvas.drawImage(
        this.canvas!,

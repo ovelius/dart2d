@@ -7,7 +7,9 @@ class SpatialGrid {
   SpatialGrid(this.cellSize);
 
   void clear() {
-    _grid.clear();
+    for (final List<Sprite> cell in _grid.values) {
+      cell.clear();
+    }
   }
 
   void insert(Sprite sprite) {
@@ -19,7 +21,7 @@ class SpatialGrid {
     for (int x = x1; x <= x2; x++) {
       for (int y = y1; y <= y2; y++) {
         int key = _hash(x, y);
-        _grid.putIfAbsent(key, () => []).add(sprite);
+        (_grid[key] ??= <Sprite>[]).add(sprite);
       }
     }
   }
@@ -30,17 +32,29 @@ class SpatialGrid {
     int x2 = ((sprite.position.x + sprite.size.x) / cellSize).floor();
     int y2 = ((sprite.position.y + sprite.size.y) / cellSize).floor();
 
-    Set<Sprite> result = {};
+    if (x1 == x2 && y1 == y2) {
+      final List<Sprite>? cell = _grid[_hash(x1, y1)];
+      if (cell == null || cell.isEmpty) return const <Sprite>[];
+      if (cell.length == 1 && identical(cell[0], sprite)) {
+        return const <Sprite>[];
+      }
+      return cell.where((Sprite s) => !identical(s, sprite));
+    }
+
+    final Set<Sprite> result = <Sprite>{};
     for (int x = x1; x <= x2; x++) {
       for (int y = y1; y <= y2; y++) {
-        int key = _hash(x, y);
-        List<Sprite>? cell = _grid[key];
+        final List<Sprite>? cell = _grid[_hash(x, y)];
         if (cell != null) {
-          result.addAll(cell);
+          for (int i = 0; i < cell.length; i++) {
+            final Sprite s = cell[i];
+            if (!identical(s, sprite)) {
+              result.add(s);
+            }
+          }
         }
       }
     }
-    result.remove(sprite);
     return result;
   }
 
