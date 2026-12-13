@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dart2D Performance Optimization Report &amp; Flamegraphs (Trace 1 &rarr; 2 &rarr; 3)</title>
+  <style>
+    :root {
+      --bg: #0f141d;
+      --card: #171e2b;
+      --content: #121824;
+      --border: #2a3447;
+      --fg: #e8eef8;
+      --muted: #9aa7bd;
+      --primary: #4cc3ff;
+      --success: #4cd964;
+      --warning: #ff9d2e;
+      --error: #ff5c4d;
+      --c1: #3b82f6;
+      --c2: #8b5cf6;
+      --c3: #06b6d4;
+      --c4: #10b981;
+      --c5: #ec4899;
+      --c6: #6366f1;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fc;
+        --card: #ffffff;
+        --content: #f1f5f9;
+        --border: #d9e1ec;
+        --fg: #0f172a;
+        --muted: #526075;
+        --primary: #0284c7;
+        --success: #16a34a;
+        --warning: #d97706;
+        --error: #dc2626;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .subcard { background: var(--content); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    h1 { font-size: 20px; margin: 0 0 4px 0; }
+    h2 { font-size: 15px; margin: 0 0 10px 0; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .good { color: var(--success); font-weight: 600; }
+    .warn { color: var(--warning); font-weight: 600; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); }
+    .kpi-val { font-size: 18px; font-weight: 700; margin: 4px 0 2px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      background: var(--content);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.active {
+      background: var(--primary);
+      color: #09101a;
+      border-color: var(--primary);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    input[type="text"] {
+      background: var(--content);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      width: 280px;
+      max-width: 100%;
+    }
+    .inspector {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; border-radius: 6px; background: var(--content); border: 1px solid var(--border);
+      font-size: 12px; margin-bottom: 10px;
+    }
+    .flame-scroll { width: 100%; overflow-x: auto; }
+    .breadcrumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+    .crumb { background: none; border: none; color: var(--muted); cursor: pointer; padding: 0; font-family: inherit; font-size: 12px; }
+    .crumb.last { color: var(--fg); font-weight: 600; cursor: default; }
+    .two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Header -->
+    <div class="card">
+      <h1>Dart2D Performance Optimization &amp; Flamegraph Comparison</h1>
+      <div class="muted">
+        All three Chrome DevTools captures (~52&ndash;53s each) decoded with <span class="mono">wormworld.dart.js.map</span>:
+        <strong>Trace 1</strong> (baseline) &rarr; <strong>Trace 2</strong> (after Pass 1) &rarr; <strong>Trace 3</strong> (after Pass 2)
+      </div>
+    </div>
+
+    <!-- Before -> After Comparison Table -->
+    <div class="card">
+      <h2>Before &rarr; After Comparison (Trace 1 &rarr; Trace 2 &rarr; Trace 3)</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th class="num">Trace 1 (Baseline)</th>
+              <th class="num">Trace 2 (Pass 1)</th>
+              <th class="num">Trace 3 (Pass 2)</th>
+              <th>Net Change (Trace 1 &rarr; 3)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Capture Duration</td>
+              <td class="num mono">52.33 s</td>
+              <td class="num mono">53.45 s</td>
+              <td class="num mono">52.79 s</td>
+              <td class="muted">Comparable ~53s gameplay windows</td>
+            </tr>
+            <tr>
+              <td>Active Main-Thread CPU</td>
+              <td class="num mono">12.66 s (24.2%)</td>
+              <td class="num mono">17.17 s (32.1%)</td>
+              <td class="num mono good">12.33 s (23.4%)</td>
+              <td class="good">-28.2% active CPU vs Trace 2</td>
+            </tr>
+            <tr>
+              <td>Average Frame Rate</td>
+              <td class="num mono">99.5 FPS</td>
+              <td class="num mono good">200.0 FPS</td>
+              <td class="num mono">100.0 FPS</td>
+              <td class="muted">Smooth, zero frame-cap stalls</td>
+            </tr>
+            <tr>
+              <td><span class="mono">rAF</span> Frame Work (avg / max)</td>
+              <td class="num mono">1.44 / 18.82 ms</td>
+              <td class="num mono">1.01 / 8.57 ms</td>
+              <td class="num mono">1.53 / 12.24 ms</td>
+              <td class="good">Max frame spike -35% (18.8 &rarr; 12.2 ms)</td>
+            </tr>
+            <tr>
+              <td>Long Tasks (&gt; 16.6 ms)</td>
+              <td class="num mono warn">37 (max 73.9 ms)</td>
+              <td class="num mono good">1</td>
+              <td class="num mono good">1</td>
+              <td class="good">-97% jank tasks</td>
+            </tr>
+            <tr>
+              <td><span class="mono">(program)</span> Native Chrome Work</td>
+              <td class="num mono">5,182.0 ms</td>
+              <td class="num mono">6,472.5 ms</td>
+              <td class="num mono good">4,302.9 ms</td>
+              <td class="good">-17.0% vs Trace 1 (-33.5% vs Trace 2)</td>
+            </tr>
+            <tr>
+              <td><span class="mono">setTimeout</span> + <span class="mono">clearTimeout</span></td>
+              <td class="num mono warn">439.7 ms</td>
+              <td class="num mono good">0 ms</td>
+              <td class="num mono good">0 ms</td>
+              <td class="good">100% eliminated</td>
+            </tr>
+            <tr>
+              <td><span class="mono">getImageData</span> (BrickBuilder)</td>
+              <td class="num mono warn">333.4 ms</td>
+              <td class="num mono good">0 ms</td>
+              <td class="num mono good">0 ms</td>
+              <td class="good">100% eliminated</td>
+            </tr>
+            <tr>
+              <td><span class="mono">drawImage</span></td>
+              <td class="num mono warn">764.0 ms</td>
+              <td class="num mono">317.0 ms</td>
+              <td class="num mono good">375.7 ms</td>
+              <td class="good">-50.8% (DeathClipRecorder blit removed)</td>
+            </tr>
+            <tr>
+              <td><span class="mono">createImageBitmap</span> (DeathClipRecorder)</td>
+              <td class="num mono">0 ms</td>
+              <td class="num mono warn">624.4 ms</td>
+              <td class="num mono good">315.5 ms</td>
+              <td class="good">-49.5% vs Trace 2 (<span class="mono">resizeQuality: 'low'</span>)</td>
+            </tr>
+            <tr>
+              <td><span class="mono">HudMessages.render</span></td>
+              <td class="num mono">279.9 ms</td>
+              <td class="num mono warn">~398.1 ms</td>
+              <td class="num mono good">51.3 ms</td>
+              <td class="good">-81.7% vs Trace 1 (-87% vs Trace 2)</td>
+            </tr>
+            <tr>
+              <td><span class="mono">Powerup._drawMysteryQuestionCloud</span> (self)</td>
+              <td class="num mono">42.0 ms</td>
+              <td class="num mono warn">137.0 ms</td>
+              <td class="num mono good">31.9 ms</td>
+              <td class="good">-76.7% vs Trace 2 (offscreen stamps)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Steps We Took -->
+    <div class="two-col">
+      <div class="card">
+        <h2>Pass 1 Optimizations (Trace 1 &rarr; Trace 2)</h2>
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:12px;">
+          <div class="subcard">
+            <strong>1. Async <span class="mono">DeathClipEncoder.captureFrame</span> (<span class="mono">web/index.html</span>)</strong>
+            <div class="muted">Replaced synchronous 1280&times;720 &rarr; 848&times;480 offscreen <span class="mono">drawImage</span> (537.5 ms) with async <span class="mono">createImageBitmap</span>.</div>
+          </div>
+          <div class="subcard">
+            <strong>2. Eliminate <span class="mono">_scheduleNextStep</span> timer churn (<span class="mono">web/wormworld.dart</span>)</strong>
+            <div class="muted">Replaced per-frame <span class="mono">new Timer</span> + <span class="mono">.cancel()</span> (439.7 ms) with one persistent 200 ms <span class="mono">Timer.periodic</span> watchdog and cached <span class="mono">_rafCallback</span>.</div>
+          </div>
+          <div class="subcard">
+            <strong>3. CPU terrain lookups for <span class="mono">BrickBuilder</span> (<span class="mono">byteworld.dart</span>, <span class="mono">brick_builder.dart</span>)</strong>
+            <div class="muted">Read <span class="mono">_terrainRgba</span> + <span class="mono">_collisionBuffer</span> directly instead of <span class="mono">ByteWorld.getImageDataFor</span> (333.4 ms &rarr; 0 ms).</div>
+          </div>
+          <div class="subcard">
+            <strong>4. Zero-alloc <span class="mono">Network.hasNetworkProblem</span> &amp; <span class="mono">SpatialGrid</span> pooling</strong>
+            <div class="muted">Iterated <span class="mono">peer.connections.values</span> in place (203 ms) and reused <span class="mono">SpatialGrid</span> cell lists + single-cell fast path (133 ms).</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Pass 2 Optimizations (Trace 2 &rarr; Trace 3)</h2>
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:12px;">
+          <div class="subcard">
+            <strong>1. Fast <span class="mono">createImageBitmap</span> downscale (<span class="mono">web/index.html</span>)</strong>
+            <div class="muted">Added <span class="mono">resizeQuality: 'low'</span> and bypassed <span class="mono">createImageBitmap</span> when canvas is already 848&times;480 (624.4 ms &rarr; 315.5 ms).</div>
+          </div>
+          <div class="subcard">
+            <strong>2. Cache <span class="mono">HudMessage</span> cartoon banners (<span class="mono">hud_messages.dart</span>)</strong>
+            <div class="muted">Rendered pill, gradient, badge, and outlined text once per message to an offscreen canvas (~398 ms &rarr; 51.3 ms; <span class="mono">strokeText</span>/<span class="mono">measureText</span> gone from Top 15).</div>
+          </div>
+          <div class="subcard">
+            <strong>3. Static <span class="mono">Powerup</span> mystery stamps (<span class="mono">powerup.dart</span>)</strong>
+            <div class="muted">Pre-rendered aura gradient, sunburst rays, cloud ring, and 5 colored <span class="mono">?</span> glyphs once (137.0 ms &rarr; 31.9 ms self-time).</div>
+          </div>
+          <div class="subcard">
+            <strong>4. Dirty-check <span class="mono">MobileControls._syncChatBarOverlay</span> (<span class="mono">mobile_controls.dart</span>)</strong>
+            <div class="muted">Cached visibility and CSS geometry so unchanged frames skip DOM style writes.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Flamegraph Switcher -->
+    <div class="card">
+      <div class="controls">
+        <div class="tabs">
+          <button class="btn" data-trace="t1">Trace 1 (Baseline)</button>
+          <button class="btn" data-trace="t2">Trace 2 (Pass 1)</button>
+          <button class="btn active" data-trace="t3">Trace 3 (Pass 2)</button>
+        </div>
+        <div class="tabs">
+          <button class="btn" id="resetZoomBtn">Reset Zoom</button>
+          <input id="searchInput" type="text" placeholder="Filter Dart symbol or file (e.g. drawImage, _drawSkyStars)" />
+        </div>
+      </div>
+
+      <div id="traceStats" class="grid" style="margin-bottom:12px;"></div>
+
+      <div class="breadcrumbs" id="breadcrumbs" style="margin-bottom:8px;"></div>
+
+      <div id="inspector" class="inspector"></div>
+
+      <div class="flame-scroll">
+        <div id="flameContainer" style="min-width:720px;user-select:none;"></div>
+      </div>
+    </div>
+
+    <!-- Top Self & Inclusive Tables for Selected Trace -->
+    <div class="two-col">
+      <div class="card" style="overflow-x:auto;">
+        <h2 id="selfTitle">Top Self-Time Functions</h2>
+        <table>
+          <thead>
+            <tr><th>Dart / Browser Symbol</th><th class="num">Self (ms)</th><th class="num">% Active</th></tr>
+          </thead>
+          <tbody id="selfBody"></tbody>
+        </table>
+      </div>
+      <div class="card" style="overflow-x:auto;">
+        <h2 id="incTitle">Top Inclusive Functions</h2>
+        <table>
+          <thead>
+            <tr><th>Dart / Browser Symbol</th><th class="num">Total (ms)</th><th class="num">% Active</th></tr>
+          </thead>
+          <tbody id="incBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TRACES = {"t1":{"title":"Trace 1 \u2014 Baseline (trace.gzip.gz)","durationMs":52331.4,"activeMs":12657.6,"pct":24.2,"fps":99.5,"rafAvg":1.44,"rafMax":18.82,"longTasks":37,"flame":{"n":"Active Main Thread (excl. idle)","f":"","s":0.0,"t":12642.2,"c":[{"n":"_functionToJS1","f":"/_internal/js_runtime/lib/js_allow_interop_patch.dart:129","s":11.2,"t":7373.7,"c":[{"n":"_callDartFunctionFast1","f":"/_internal/js_runtime/lib/js_allow_interop_patch.dart:346","s":0.1,"t":7362.5,"c":[{"n":"_scheduleNextStep.<anonymous function>","f":"/wormworld.dart:230","s":0.1,"t":7281.7,"c":[{"n":"_runScheduledStep","f":"/wormworld.dart:216","s":0.1,"t":7281.7,"c":[{"n":"step","f":"/wormworld.dart:246","s":55.8,"t":7092.1,"c":[{"n":"WormWorld.frameDraw","f":"/packages/dart2d/worlds/worm_world.dart:530","s":109.0,"t":5112.7,"c":[{"n":"MovingSprite.drawWithInterpolation","f":"/packages/dart2d/sprites/movingsprite.dart:132","s":42.3,"t":1138.9,"c":[{"n":"PlayerDeathEffect.draw","f":"/packages/dart2d/sprites/death_effect.dart:911","s":3.0,"t":257.3,"c":[{"n":"PlayerDeathEffect._drawPopFinale","f":"/packages/dart2d/sprites/death_effect.dart:620","s":13.4,"t":243.1,"c":[{"n":"PlayerDeathEffect._drawConfettiBurst","f":"/packages/dart2d/sprites/death_effect.dart:730","s":79.9,"t":204.1,"c":[]}]}]},{"n":"LocalPlayerSprite.draw","f":"/packages/dart2d/sprites/worm_player.dart:600","s":23.5,"t":239.6,"c":[{"n":"PlayerGunSprite.draw","f":"/packages/dart2d/sprites/worm_player.dart:1952","s":4.9,"t":41.2,"c":[]}]},{"n":"Particles.draw","f":"/packages/dart2d/sprites/particles.dart:228","s":14.7,"t":183.2,"c":[{"n":"Particles._drawFireStream","f":"/packages/dart2d/sprites/particles.dart:411","s":61.6,"t":99.0,"c":[]},{"n":"Particles._drawRocketTrail","f":"/packages/dart2d/sprites/particles.dart:306","s":13.4,"t":54.8,"c":[{"n":"drawImage","f":"","s":38.7,"t":38.7,"c":[]}]}]},{"n":"Powerup.draw","f":"/packages/dart2d/sprites/powerup.dart:173","s":3.4,"t":135.1,"c":[{"n":"Powerup._drawMysteryQuestionCloud","f":"/packages/dart2d/sprites/powerup.dart:188","s":42.0,"t":124.9,"c":[]}]},{"n":"TerrainDebrisEffect.draw","f":"/packages/dart2d/sprites/weapons/explosion_effects.dart:494","s":31.5,"t":105.3,"c":[]},{"n":"ExplosionEffect.draw","f":"/packages/dart2d/sprites/weapons/explosion_effects.dart:139","s":27.1,"t":35.9,"c":[]}]},{"n":"WormWorld.checkSpriteCollisions","f":"/packages/dart2d/worlds/worm_world.dart:354","s":30.0,"t":746.3,"c":[{"n":"WorldDamageProjectile.collide","f":"/packages/dart2d/sprites/world_damage_projectile.dart:90","s":0.4,"t":448.7,"c":[{"n":"WorldDamageProjectile.handleWorldCollide","f":"/packages/dart2d/sprites/world_damage_projectile.dart:115","s":0.0,"t":312.0,"c":[{"n":"BrickBuilder.explode","f":"/packages/dart2d/sprites/weapons/brick_builder.dart:283","s":0.1,"t":246.9,"c":[{"n":"BrickBuilder.previewAlignedOrigin","f":"/packages/dart2d/sprites/weapons/brick_builder.dart:105","s":0.5,"t":232.2,"c":[{"n":"ByteWorld.getImageDataFor","f":"/packages/dart2d/worlds/byteworld.dart:281","s":0.5,"t":230.0,"c":[]}]}]},{"n":"WorldDamageProjectile.explode","f":"/packages/dart2d/sprites/world_damage_projectile.dart:142","s":0.6,"t":65.1,"c":[{"n":"WormWorld.explosionAtSprite","f":"/packages/dart2d/worlds/worm_world.dart:1270","s":0.0,"t":64.6,"c":[{"n":"WormWorld.clearWorldArea","f":"/packages/dart2d/worlds/worm_world.dart:1297","s":2.4,"t":41.9,"c":[]}]}]}]},{"n":"BrickBuilder.explode","f":"/packages/dart2d/sprites/weapons/brick_builder.dart:283","s":0.0,"t":104.2,"c":[{"n":"BrickBuilder.previewAlignedOrigin","f":"/packages/dart2d/sprites/weapons/brick_builder.dart:105","s":0.0,"t":102.4,"c":[{"n":"ByteWorld.getImageDataFor","f":"/packages/dart2d/worlds/byteworld.dart:281","s":0.0,"t":102.4,"c":[{"n":"getImageData","f":"","s":102.4,"t":102.4,"c":[]}]}]}]}]},{"n":"SpatialGrid.query","f":"/packages/dart2d/phys/spatial_grid.dart:27","s":9.4,"t":133.6,"c":[{"n":"SetBase.addAll","f":"/collection/set.dart:57","s":4.2,"t":106.2,"c":[{"n":"_LinkedHashSet.add","f":"/_internal/js_runtime/lib/collection_patch.dart:1199","s":16.3,"t":73.2,"c":[{"n":"_LinkedHashSet._add","f":"/_internal/js_runtime/lib/collection_patch.dart:1213","s":26.0,"t":47.7,"c":[]}]}]}]},{"n":"DartProjectile.collide","f":"/packages/dart2d/sprites/weapons/dart_weapon.dart:47","s":0.9,"t":37.5,"c":[]}]},{"n":"Network.frame","f":"/packages/dart2d/net/network.dart:1081","s":8.0,"t":728.9,"c":[{"n":"PeerWrapper.tickConnections","f":"/packages/dart2d/net/peer.dart:368","s":15.3,"t":680.9,"c":[{"n":"ConnectionWrapper.tick","f":"/packages/dart2d/net/connection.dart:651","s":17.9,"t":648.9,"c":[{"n":"Network.stateBundle","f":"/packages/dart2d/net/network.dart:1632","s":34.4,"t":304.3,"c":[{"n":"toSpriteUpdate","f":"/packages/dart2d/net/state_updates.dart:57","s":18.7,"t":139.3,"c":[]},{"n":"LocalPlayerSprite.getCommanderToOwnerData","f":"/packages/dart2d/sprites/worm_player.dart:236","s":13.0,"t":60.7,"c":[]}]},{"n":"ConnectionWrapper.sendData","f":"/packages/dart2d/net/connection.dart:713","s":4.4,"t":298.1,"c":[{"n":"GeneratedMessage.writeToBuffer","f":"/packages/protobuf/src/protobuf/generated_message.dart:165","s":7.9,"t":212.0,"c":[{"n":"_writeToCodedBufferWriter","f":"/packages/protobuf/src/protobuf/coded_buffer.dart:7","s":0.5,"t":168.6,"c":[]}]}]}]}]}]},{"n":"DeathClipRecorder.maybeCaptureFrame","f":"/packages/dart2d/util/death_clip_recorder.dart:217","s":0.0,"t":634.7,"c":[{"n":"JSObjectUnsafeUtilExtension.callMethod","f":"/js_interop_unsafe/js_interop_unsafe.dart:71","s":0.0,"t":602.4,"c":[{"n":"JSObjectUnsafeUtilExtension._callMethod","f":"/_internal/js_shared/lib/js_interop_unsafe_patch.dart:29","s":1.7,"t":602.4,"c":[{"n":"captureFrame","f":"index.html:691","s":3.8,"t":600.8,"c":[{"n":"drawImage","f":"","s":537.5,"t":537.5,"c":[]}]}]}]}]},{"n":"HudMessages.render","f":"/packages/dart2d/util/hud_messages.dart:384","s":3.7,"t":279.9,"c":[{"n":"HudMessages._drawCartoonBanner","f":"/packages/dart2d/util/hud_messages.dart:244","s":44.6,"t":245.4,"c":[{"n":"HudMessages._drawBadgeIcon","f":"/packages/dart2d/util/hud_messages.dart:164","s":29.7,"t":50.7,"c":[]}]}]},{"n":"MobileControls.draw","f":"/packages/dart2d/util/mobile_controls.dart:475","s":10.5,"t":244.5,"c":[{"n":"MobileControls._syncChatBarOverlay","f":"/packages/dart2d/util/mobile_controls.dart:178","s":56.1,"t":117.1,"c":[]},{"n":"MobileControls._drawEmojiButtons","f":"/packages/dart2d/util/mobile_controls.dart:782","s":16.1,"t":43.4,"c":[]},{"n":"MobileControls._drawSoundButton","f":"/packages/dart2d/util/mobile_controls.dart:656","s":14.6,"t":41.6,"c":[]}]},{"n":"LocalPlayerSprite.frame","f":"/packages/dart2d/sprites/worm_player.dart:1096","s":26.3,"t":216.6,"c":[{"n":"LocalPlayerSprite.checkShouldFire","f":"/packages/dart2d/sprites/worm_player.dart:1391","s":3.7,"t":77.5,"c":[]}]},{"n":"Network.hasNetworkProblem","f":"/packages/dart2d/net/network.dart:871","s":8.4,"t":203.3,"c":[{"n":"Network.safeActiveConnections","f":"/packages/dart2d/net/network.dart:637","s":15.3,"t":114.9,"c":[{"n":"List.from","f":"/_internal/js_runtime/lib/core_patch.dart:337","s":7.1,"t":47.3,"c":[]},{"n":"JsLinkedHashMap.[]=","f":"/_internal/js_runtime/lib/linked_hash_map.dart:110","s":3.9,"t":37.7,"c":[]}]},{"n":"List.of","f":"/_internal/js_runtime/lib/core_patch.dart:347","s":6.3,"t":65.0,"c":[{"n":"List._of","f":"/_internal/js_runtime/lib/core_patch.dart:362","s":6.6,"t":58.4,"c":[]}]}]},{"n":"HudMessages.drawNetworkStatusPill","f":"/packages/dart2d/util/hud_messages.dart:555","s":26.5,"t":162.9,"c":[]},{"n":"WeaponStateHud._drawWeaponHelper","f":"/packages/dart2d/weapons/weapon_hud.dart:178","s":5.9,"t":147.9,"c":[{"n":"WeaponStateHud._drawChangeTime","f":"/packages/dart2d/weapons/weapon_hud.dart:11","s":5.9,"t":66.5,"c":[{"n":"WeaponStateHud._drawWheelClipBadge","f":"/packages/dart2d/weapons/weapon_hud.dart:93","s":11.7,"t":35.3,"c":[]}]},{"n":"_drawWeaponIconAt","f":"/packages/dart2d/weapons/weapon_icons.dart:3","s":12.7,"t":45.8,"c":[]}]},{"n":"drawKilledView","f":"/packages/dart2d/worlds/world_util.dart:1022","s":7.6,"t":116.3,"c":[{"n":"drawPlayerStats","f":"/packages/dart2d/worlds/world_util.dart:597","s":13.8,"t":94.5,"c":[]}]},{"n":"WormWorld.drawFpsCounters","f":"/packages/dart2d/worlds/worm_world.dart:1528","s":13.2,"t":59.0,"c":[]},{"n":"WorldGenerator.drawGameplaySky","f":"/packages/dart2d/worlds/world_generator.dart:250","s":2.2,"t":48.2,"c":[]},{"n":"HunterSharkProjectile.frame","f":"/packages/dart2d/sprites/weapons/hunter_shark.dart:287","s":3.7,"t":36.9,"c":[]}]},{"n":"_scheduleNextStep","f":"/wormworld.dart:225","s":45.6,"t":1911.4,"c":[{"n":"requestAnimationFrame","f":"","s":1605.7,"t":1605.7,"c":[]},{"n":"Timer","f":"/async/timer.dart:42","s":0.1,"t":251.7,"c":[{"n":"_RootZone.createTimer","f":"/async/zone.dart:1872","s":0.3,"t":251.6,"c":[{"n":"Timer._createTimer","f":"/_internal/js_runtime/lib/async_patch.dart:104","s":0.0,"t":251.2,"c":[{"n":"_TimerImpl","f":"/_internal/js_runtime/lib/async_patch.dart:124","s":0.0,"t":251.2,"c":[{"n":"_TimerImpl","f":"/_internal/js_runtime/lib/async_patch.dart:124","s":3.7,"t":251.2,"c":[{"n":"setTimeout","f":"","s":247.4,"t":247.4,"c":[]}]}]}]}]}]}]}]},{"n":"_TimerImpl.cancel","f":"/_internal/js_runtime/lib/async_patch.dart:171","s":1.7,"t":188.3,"c":[{"n":"clearTimeout","f":"","s":186.6,"t":186.6,"c":[]}]}]}]},{"n":"RtcConnectionFactory.createInboundConnection.<anonymous function>.<anonymous function>","f":"/web_bindings.dart:412","s":2.6,"t":67.3,"c":[{"n":"ConnectionWrapper.receiveData","f":"/packages/dart2d/net/connection.dart:387","s":2.8,"t":63.7,"c":[]}]}]}]},{"n":"(program)","f":"","s":5182.0,"t":5182.0,"c":[]},{"n":"(garbage collector)","f":"","s":86.6,"t":86.6,"c":[]}]},"self":[{"label":"(program)","ms":5181.99,"pct":40.94},{"label":"requestAnimationFrame","ms":1605.73,"pct":12.69},{"label":"drawImage","ms":763.99,"pct":6.04},{"label":"getImageData","ms":333.37,"pct":2.63},{"label":"setTimeout","ms":253.01,"pct":2.0},{"label":"clearTimeout","ms":186.7,"pct":1.48},{"label":"fill","ms":144.22,"pct":1.14},{"label":"_isTestViaProperty (/_internal/js_shared/lib/rti.dart:1486)","ms":140.07,"pct":1.11},{"label":"WormWorld.frameDraw (/packages/dart2d/worlds/worm_world.dart:530)","ms":109.04,"pct":0.86},{"label":"(garbage collector)","ms":86.58,"pct":0.68},{"label":"set font","ms":85.31,"pct":0.67},{"label":"save","ms":83.3,"pct":0.66},{"label":"PlayerDeathEffect._drawConfettiBurst (/packages/dart2d/sprites/death_effect.dart:730)","ms":79.93,"pct":0.63},{"label":"_Universe.evalInEnvironment (/_internal/js_shared/lib/rti.dart:2390)","ms":77.54,"pct":0.61},{"label":"strokeText","ms":77.41,"pct":0.61}],"inc":[{"label":"_functionToJS1 (/_internal/js_runtime/lib/js_allow_interop_patch.dart:129)","ms":7373.66,"pct":58.25},{"label":"_callDartFunctionFast1 (/_internal/js_runtime/lib/js_allow_interop_patch.dart:346)","ms":7362.47,"pct":58.17},{"label":"_scheduleNextStep.<anonymous function> (/wormworld.dart:230)","ms":7281.75,"pct":57.53},{"label":"_runScheduledStep (/wormworld.dart:216)","ms":7281.66,"pct":57.53},{"label":"step (/wormworld.dart:246)","ms":7092.12,"pct":56.03},{"label":"(program)","ms":5181.99,"pct":40.94},{"label":"WormWorld.frameDraw (/packages/dart2d/worlds/worm_world.dart:530)","ms":5112.77,"pct":40.39},{"label":"_scheduleNextStep (/wormworld.dart:225)","ms":1912.58,"pct":15.11},{"label":"requestAnimationFrame","ms":1605.73,"pct":12.69},{"label":"MovingSprite.drawWithInterpolation (/packages/dart2d/sprites/movingsprite.dart:132)","ms":1138.88,"pct":9.0},{"label":"drawImage","ms":763.99,"pct":6.04},{"label":"WormWorld.checkSpriteCollisions (/packages/dart2d/worlds/worm_world.dart:354)","ms":746.63,"pct":5.9},{"label":"Network.frame (/packages/dart2d/net/network.dart:1081)","ms":728.9,"pct":5.76},{"label":"PeerWrapper.tickConnections (/packages/dart2d/net/peer.dart:368)","ms":681.94,"pct":5.39},{"label":"ConnectionWrapper.tick (/packages/dart2d/net/connection.dart:651)","ms":648.88,"pct":5.13}]},"t2":{"title":"Trace 2 \u2014 After Pass 1 (trace2.gzip.gz)","durationMs":53448.3,"activeMs":17166.2,"pct":32.1,"fps":200.0,"rafAvg":1.01,"rafMax":8.57,"longTasks":1,"flame":{"n":"Active Main Thread (excl. idle)","f":"","s":0.0,"t":17124.8,"c":[{"n":"_functionToJS1","f":"/_internal/js_runtime/lib/js_allow_interop_patch.dart:129","s":23.6,"t":10508.9,"c":[{"n":"_rafCallback.<anonymous function>","f":"/wormworld.dart:211","s":1.3,"t":5948.0,"c":[{"n":"step","f":"/wormworld.dart:263","s":66.7,"t":5945.0,"c":[{"n":"WormWorld.frameDraw","f":"/packages/dart2d/worlds/worm_world.dart:530","s":102.3,"t":3981.3,"c":[{"n":"MovingSprite.drawWithInterpolation","f":"/packages/dart2d/sprites/movingsprite.dart:132","s":35.2,"t":1182.6,"c":[{"n":"PlayerDeathEffect.draw","f":"/packages/dart2d/sprites/death_effect.dart:911","s":6.1,"t":377.8,"c":[{"n":"PlayerDeathEffect._drawPopFinale","f":"/packages/dart2d/sprites/death_effect.dart:620","s":13.5,"t":348.5,"c":[{"n":"PlayerDeathEffect._drawConfettiBurst","f":"/packages/dart2d/sprites/death_effect.dart:730","s":102.8,"t":301.0,"c":[]}]}]},{"n":"LocalPlayerSprite.draw","f":"/packages/dart2d/sprites/worm_player.dart:600","s":16.4,"t":218.3,"c":[]},{"n":"Powerup.draw","f":"/packages/dart2d/sprites/powerup.dart:173","s":4.2,"t":165.5,"c":[{"n":"Powerup._drawMysteryQuestionCloud","f":"/packages/dart2d/sprites/powerup.dart:188","s":74.7,"t":158.4,"c":[]}]},{"n":"Particles.draw","f":"/packages/dart2d/sprites/particles.dart:228","s":5.2,"t":118.3,"c":[{"n":"Particles._drawRocketTrail","f":"/packages/dart2d/sprites/particles.dart:306","s":27.4,"t":107.1,"c":[{"n":"drawImage","f":"","s":68.6,"t":68.6,"c":[]}]}]},{"n":"TerrainDebrisEffect.draw","f":"/packages/dart2d/sprites/weapons/explosion_effects.dart:494","s":29.5,"t":67.9,"c":[]},{"n":"DartImpactEffect.draw","f":"/packages/dart2d/sprites/weapons/dart_weapon.dart:213","s":30.8,"t":54.2,"c":[]}]},{"n":"Network.frame","f":"/packages/dart2d/net/network.dart:1082","s":6.2,"t":496.5,"c":[{"n":"PeerWrapper.tickConnections","f":"/packages/dart2d/net/peer.dart:368","s":11.2,"t":442.3,"c":[{"n":"ConnectionWrapper.tick","f":"/packages/dart2d/net/connection.dart:651","s":16.2,"t":415.6,"c":[{"n":"Network.stateBundle","f":"/packages/dart2d/net/network.dart:1633","s":21.6,"t":199.5,"c":[{"n":"toSpriteUpdate","f":"/packages/dart2d/net/state_updates.dart:57","s":18.1,"t":89.6,"c":[]}]},{"n":"ConnectionWrapper.sendData","f":"/packages/dart2d/net/connection.dart:713","s":4.7,"t":181.2,"c":[{"n":"GeneratedMessage.writeToBuffer","f":"/packages/protobuf/src/protobuf/generated_message.dart:165","s":5.7,"t":138.7,"c":[{"n":"_writeToCodedBufferWriter","f":"/packages/protobuf/src/protobuf/coded_buffer.dart:7","s":1.1,"t":109.5,"c":[{"n":"CodedBufferWriter.writeField","f":"/packages/protobuf/src/protobuf/coded_buffer_writer.dart:67","s":1.6,"t":108.4,"c":[{"n":"CodedBufferWriter._writeValueAs","f":"/packages/protobuf/src/protobuf/coded_buffer_writer.dart:334","s":2.2,"t":101.7,"c":[]}]}]}]}]}]}]}]},{"n":"DeathClipRecorder.maybeCaptureFrame","f":"/packages/dart2d/util/death_clip_recorder.dart:217","s":1.7,"t":401.7,"c":[{"n":"JSObjectUnsafeUtilExtension.callMethod","f":"/js_interop_unsafe/js_interop_unsafe.dart:71","s":1.1,"t":367.5,"c":[{"n":"captureFrame","f":"index.html:688","s":11.0,"t":366.4,"c":[{"n":"createImageBitmap","f":"","s":353.8,"t":353.8,"c":[]}]}]}]},{"n":"HudMessages.render","f":"/packages/dart2d/util/hud_messages.dart:384","s":8.1,"t":249.9,"c":[{"n":"HudMessages._drawCartoonBanner","f":"/packages/dart2d/util/hud_messages.dart:244","s":56.1,"t":233.8,"c":[]}]},{"n":"drawKilledView","f":"/packages/dart2d/worlds/world_util.dart:1022","s":14.5,"t":237.7,"c":[{"n":"drawPlayerStats","f":"/packages/dart2d/worlds/world_util.dart:597","s":31.8,"t":193.3,"c":[{"n":"_drawCartoonText","f":"/packages/dart2d/worlds/world_util.dart:33","s":11.7,"t":56.7,"c":[]}]}]},{"n":"WormWorld.checkSpriteCollisions","f":"/packages/dart2d/worlds/worm_world.dart:354","s":19.5,"t":236.3,"c":[{"n":"WorldDamageProjectile.collide","f":"/packages/dart2d/sprites/world_damage_projectile.dart:90","s":1.5,"t":88.7,"c":[]}]},{"n":"LocalPlayerSprite.frame","f":"/packages/dart2d/sprites/worm_player.dart:1096","s":28.7,"t":188.6,"c":[]},{"n":"MobileControls.draw","f":"/packages/dart2d/util/mobile_controls.dart:475","s":8.2,"t":174.9,"c":[{"n":"MobileControls._syncChatBarOverlay","f":"/packages/dart2d/util/mobile_controls.dart:178","s":39.7,"t":79.9,"c":[]}]},{"n":"HudMessages.drawNetworkStatusPill","f":"/packages/dart2d/util/hud_messages.dart:555","s":40.9,"t":170.3,"c":[]},{"n":"WeaponStateHud._drawWeaponHelper","f":"/packages/dart2d/weapons/weapon_hud.dart:178","s":7.9,"t":158.8,"c":[{"n":"WeaponStateHud._drawChangeTime","f":"/packages/dart2d/weapons/weapon_hud.dart:11","s":12.9,"t":69.5,"c":[]},{"n":"WeaponStateHud._drawMysteryRouletteHud","f":"/packages/dart2d/weapons/weapon_hud.dart:201","s":15.3,"t":59.2,"c":[]}]},{"n":"WormWorld.drawFpsCounters","f":"/packages/dart2d/worlds/worm_world.dart:1528","s":31.0,"t":62.4,"c":[]}]},{"n":"_scheduleNextStep","f":"/wormworld.dart:248","s":57.4,"t":1876.0,"c":[{"n":"requestAnimationFrame","f":"","s":1811.2,"t":1811.2,"c":[]}]}]}]},{"n":"_callDartFunctionFast1","f":"/_internal/js_runtime/lib/js_allow_interop_patch.dart:346","s":0.1,"t":4488.8,"c":[{"n":"_rafCallback.<anonymous function>","f":"/wormworld.dart:211","s":0.1,"t":4438.7,"c":[{"n":"step","f":"/wormworld.dart:263","s":45.2,"t":4438.6,"c":[{"n":"WormWorld.frameDraw","f":"/packages/dart2d/worlds/worm_world.dart:530","s":63.7,"t":2780.6,"c":[{"n":"MovingSprite.drawWithInterpolation","f":"/packages/dart2d/sprites/movingsprite.dart:132","s":28.6,"t":863.4,"c":[{"n":"LocalPlayerSprite.draw","f":"/packages/dart2d/sprites/worm_player.dart:600","s":18.6,"t":192.8,"c":[]},{"n":"PlayerDeathEffect.draw","f":"/packages/dart2d/sprites/death_effect.dart:911","s":2.4,"t":185.1,"c":[{"n":"PlayerDeathEffect._drawPopFinale","f":"/packages/dart2d/sprites/death_effect.dart:620","s":8.2,"t":168.2,"c":[{"n":"PlayerDeathEffect._drawConfettiBurst","f":"/packages/dart2d/sprites/death_effect.dart:730","s":45.0,"t":145.2,"c":[]}]}]},{"n":"Powerup.draw","f":"/packages/dart2d/sprites/powerup.dart:173","s":3.8,"t":146.6,"c":[{"n":"Powerup._drawMysteryQuestionCloud","f":"/packages/dart2d/sprites/powerup.dart:188","s":62.4,"t":137.9,"c":[]}]},{"n":"TerrainDebrisEffect.draw","f":"/packages/dart2d/sprites/weapons/explosion_effects.dart:494","s":23.0,"t":73.6,"c":[]},{"n":"CatLitterBox.draw","f":"/packages/dart2d/sprites/weapons/cat_litter.dart:206","s":10.8,"t":58.1,"c":[]}]},{"n":"Network.frame","f":"/packages/dart2d/net/network.dart:1082","s":3.8,"t":338.0,"c":[{"n":"PeerWrapper.tickConnections","f":"/packages/dart2d/net/peer.dart:368","s":7.9,"t":296.2,"c":[{"n":"ConnectionWrapper.tick","f":"/packages/dart2d/net/connection.dart:651","s":5.0,"t":274.7,"c":[{"n":"Network.stateBundle","f":"/packages/dart2d/net/network.dart:1633","s":19.6,"t":132.7,"c":[{"n":"toSpriteUpdate","f":"/packages/dart2d/net/state_updates.dart:57","s":10.3,"t":55.4,"c":[]}]},{"n":"ConnectionWrapper.sendData","f":"/packages/dart2d/net/connection.dart:713","s":2.2,"t":127.0,"c":[{"n":"GeneratedMessage.writeToBuffer","f":"/packages/protobuf/src/protobuf/generated_message.dart:165","s":6.0,"t":98.7,"c":[{"n":"_writeToCodedBufferWriter","f":"/packages/protobuf/src/protobuf/coded_buffer.dart:7","s":0.6,"t":74.7,"c":[{"n":"CodedBufferWriter.writeField","f":"/packages/protobuf/src/protobuf/coded_buffer_writer.dart:67","s":2.2,"t":73.0,"c":[]}]}]}]}]}]}]},{"n":"DeathClipRecorder.maybeCaptureFrame","f":"/packages/dart2d/util/death_clip_recorder.dart:217","s":0.6,"t":306.8,"c":[{"n":"JSObjectUnsafeUtilExtension.callMethod","f":"/js_interop_unsafe/js_interop_unsafe.dart:71","s":1.7,"t":280.1,"c":[{"n":"captureFrame","f":"index.html:688","s":7.7,"t":278.4,"c":[{"n":"createImageBitmap","f":"","s":270.6,"t":270.6,"c":[]}]}]}]},{"n":"WeaponStateHud._drawWeaponHelper","f":"/packages/dart2d/weapons/weapon_hud.dart:178","s":4.4,"t":182.7,"c":[{"n":"WeaponStateHud._drawChangeTime","f":"/packages/dart2d/weapons/weapon_hud.dart:11","s":8.3,"t":121.5,"c":[{"n":"WeaponStateHud._drawWheelClipBadge","f":"/packages/dart2d/weapons/weapon_hud.dart:93","s":14.8,"t":56.9,"c":[]}]}]},{"n":"WormWorld.checkSpriteCollisions","f":"/packages/dart2d/worlds/worm_world.dart:354","s":12.8,"t":167.5,"c":[]},{"n":"MobileControls.draw","f":"/packages/dart2d/util/mobile_controls.dart:475","s":5.9,"t":156.7,"c":[{"n":"MobileControls._syncChatBarOverlay","f":"/packages/dart2d/util/mobile_controls.dart:178","s":32.8,"t":72.2,"c":[]}]},{"n":"HudMessages.render","f":"/packages/dart2d/util/hud_messages.dart:384","s":3.0,"t":148.2,"c":[{"n":"HudMessages._drawCartoonBanner","f":"/packages/dart2d/util/hud_messages.dart:244","s":36.6,"t":138.5,"c":[]}]},{"n":"HudMessages.drawNetworkStatusPill","f":"/packages/dart2d/util/hud_messages.dart:555","s":24.3,"t":109.1,"c":[]},{"n":"drawKilledView","f":"/packages/dart2d/worlds/world_util.dart:1022","s":3.5,"t":107.4,"c":[{"n":"drawPlayerStats","f":"/packages/dart2d/worlds/world_util.dart:597","s":16.6,"t":96.6,"c":[]}]},{"n":"LocalPlayerSprite.frame","f":"/packages/dart2d/sprites/worm_player.dart:1096","s":13.4,"t":104.4,"c":[]}]},{"n":"_scheduleNextStep","f":"/wormworld.dart:248","s":39.9,"t":1596.5,"c":[{"n":"requestAnimationFrame","f":"","s":1551.8,"t":1551.8,"c":[]}]}]}]}]}]},{"n":"(program)","f":"","s":6472.5,"t":6472.5,"c":[]},{"n":"(garbage collector)","f":"","s":143.4,"t":143.4,"c":[]}]},"self":[{"label":"(program)","ms":6472.46,"pct":37.7},{"label":"requestAnimationFrame","ms":3362.97,"pct":19.59},{"label":"createImageBitmap","ms":624.41,"pct":3.64},{"label":"drawImage","ms":316.98,"pct":1.85},{"label":"fill","ms":249.14,"pct":1.45},{"label":"WormWorld.frameDraw (/packages/dart2d/worlds/worm_world.dart:530)","ms":166.46,"pct":0.97},{"label":"strokeText","ms":161.96,"pct":0.94},{"label":"save","ms":153.05,"pct":0.89},{"label":"fillText","ms":150.83,"pct":0.88},{"label":"PlayerDeathEffect._drawConfettiBurst (/packages/dart2d/sprites/death_effect.dart:730)","ms":147.99,"pct":0.86},{"label":"(garbage collector)","ms":143.35,"pct":0.84},{"label":"Powerup._drawMysteryQuestionCloud (/packages/dart2d/sprites/powerup.dart:188)","ms":137.02,"pct":0.8},{"label":"_isTestViaProperty (/_internal/js_shared/lib/rti.dart:1486)","ms":132.93,"pct":0.77},{"label":"measureText","ms":125.04,"pct":0.73},{"label":"step (/wormworld.dart:263)","ms":111.93,"pct":0.65}],"inc":[{"label":"_functionToJS1 (/_internal/js_runtime/lib/js_allow_interop_patch.dart:129)","ms":10508.94,"pct":61.22},{"label":"_rafCallback.<anonymous function> (/wormworld.dart:211)","ms":10386.69,"pct":60.51},{"label":"step (/wormworld.dart:263)","ms":10383.64,"pct":60.49},{"label":"WormWorld.frameDraw (/packages/dart2d/worlds/worm_world.dart:530)","ms":6774.12,"pct":39.46},{"label":"(program)","ms":6472.46,"pct":37.7},{"label":"_callDartFunctionFast1 (/_internal/js_runtime/lib/js_allow_interop_patch.dart:346)","ms":4488.8,"pct":26.15},{"label":"_scheduleNextStep (/wormworld.dart:248)","ms":3474.21,"pct":20.24},{"label":"requestAnimationFrame","ms":3362.97,"pct":19.59},{"label":"MovingSprite.drawWithInterpolation (/packages/dart2d/sprites/movingsprite.dart:132)","ms":2047.46,"pct":11.93},{"label":"Network.frame (/packages/dart2d/net/network.dart:1082)","ms":835.19,"pct":4.87},{"label":"PeerWrapper.tickConnections (/packages/dart2d/net/peer.dart:368)","ms":739.16,"pct":4.31},{"label":"DeathClipRecorder.maybeCaptureFrame (/packages/dart2d/util/death_clip_recorder.dart:217)","ms":709.64,"pct":4.13},{"label":"ConnectionWrapper.tick (/packages/dart2d/net/connection.dart:651)","ms":692.09,"pct":4.03},{"label":"JSObjectUnsafeUtilExtension.callMethod (/js_interop_unsafe/js_interop_unsafe.dart:71)","ms":648.15,"pct":3.78},{"label":"captureFrame (index.html:688)","ms":645.3,"pct":3.76}]},"t3":{"title":"Trace 3 \u2014 After Pass 2 (trace3.gzip.gz)","durationMs":52786.9,"activeMs":12327.0,"pct":23.4,"fps":100.0,"rafAvg":1.53,"rafMax":12.24,"longTasks":1,"flame":{"n":"Active Main Thread (excl. idle)","f":"","s":0.0,"t":12296.1,"c":[{"n":"_functionToJS1","f":"/_internal/js_runtime/lib/js_allow_interop_patch.dart:129","s":18.5,"t":7844.9,"c":[{"n":"_rafCallback.<anonymous function>","f":"/wormworld.dart:211","s":0.1,"t":7355.7,"c":[{"n":"_runScheduledStep","f":"/wormworld.dart:237","s":0.1,"t":6792.6,"c":[{"n":"step","f":"/wormworld.dart:263","s":78.2,"t":6792.0,"c":[{"n":"WormWorld.frameDraw","f":"/packages/dart2d/worlds/worm_world.dart:530","s":151.0,"t":5125.1,"c":[{"n":"MovingSprite.drawWithInterpolation","f":"/packages/dart2d/sprites/movingsprite.dart:132","s":60.5,"t":1662.7,"c":[{"n":"LocalPlayerSprite.draw","f":"/packages/dart2d/sprites/worm_player.dart:600","s":31.6,"t":396.8,"c":[{"n":"LocalPlayerSprite._drawSpicyChickenWings","f":"/packages/dart2d/sprites/worm_player.dart:1850","s":17.9,"t":55.7,"c":[]},{"n":"PlayerGunSprite.draw","f":"/packages/dart2d/sprites/worm_player.dart:1952","s":7.9,"t":53.4,"c":[{"n":"drawImage","f":"","s":38.5,"t":38.5,"c":[]}]},{"n":"LocalPlayerSprite.drawHealthBar","f":"/packages/dart2d/sprites/worm_player.dart:922","s":3.1,"t":44.9,"c":[{"n":"LocalPlayerSprite._drawCartoonStatusBar","f":"/packages/dart2d/sprites/worm_player.dart:996","s":19.3,"t":41.3,"c":[]}]}]},{"n":"PlayerDeathEffect.draw","f":"/packages/dart2d/sprites/death_effect.dart:911","s":4.2,"t":243.1,"c":[{"n":"PlayerDeathEffect._drawPopFinale","f":"/packages/dart2d/sprites/death_effect.dart:620","s":11.0,"t":224.6,"c":[{"n":"PlayerDeathEffect._drawConfettiBurst","f":"/packages/dart2d/sprites/death_effect.dart:730","s":84.3,"t":196.1,"c":[]}]}]},{"n":"Powerup.draw","f":"/packages/dart2d/sprites/powerup.dart:269","s":1.8,"t":201.4,"c":[{"n":"Powerup._drawMysteryQuestionCloud","f":"/packages/dart2d/sprites/powerup.dart:284","s":31.9,"t":187.2,"c":[{"n":"drawImage","f":"","s":69.2,"t":69.2,"c":[]}]}]},{"n":"SkunkCapsuleProjectile.draw","f":"/packages/dart2d/sprites/weapons/skunk_capsule.dart:196","s":54.1,"t":114.6,"c":[]},{"n":"TerrainDebrisEffect.draw","f":"/packages/dart2d/sprites/weapons/explosion_effects.dart:494","s":35.9,"t":111.9,"c":[]},{"n":"HedgehogMine.draw","f":"/packages/dart2d/sprites/weapons/hedgehog_weapon.dart:234","s":38.1,"t":93.9,"c":[]},{"n":"Particles.draw","f":"/packages/dart2d/sprites/particles.dart:228","s":3.1,"t":85.7,"c":[{"n":"Particles._drawRocketTrail","f":"/packages/dart2d/sprites/particles.dart:306","s":14.4,"t":57.7,"c":[{"n":"drawImage","f":"","s":40.5,"t":40.5,"c":[]}]}]},{"n":"DartImpactEffect.draw","f":"/packages/dart2d/sprites/weapons/dart_weapon.dart:213","s":38.1,"t":64.6,"c":[]},{"n":"ChickenProjectile.draw","f":"/packages/dart2d/sprites/weapons/chicken_projectile.dart:49","s":14.5,"t":59.9,"c":[]},{"n":"SpaceRockSprite.draw","f":"/packages/dart2d/sprites/space_rock_sprite.dart:178","s":2.5,"t":41.0,"c":[]}]},{"n":"Network.frame","f":"/packages/dart2d/net/network.dart:1086","s":5.0,"t":895.4,"c":[{"n":"PeerWrapper.tickConnections","f":"/packages/dart2d/net/peer.dart:368","s":9.3,"t":839.9,"c":[{"n":"ConnectionWrapper.tick","f":"/packages/dart2d/net/connection.dart:651","s":19.0,"t":814.1,"c":[{"n":"Network.stateBundle","f":"/packages/dart2d/net/network.dart:1637","s":29.3,"t":405.4,"c":[{"n":"toSpriteUpdate","f":"/packages/dart2d/net/state_updates.dart:57","s":29.3,"t":230.9,"c":[{"n":"LocalPlayerSprite.addExtraNetworkData","f":"/packages/dart2d/sprites/worm_player.dart:1632","s":6.3,"t":40.1,"c":[]},{"n":"WorldDamageProjectile.addExtraNetworkData","f":"/packages/dart2d/sprites/world_damage_projectile.dart:200","s":6.1,"t":37.6,"c":[]}]},{"n":"LocalPlayerSprite.getCommanderToOwnerData","f":"/packages/dart2d/sprites/worm_player.dart:236","s":10.2,"t":56.5,"c":[]}]},{"n":"ConnectionWrapper.sendData","f":"/packages/dart2d/net/connection.dart:713","s":4.6,"t":353.7,"c":[{"n":"GeneratedMessage.writeToBuffer","f":"/packages/protobuf/src/protobuf/generated_message.dart:165","s":7.4,"t":295.8,"c":[{"n":"_writeToCodedBufferWriter","f":"/packages/protobuf/src/protobuf/coded_buffer.dart:7","s":0.6,"t":237.0,"c":[{"n":"CodedBufferWriter.writeField","f":"/packages/protobuf/src/protobuf/coded_buffer_writer.dart:67","s":5.7,"t":235.9,"c":[]}]},{"n":"CodedBufferWriter.writeTo","f":"/packages/protobuf/src/protobuf/coded_buffer_writer.dart:120","s":14.8,"t":37.6,"c":[]}]}]}]}]}]},{"n":"WormWorld.checkSpriteCollisions","f":"/packages/dart2d/worlds/worm_world.dart:354","s":24.9,"t":486.9,"c":[{"n":"WormWorld._worldCollisionAngles","f":"/packages/dart2d/worlds/worm_world.dart:416","s":86.2,"t":86.8,"c":[]},{"n":"collision","f":"/packages/dart2d/phys/phys.dart:9","s":14.4,"t":83.7,"c":[{"n":"PixelMaskedMovingSprite.overlapsSpritePerPixel","f":"/packages/dart2d/sprites/pixel_masked_sprite.dart:356","s":9.5,"t":61.7,"c":[{"n":"PixelMaskedMovingSprite.isSolidAtWorld","f":"/packages/dart2d/sprites/pixel_masked_sprite.dart:332","s":48.0,"t":51.1,"c":[]}]}]},{"n":"SpatialGrid.query","f":"/packages/dart2d/phys/spatial_grid.dart:29","s":16.7,"t":83.1,"c":[{"n":"_LinkedHashSet.add","f":"/_internal/js_runtime/lib/collection_patch.dart:1199","s":7.6,"t":53.8,"c":[{"n":"_LinkedHashSet._add","f":"/_internal/js_runtime/lib/collection_patch.dart:1213","s":29.0,"t":39.8,"c":[]}]}]},{"n":"WorldDamageProjectile.collide","f":"/packages/dart2d/sprites/world_damage_projectile.dart:90","s":3.5,"t":80.7,"c":[{"n":"WorldDamageProjectile.handleWorldCollide","f":"/packages/dart2d/sprites/world_damage_projectile.dart:115","s":0.0,"t":51.6,"c":[{"n":"WorldDamageProjectile.explode","f":"/packages/dart2d/sprites/world_damage_projectile.dart:142","s":1.1,"t":43.9,"c":[{"n":"WormWorld.explosionAtSprite","f":"/packages/dart2d/worlds/worm_world.dart:1270","s":0.6,"t":42.8,"c":[]}]}]}]}]},{"n":"DeathClipRecorder.maybeCaptureFrame","f":"/packages/dart2d/util/death_clip_recorder.dart:217","s":1.1,"t":334.5,"c":[{"n":"JSObjectUnsafeUtilExtension.callMethod","f":"/js_interop_unsafe/js_interop_unsafe.dart:71","s":1.7,"t":296.4,"c":[{"n":"captureFrame","f":"index.html:688","s":12.2,"t":294.7,"c":[{"n":"createImageBitmap","f":"","s":281.4,"t":281.4,"c":[]}]}]}]},{"n":"LocalPlayerSprite.frame","f":"/packages/dart2d/sprites/worm_player.dart:1096","s":38.1,"t":265.4,"c":[{"n":"LocalPlayerSprite.checkShouldFire","f":"/packages/dart2d/sprites/worm_player.dart:1391","s":1.4,"t":82.9,"c":[{"n":"_buildDefaultWeapons.<anonymous function>","f":"/packages/dart2d/weapons/weapon_registry.dart:33","s":0.4,"t":45.7,"c":[{"n":"WormWorld.addSprite","f":"/packages/dart2d/worlds/worm_world.dart:1503","s":0.0,"t":43.5,"c":[{"n":"WormWorld.playSoundAtSprite[function-entry$2$multiPlay]","f":"/packages/dart2d/worlds/worm_world.dart:1079","s":0.0,"t":43.5,"c":[{"n":"WormWorld.playSoundAtSprite","f":"/packages/dart2d/worlds/worm_world.dart:1079","s":0.0,"t":43.5,"c":[{"n":"WormWorld.playSoundAtPosition","f":"/packages/dart2d/worlds/worm_world.dart:1118","s":0.0,"t":43.5,"c":[]}]}]}]}]}]}]},{"n":"WorldGenerator.drawGameplaySky","f":"/packages/dart2d/worlds/world_generator.dart:250","s":13.2,"t":195.3,"c":[{"n":"WorldGenerator._drawSkyStars","f":"/packages/dart2d/worlds/world_generator.dart:693","s":156.6,"t":171.4,"c":[]}]},{"n":"MobileControls.draw","f":"/packages/dart2d/util/mobile_controls.dart:503","s":15.7,"t":168.4,"c":[{"n":"MobileControls._syncChatBarOverlay","f":"/packages/dart2d/util/mobile_controls.dart:182","s":17.5,"t":46.2,"c":[]},{"n":"MobileControls._drawEmojiButtons","f":"/packages/dart2d/util/mobile_controls.dart:810","s":21.1,"t":43.9,"c":[]}]},{"n":"HudMessages.drawNetworkStatusPill","f":"/packages/dart2d/util/hud_messages.dart:579","s":25.5,"t":152.5,"c":[]},{"n":"WeaponStateHud._drawWeaponHelper","f":"/packages/dart2d/weapons/weapon_hud.dart:178","s":6.2,"t":117.6,"c":[{"n":"WeaponStateHud._drawChangeTime","f":"/packages/dart2d/weapons/weapon_hud.dart:11","s":7.0,"t":66.1,"c":[]}]},{"n":"drawKilledView","f":"/packages/dart2d/worlds/world_util.dart:1022","s":6.7,"t":116.9,"c":[{"n":"drawPlayerStats","f":"/packages/dart2d/worlds/world_util.dart:597","s":9.7,"t":88.9,"c":[]}]},{"n":"WormWorld.drawFpsCounters","f":"/packages/dart2d/worlds/worm_world.dart:1528","s":15.6,"t":71.6,"c":[]},{"n":"HudMessages.render","f":"/packages/dart2d/util/hud_messages.dart:408","s":2.8,"t":51.3,"c":[{"n":"HudMessages._drawCartoonBanner","f":"/packages/dart2d/util/hud_messages.dart:247","s":5.0,"t":39.4,"c":[]}]},{"n":"Particles.frame","f":"/packages/dart2d/sprites/particles.dart:185","s":21.2,"t":38.0,"c":[]}]},{"n":"_scheduleNextStep","f":"/wormworld.dart:248","s":56.8,"t":1572.7,"c":[{"n":"requestAnimationFrame","f":"","s":1507.0,"t":1507.0,"c":[]}]}]}]},{"n":"step","f":"/wormworld.dart:263","s":6.5,"t":555.5,"c":[{"n":"WormWorld.frameDraw","f":"/packages/dart2d/worlds/worm_world.dart:530","s":10.9,"t":390.8,"c":[{"n":"MovingSprite.drawWithInterpolation","f":"/packages/dart2d/sprites/movingsprite.dart:132","s":5.1,"t":86.0,"c":[{"n":"LocalPlayerSprite.draw","f":"/packages/dart2d/sprites/worm_player.dart:600","s":7.0,"t":43.0,"c":[]}]},{"n":"Network.frame","f":"/packages/dart2d/net/network.dart:1086","s":2.8,"t":62.1,"c":[{"n":"PeerWrapper.tickConnections","f":"/packages/dart2d/net/peer.dart:368","s":1.1,"t":52.5,"c":[{"n":"ConnectionWrapper.tick","f":"/packages/dart2d/net/connection.dart:651","s":0.6,"t":50.2,"c":[]}]}]},{"n":"WormWorld.checkSpriteCollisions","f":"/packages/dart2d/worlds/worm_world.dart:354","s":2.2,"t":42.6,"c":[]}]},{"n":"_scheduleNextStep","f":"/wormworld.dart:248","s":8.0,"t":156.3,"c":[{"n":"requestAnimationFrame","f":"","s":148.3,"t":148.3,"c":[]}]}]}]},{"n":"_callDartFunctionFast1","f":"/_internal/js_runtime/lib/js_allow_interop_patch.dart:346","s":0.0,"t":416.4,"c":[{"n":"_rafCallback.<anonymous function>","f":"/wormworld.dart:211","s":0.0,"t":413.9,"c":[{"n":"_runScheduledStep","f":"/wormworld.dart:237","s":0.0,"t":413.9,"c":[{"n":"step","f":"/wormworld.dart:263","s":5.1,"t":413.9,"c":[{"n":"WormWorld.frameDraw","f":"/packages/dart2d/worlds/worm_world.dart:530","s":9.8,"t":334.5,"c":[{"n":"MovingSprite.drawWithInterpolation","f":"/packages/dart2d/sprites/movingsprite.dart:132","s":5.0,"t":137.9,"c":[{"n":"PlayerDeathEffect.draw","f":"/packages/dart2d/sprites/death_effect.dart:911","s":0.6,"t":46.3,"c":[{"n":"PlayerDeathEffect._drawPopFinale","f":"/packages/dart2d/sprites/death_effect.dart:620","s":0.0,"t":45.7,"c":[{"n":"PlayerDeathEffect._drawConfettiBurst","f":"/packages/dart2d/sprites/death_effect.dart:730","s":15.6,"t":40.3,"c":[]}]}]}]},{"n":"Network.frame","f":"/packages/dart2d/net/network.dart:1086","s":0.0,"t":47.2,"c":[{"n":"PeerWrapper.tickConnections","f":"/packages/dart2d/net/peer.dart:368","s":0.0,"t":44.4,"c":[{"n":"ConnectionWrapper.tick","f":"/packages/dart2d/net/connection.dart:651","s":1.7,"t":43.3,"c":[]}]}]}]},{"n":"_scheduleNextStep","f":"/wormworld.dart:248","s":2.9,"t":73.5,"c":[{"n":"requestAnimationFrame","f":"","s":70.0,"t":70.0,"c":[]}]}]}]}]}]}]},{"n":"(program)","f":"","s":4302.9,"t":4302.9,"c":[]},{"n":"(garbage collector)","f":"","s":148.3,"t":148.3,"c":[]}]},"self":[{"label":"(program)","ms":4302.91,"pct":34.91},{"label":"requestAnimationFrame","ms":1725.35,"pct":14.0},{"label":"drawImage","ms":375.71,"pct":3.05},{"label":"createImageBitmap","ms":315.52,"pct":2.56},{"label":"fill","ms":195.39,"pct":1.59},{"label":"WorldGenerator._drawSkyStars (/packages/dart2d/worlds/world_generator.dart:693)","ms":181.96,"pct":1.48},{"label":"WormWorld.frameDraw (/packages/dart2d/worlds/worm_world.dart:530)","ms":171.69,"pct":1.39},{"label":"_isTestViaProperty (/_internal/js_shared/lib/rti.dart:1486)","ms":156.17,"pct":1.27},{"label":"(garbage collector)","ms":148.29,"pct":1.2},{"label":"save","ms":104.99,"pct":0.85},{"label":"WormWorld._worldCollisionAngles (/packages/dart2d/worlds/worm_world.dart:416)","ms":100.22,"pct":0.81},{"label":"PlayerDeathEffect._drawConfettiBurst (/packages/dart2d/sprites/death_effect.dart:730)","ms":99.86,"pct":0.81},{"label":"set font","ms":93.42,"pct":0.76},{"label":"fillText","ms":90.57,"pct":0.73},{"label":"step (/wormworld.dart:263)","ms":89.7,"pct":0.73}],"inc":[{"label":"_functionToJS1 (/_internal/js_runtime/lib/js_allow_interop_patch.dart:129)","ms":7844.91,"pct":63.64},{"label":"_rafCallback.<anonymous function> (/wormworld.dart:211)","ms":7769.64,"pct":63.03},{"label":"step (/wormworld.dart:263)","ms":7768.91,"pct":63.02},{"label":"_runScheduledStep (/wormworld.dart:237)","ms":7206.54,"pct":58.46},{"label":"WormWorld.frameDraw (/packages/dart2d/worlds/worm_world.dart:530)","ms":5857.9,"pct":47.52},{"label":"(program)","ms":4302.91,"pct":34.91},{"label":"MovingSprite.drawWithInterpolation (/packages/dart2d/sprites/movingsprite.dart:132)","ms":1887.39,"pct":15.31},{"label":"_scheduleNextStep (/wormworld.dart:248)","ms":1803.08,"pct":14.63},{"label":"requestAnimationFrame","ms":1725.35,"pct":14.0},{"label":"Network.frame (/packages/dart2d/net/network.dart:1086)","ms":1005.17,"pct":8.15},{"label":"PeerWrapper.tickConnections (/packages/dart2d/net/peer.dart:368)","ms":937.22,"pct":7.6},{"label":"ConnectionWrapper.tick (/packages/dart2d/net/connection.dart:651)","ms":908.12,"pct":7.37},{"label":"WormWorld.checkSpriteCollisions (/packages/dart2d/worlds/worm_world.dart:354)","ms":556.78,"pct":4.52},{"label":"LocalPlayerSprite.draw (/packages/dart2d/sprites/worm_player.dart:600)","ms":472.39,"pct":3.83},{"label":"Network.stateBundle (/packages/dart2d/net/network.dart:1637)","ms":452.96,"pct":3.67}]}};
+    const COLORS = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)"];
+
+    let activeTraceKey = "t3";
+    let zoomStack = [TRACES[activeTraceKey].flame];
+    let searchTerm = "";
+
+    function colorFor(node) {
+      if (node.n.includes("DeathClipRecorder") || node.n === "captureFrame" || node.n === "createImageBitmap") return "var(--warning)";
+      if (node.n === "getImageData" || node.n.includes("_drawSkyStars")) return "var(--error)";
+      if (node.n === "(garbage collector)") return "var(--success)";
+      if (node.n === "(program)") return "var(--muted)";
+      let h = 0;
+      for (let i = 0; i < node.n.length; i++) h = (h * 31 + node.n.charCodeAt(i)) | 0;
+      return COLORS[Math.abs(h) % COLORS.length];
+    }
+
+    function maxDepth(node) {
+      if (!node.c || !node.c.length) return 1;
+      let m = 0;
+      for (const ch of node.c) m = Math.max(m, maxDepth(ch));
+      return 1 + m;
+    }
+
+    function updateInspector(node) {
+      const tr = TRACES[activeTraceKey];
+      const pct = ((node.t / tr.activeMs) * 100).toFixed(2);
+      const loc = node.f ? ` (${node.f})` : "";
+      document.getElementById("inspector").innerHTML = `
+        <span class="mono"><strong>${node.n}</strong>${loc}</span>
+        <span class="mono muted">total: <strong style="color:var(--fg)">${node.t.toFixed(1)} ms</strong> (${pct}%) &middot; self: ${node.s.toFixed(1)} ms</span>
+      `;
+    }
+
+    function renderStats() {
+      const tr = TRACES[activeTraceKey];
+      document.getElementById("traceStats").innerHTML = `
+        <div class="subcard"><div class="muted">Active CPU</div><div class="kpi-val mono">${(tr.activeMs/1000).toFixed(2)} s (${tr.pct}%)</div></div>
+        <div class="subcard"><div class="muted">Avg FPS</div><div class="kpi-val mono">${tr.fps} FPS</div></div>
+        <div class="subcard"><div class="muted">rAF avg / max</div><div class="kpi-val mono">${tr.rafAvg} / ${tr.rafMax} ms</div></div>
+        <div class="subcard"><div class="muted">Long Tasks (&gt;16.6 ms)</div><div class="kpi-val mono">${tr.longTasks}</div></div>
+      `;
+    }
+
+    function renderBreadcrumbs() {
+      const bc = document.getElementById("breadcrumbs");
+      bc.innerHTML = "";
+      zoomStack.forEach((node, idx) => {
+        if (idx > 0) {
+          const sep = document.createElement("span");
+          sep.className = "muted";
+          sep.textContent = "/";
+          bc.appendChild(sep);
+        }
+        const btn = document.createElement("button");
+        btn.className = idx === zoomStack.length - 1 ? "crumb mono last" : "crumb mono";
+        btn.textContent = node.n;
+        btn.onclick = () => {
+          zoomStack = zoomStack.slice(0, idx + 1);
+          renderFlamegraph();
+        };
+        bc.appendChild(btn);
+      });
+    }
+
+    function renderFlamegraph() {
+      renderBreadcrumbs();
+      const root = zoomStack[zoomStack.length - 1];
+      updateInspector(root);
+
+      const container = document.getElementById("flameContainer");
+      const depth = maxDepth(root);
+      const rowH = 26;
+      const svgW = 1000;
+      const svgH = depth * rowH + 8;
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", `0 0 ${svgW} ${svgH}`);
+      svg.style.width = "100%";
+      svg.style.height = "auto";
+      svg.style.display = "block";
+
+      function drawNode(node, x, w, level) {
+        if (w < 1.2) return;
+        const y = level * rowH;
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.style.cursor = "pointer";
+
+        const isMatch = searchTerm &&
+          (node.n.toLowerCase().includes(searchTerm) || (node.f && node.f.toLowerCase().includes(searchTerm)));
+
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", x.toFixed(2));
+        rect.setAttribute("y", y);
+        rect.setAttribute("width", Math.max(1, w - 1).toFixed(2));
+        rect.setAttribute("height", rowH - 2);
+        rect.setAttribute("rx", "3");
+        rect.setAttribute("fill", colorFor(node));
+        rect.setAttribute("fill-opacity", searchTerm ? (isMatch ? "0.95" : "0.22") : "0.84");
+        rect.setAttribute("stroke", isMatch ? "var(--fg)" : "var(--bg)");
+        rect.setAttribute("stroke-width", isMatch ? "1.5" : "0.75");
+        g.appendChild(rect);
+
+        if (w > 48) {
+          const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          text.setAttribute("x", (x + 5).toFixed(2));
+          text.setAttribute("y", y + 16);
+          text.setAttribute("font-size", "12");
+          text.setAttribute("font-family", "ui-monospace, SFMono-Regular, Menlo, monospace");
+          text.setAttribute("fill", "var(--fg)");
+          const maxChars = Math.floor((w - 10) / 7.2);
+          const label = `${node.n} (${node.t.toFixed(0)}ms)`;
+          text.textContent = label.length > maxChars ? label.slice(0, Math.max(1, maxChars - 1)) + "…" : label;
+          g.appendChild(text);
+        }
+
+        g.onmouseenter = () => updateInspector(node);
+        g.onclick = () => {
+          if (node !== root) {
+            zoomStack.push(node);
+            renderFlamegraph();
+          }
+        };
+        svg.appendChild(g);
+
+        let childX = x;
+        for (const ch of node.c || []) {
+          const cw = (ch.t / root.t) * w;
+          drawNode(ch, childX, cw, level + 1);
+          childX += cw;
+        }
+      }
+
+      drawNode(root, 0, svgW, 0);
+      container.innerHTML = "";
+      container.appendChild(svg);
+    }
+
+    function renderTables() {
+      const tr = TRACES[activeTraceKey];
+      document.getElementById("selfTitle").textContent = `Top Self-Time Functions — ${tr.title}`;
+      document.getElementById("incTitle").textContent = `Top Inclusive Functions — ${tr.title}`;
+      document.getElementById("selfBody").innerHTML = tr.self.map(r => `
+        <tr><td class="mono">${r.label}</td><td class="num mono">${r.ms.toFixed(2)}</td><td class="num mono muted">${r.pct.toFixed(2)}%</td></tr>
+      `).join("");
+      document.getElementById("incBody").innerHTML = tr.inc.map(r => `
+        <tr><td class="mono">${r.label}</td><td class="num mono">${r.ms.toFixed(2)}</td><td class="num mono muted">${r.pct.toFixed(2)}%</td></tr>
+      `).join("");
+    }
+
+    function selectTrace(key) {
+      activeTraceKey = key;
+      zoomStack = [TRACES[key].flame];
+      document.querySelectorAll("[data-trace]").forEach(b => {
+        b.classList.toggle("active", b.getAttribute("data-trace") === key);
+      });
+      renderStats();
+      renderFlamegraph();
+      renderTables();
+    }
+
+    document.querySelectorAll("[data-trace]").forEach(btn => {
+      btn.onclick = () => selectTrace(btn.getAttribute("data-trace"));
+    });
+    document.getElementById("resetZoomBtn").onclick = () => {
+      zoomStack = [TRACES[activeTraceKey].flame];
+      renderFlamegraph();
+    };
+    document.getElementById("searchInput").oninput = (e) => {
+      searchTerm = e.target.value.trim().toLowerCase();
+      renderFlamegraph();
+    };
+
+    selectTrace("t3");
+  </script>
+</body>
+</html>

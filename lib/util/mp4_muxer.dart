@@ -31,10 +31,10 @@ class BestDeathClip {
   });
 }
 
-/// Rolling ~4-second H.264 chunk buffer and best-clip selector.
+/// Rolling ~5-second H.264 chunk buffer and best-clip selector.
 class DeathClipBuffer {
-  /// ~4.0s window so 3s pre-death + 1s post-death fits cleanly.
-  static const int BUFFER_WINDOW_US = 4000000;
+  /// ~5.0s window so 4s pre-death + 1s post-death fits cleanly.
+  static const int BUFFER_WINDOW_US = 5000000;
 
   Uint8List? _avcC;
   final List<EncodedClipChunk> _chunks = <EncodedClipChunk>[];

@@ -1202,7 +1202,12 @@ void main() {
       expect(worldA.winScreenActive, isTrue);
       expect(worldB.winScreenActive, isTrue);
 
-      // Client Bob presses Continue first -> leaves cleanly and is removed from Alice's gameState.
+      // Simulate signaling server disconnect after 10s of stable commander.
+      worldB.network().peer.disconnect();
+      expect(worldB.network().peer.connectedToServer(), isFalse);
+
+      // Client Bob presses Continue first -> leaves cleanly, reconnects to signaling,
+      // and is removed from Alice's gameState.
       final Rectangle<double> btnB =
           winContinueButtonRect(worldB.width().toInt(), worldB.height().toInt());
       worldB.mobileControls.touchDown(
@@ -1211,6 +1216,7 @@ void main() {
         (btnB.top + btnB.height * 0.5).round(),
       );
       worldB.mobileControls.touchUp(60);
+      expect(worldB.network().peer.connectedToServer(), isTrue);
       for (int i = 0; i < 4; i++) {
         worldA.frameDraw(0.1);
         worldB.frameDraw(0.1);
@@ -1231,6 +1237,51 @@ void main() {
       worldA.mobileControls.touchUp(61);
       expect(worldA.winScreenActive, isFalse);
       expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+    });
+
+    test('Bot automatically continues from win screen when peer presses Continue',
+        () async {
+      logConnectionData = false;
+      throwIfLoggingUnexpected = false;
+      addTearDown(() => throwIfLoggingUnexpected = true);
+
+      final WormWorld worldA = await createTestWorld('a');
+      configParameters = {'bot': ['BotB']};
+      addTearDown(() => configParameters = {});
+      final WormWorld botB = await createTestWorld('b');
+      configParameters = {};
+      worldA.startAsServer('Alice');
+      botB.connectTo('a', 'BotB');
+
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(0.1);
+        botB.frameDraw(0.1);
+      }
+
+      // End the match so both peers show the win screen.
+      final PlayerInfoProto winnerInfo = worldA.playerSprite!.info;
+      winnerInfo.score = worldA.config().getInt(ConfigParam.MAX_FRAGS);
+      worldA.checkWinner(winnerInfo);
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.1);
+        botB.frameDraw(0.1);
+      }
+      expect(worldA.winScreenActive, isTrue);
+      expect(botB.winScreenActive, isTrue);
+
+      // Human player A presses Continue -> botB receives leaveEndedMatch and
+      // automatically leaves the win screen too.
+      final Rectangle<double> btnA =
+          winContinueButtonRect(worldA.width().toInt(), worldA.height().toInt());
+      worldA.mobileControls.touchDown(
+        62,
+        (btnA.left + btnA.width * 0.5).round(),
+        (btnA.top + btnA.height * 0.5).round(),
+      );
+      worldA.mobileControls.touchUp(62);
+      expect(worldA.winScreenActive, isFalse);
+      expect(botB.winScreenActive, isFalse);
+      expect(botB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
     });
   });
 }

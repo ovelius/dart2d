@@ -62,6 +62,10 @@ class MobileControls {
   bool Function()? isWeaponSelectorOpen;
   HTMLDivElement? _chatBarOverlay;
   HTMLInputElement? _chatInput;
+  bool? _lastChatBarVisible;
+  String? _lastChatBarLeft;
+  String? _lastChatBarTop;
+  String? _lastChatBarWidth;
   HTMLButtonElement? _chatSendButton;
 
   String get selectedEmoji => _selectedEmoji;
@@ -185,16 +189,22 @@ class MobileControls {
         _buttons.length <= EMOJI_PICKER_BUTTON ||
         width <= 0 ||
         height <= 0) {
-      overlay.style.display = 'none';
-      if (!visible) {
-        _chatInput?.blur();
+      if (_lastChatBarVisible != false) {
+        overlay.style.display = 'none';
+        _lastChatBarVisible = false;
+        if (!visible) {
+          _chatInput?.blur();
+        }
       }
       return;
     }
     try {
       final DOMRect rect = _canvas.canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) {
-        overlay.style.display = 'none';
+        if (_lastChatBarVisible != false) {
+          overlay.style.display = 'none';
+          _lastChatBarVisible = false;
+        }
         return;
       }
       final double scaleX = rect.width / width;
@@ -210,16 +220,34 @@ class MobileControls {
           : min(leftCanvas + 250.0, width - 16.0);
       final double availPx = (maxRightCanvas - leftCanvas) * scaleX;
       if (availPx < 96.0) {
-        overlay.style.display = 'none';
+        if (_lastChatBarVisible != false) {
+          overlay.style.display = 'none';
+          _lastChatBarVisible = false;
+        }
         return;
       }
       final double barWidthPx = min(250.0, availPx);
-      overlay.style.display = 'flex';
-      overlay.style.left =
+      final String leftCss =
           '${(rect.left + leftCanvas * scaleX).toStringAsFixed(1)}px';
-      overlay.style.top =
+      final String topCss =
           '${(rect.top + pickBtn.y * scaleY).toStringAsFixed(1)}px';
-      overlay.style.width = '${barWidthPx.toStringAsFixed(1)}px';
+      final String widthCss = '${barWidthPx.toStringAsFixed(1)}px';
+      if (_lastChatBarVisible != true) {
+        overlay.style.display = 'flex';
+        _lastChatBarVisible = true;
+      }
+      if (_lastChatBarLeft != leftCss) {
+        overlay.style.left = leftCss;
+        _lastChatBarLeft = leftCss;
+      }
+      if (_lastChatBarTop != topCss) {
+        overlay.style.top = topCss;
+        _lastChatBarTop = topCss;
+      }
+      if (_lastChatBarWidth != widthCss) {
+        overlay.style.width = widthCss;
+        _lastChatBarWidth = widthCss;
+      }
     } catch (_) {
       // Ignore layout errors in headless environments.
     }

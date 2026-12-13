@@ -141,7 +141,7 @@ void main() {
     final Uint8List fakeAvcC = Uint8List.fromList(<int>[1, 2, 3, 4]);
     final Uint8List fakeData = Uint8List.fromList(<int>[9, 8, 7]);
 
-    test('trims chunks older than 4s aligned to keyframe', () {
+    test('trims chunks older than 5s aligned to keyframe', () {
       final DeathClipBuffer buffer = DeathClipBuffer();
       // Emit 6 seconds at 1 keyframe per second (every 1_000_000 us) + mid-second P-frame.
       for (int sec = 0; sec <= 6; sec++) {
@@ -161,11 +161,11 @@ void main() {
         );
       }
 
-      // Latest is 6_500_000 us, cutoff is 2_500_000 us -> last keyframe <= cutoff is 2_000_000 us.
+      // Latest is 6_500_000 us, cutoff is 1_500_000 us -> last keyframe <= cutoff is 1_000_000 us.
       expect(buffer.snapshotBestClip(500, 'Boom!'), isTrue);
       final BestDeathClip clip = buffer.bestClip!;
       expect(clip.chunks.first.isKey, isTrue);
-      expect(clip.chunks.first.timestampUs, equals(2000000));
+      expect(clip.chunks.first.timestampUs, equals(1000000));
       expect(clip.chunks.last.timestampUs, equals(6500000));
     });
 

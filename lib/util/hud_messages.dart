@@ -29,6 +29,9 @@ class HudMessage {
   final HTMLImageElement? playerImage;
   final int playerFrames;
   late final _HudTone tone;
+  HTMLCanvasElement? _cachedBanner;
+  double _cachedMaxWidth = -1.0;
+  bool _cachedWithPlayerImage = false;
 
   HudMessage(this.message, this.remainingTime,
       {this.senderId, this.playerImage, this.playerFrames = 1})
@@ -260,111 +263,132 @@ class HudMessages {
         : 0.0;
 
     bool isKill = m.tone == _HudTone.KILL;
-    String font = isKill
-        ? 'bold 17px "Trebuchet MS", "Arial Rounded MT Bold", Arial, sans-serif'
-        : 'bold 15px "Trebuchet MS", "Arial Rounded MT Bold", Arial, sans-serif';
+    double pillH = isKill ? 34.0 : 30.0;
+    const double pad = 4.0;
+
+    final bool hasReadyImage =
+        m.playerImage == null || m.playerImage!.width > 0;
+    if (m._cachedBanner == null ||
+        (m._cachedMaxWidth - maxWidth).abs() > 0.5 ||
+        (!m._cachedWithPlayerImage && hasReadyImage)) {
+      String font = isKill
+          ? 'bold 17px "Trebuchet MS", "Arial Rounded MT Bold", Arial, sans-serif'
+          : 'bold 15px "Trebuchet MS", "Arial Rounded MT Bold", Arial, sans-serif';
+
+      final HTMLCanvasElement cache = HTMLCanvasElement();
+      final CanvasRenderingContext2D cctx = cache.context2D;
+      cctx.font = font;
+      double textW = cctx.measureText(m.message).width.toDouble();
+      double padLeft = 34.0;
+      double padRight = 16.0;
+      double pillW = min(maxWidth, textW + padLeft + padRight);
+      double radius = pillH * 0.48;
+
+      cache.width = (pillW + pad * 2 + 4.0).ceil();
+      cache.height = (pillH + pad * 2 + 4.0).ceil();
+      cctx.save();
+      cctx.translate(pad, pad);
+      cctx.font = font;
+
+      // Choose comic color theme matching the game's slate-blue icon cards.
+      String accentColor;
+      String fillTop;
+      String fillBottom;
+      String textColor;
+      switch (m.tone) {
+        case _HudTone.KILL:
+          accentColor = "#ff9d2e";
+          fillTop = "#3d4757";
+          fillBottom = "#232a36";
+          textColor = "#fff9e6";
+          break;
+        case _HudTone.POSITIVE:
+          accentColor = "#4cd964";
+          fillTop = "#374652";
+          fillBottom = "#202b33";
+          textColor = "#f2fff4";
+          break;
+        case _HudTone.WARNING:
+          accentColor = "#ff5c4d";
+          fillTop = "#4a3338";
+          fillBottom = "#2e1d22";
+          textColor = "#fff0ee";
+          break;
+        case _HudTone.INFO:
+          accentColor = "#4cc3ff";
+          fillTop = "#394454";
+          fillBottom = "#222a36";
+          textColor = "#eef8ff";
+          break;
+      }
+
+      // 1. Offset comic drop shadow for crisp lift over sky & terrain.
+      cctx.fillStyle = "rgba(12, 16, 24, 0.55)".toJS;
+      cctx.beginPath();
+      cctx.roundRect(3.0, 4.0, pillW, pillH, radius.toJS);
+      cctx.fill();
+
+      // 2. Main cartoon rounded slate banner body.
+      CanvasGradient bgGrad = cctx.createLinearGradient(0, 0, 0, pillH);
+      bgGrad.addColorStop(0.0, fillTop);
+      bgGrad.addColorStop(1.0, fillBottom);
+      cctx.fillStyle = bgGrad;
+      cctx.beginPath();
+      cctx.roundRect(0, 0, pillW, pillH, radius.toJS);
+      cctx.fill();
+
+      // 3. Subtle glossy cartoon top sheen + colored accent stripe inside the pill.
+      cctx.save();
+      cctx.beginPath();
+      cctx.roundRect(0, 0, pillW, pillH, radius.toJS);
+      cctx.clip();
+      cctx.fillStyle = "rgba(255, 255, 255, 0.13)".toJS;
+      cctx.fillRect(0, 0, pillW, pillH * 0.42);
+      cctx.fillStyle = accentColor.toJS;
+      cctx.fillRect(0, 0, 7.0, pillH);
+      cctx.restore();
+
+      // 4. Bold dark cartoon ink border.
+      cctx.strokeStyle = "#161b24".toJS;
+      cctx.lineWidth = 2.6;
+      cctx.beginPath();
+      cctx.roundRect(0, 0, pillW, pillH, radius.toJS);
+      cctx.stroke();
+
+      // 5. Left comic icon badge (single player sprite frame for chat/emoji, tone badge otherwise).
+      if (m.playerImage != null && m.playerImage!.width > 0) {
+        final HTMLImageElement img = m.playerImage!;
+        final double frameW = img.width / max(1, m.playerFrames);
+        cctx.drawImage(
+            img, 0, 0, frameW, img.height, 9.0, pillH / 2.0 - 10.0, 20.0, 20.0);
+      } else {
+        _drawBadgeIcon(cctx, 19.0, pillH / 2.0, m.tone);
+      }
+
+      // 6. Bold outlined cartoon text for effortless readability.
+      cctx.textBaseline = "middle";
+      cctx.textAlign = "left";
+      cctx.lineJoin = "round";
+      double textMaxW = max(20.0, pillW - padLeft - padRight);
+      double textY = pillH / 2.0 + 0.5;
+      cctx.strokeStyle = "#131720".toJS;
+      cctx.lineWidth = 3.6;
+      cctx.strokeText(m.message, padLeft, textY, textMaxW);
+      cctx.fillStyle = textColor.toJS;
+      cctx.fillText(m.message, padLeft, textY, textMaxW);
+      cctx.restore();
+
+      m._cachedBanner = cache;
+      m._cachedMaxWidth = maxWidth;
+      m._cachedWithPlayerImage = hasReadyImage;
+    }
 
     context.save();
-    context.font = font;
-    double textW = context.measureText(m.message).width.toDouble();
-    double padLeft = 34.0;
-    double padRight = 16.0;
-    double pillH = isKill ? 34.0 : 30.0;
-    double pillW = min(maxWidth, textW + padLeft + padRight);
-    double radius = pillH * 0.48;
-
     context.globalAlpha = alpha;
     context.translate(x + slideX, y + exitLift + pillH / 2.0);
     context.scale(popScale, popScale);
     context.translate(0, -pillH / 2.0);
-
-    // Choose comic color theme matching the game's slate-blue icon cards.
-    String accentColor;
-    String fillTop;
-    String fillBottom;
-    String textColor;
-    switch (m.tone) {
-      case _HudTone.KILL:
-        accentColor = "#ff9d2e";
-        fillTop = "#3d4757";
-        fillBottom = "#232a36";
-        textColor = "#fff9e6";
-        break;
-      case _HudTone.POSITIVE:
-        accentColor = "#4cd964";
-        fillTop = "#374652";
-        fillBottom = "#202b33";
-        textColor = "#f2fff4";
-        break;
-      case _HudTone.WARNING:
-        accentColor = "#ff5c4d";
-        fillTop = "#4a3338";
-        fillBottom = "#2e1d22";
-        textColor = "#fff0ee";
-        break;
-      case _HudTone.INFO:
-        accentColor = "#4cc3ff";
-        fillTop = "#394454";
-        fillBottom = "#222a36";
-        textColor = "#eef8ff";
-        break;
-    }
-
-    // 1. Offset comic drop shadow for crisp lift over sky & terrain.
-    context.fillStyle = "rgba(12, 16, 24, 0.55)".toJS;
-    context.beginPath();
-    context.roundRect(3.0, 4.0, pillW, pillH, radius.toJS);
-    context.fill();
-
-    // 2. Main cartoon rounded slate banner body.
-    CanvasGradient bgGrad = context.createLinearGradient(0, 0, 0, pillH);
-    bgGrad.addColorStop(0.0, fillTop);
-    bgGrad.addColorStop(1.0, fillBottom);
-    context.fillStyle = bgGrad;
-    context.beginPath();
-    context.roundRect(0, 0, pillW, pillH, radius.toJS);
-    context.fill();
-
-    // 3. Subtle glossy cartoon top sheen + colored accent stripe inside the pill.
-    context.save();
-    context.beginPath();
-    context.roundRect(0, 0, pillW, pillH, radius.toJS);
-    context.clip();
-    context.fillStyle = "rgba(255, 255, 255, 0.13)".toJS;
-    context.fillRect(0, 0, pillW, pillH * 0.42);
-    context.fillStyle = accentColor.toJS;
-    context.fillRect(0, 0, 7.0, pillH);
-    context.restore();
-
-    // 4. Bold dark cartoon ink border.
-    context.strokeStyle = "#161b24".toJS;
-    context.lineWidth = 2.6;
-    context.beginPath();
-    context.roundRect(0, 0, pillW, pillH, radius.toJS);
-    context.stroke();
-
-    // 5. Left comic icon badge (single player sprite frame for chat/emoji, tone badge otherwise).
-    if (m.playerImage != null) {
-      final HTMLImageElement img = m.playerImage!;
-      final double frameW = img.width / max(1, m.playerFrames);
-      context.drawImage(
-          img, 0, 0, frameW, img.height, 9.0, pillH / 2.0 - 10.0, 20.0, 20.0);
-    } else {
-      _drawBadgeIcon(context, 19.0, pillH / 2.0, m.tone);
-    }
-
-    // 6. Bold outlined cartoon text for effortless readability.
-    context.textBaseline = "middle";
-    context.textAlign = "left";
-    context.lineJoin = "round";
-    double textMaxW = max(20.0, pillW - padLeft - padRight);
-    double textY = pillH / 2.0 + 0.5;
-    context.strokeStyle = "#131720".toJS;
-    context.lineWidth = 3.6;
-    context.strokeText(m.message, padLeft, textY, textMaxW);
-    context.fillStyle = textColor.toJS;
-    context.fillText(m.message, padLeft, textY, textMaxW);
-
+    context.drawImage(m._cachedBanner!, -pad, -pad);
     context.restore();
   }
 

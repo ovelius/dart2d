@@ -97,7 +97,7 @@ class DeathScoreReport {
 @Singleton(scope: 'world')
 class DeathScoreReporter {
   /// Rolling window length in seconds.
-  static const double BUFFER_WINDOW_SECONDS = 3.0;
+  static const double BUFFER_WINDOW_SECONDS = 4.0;
 
   /// Fixed circular buffer slot count.
   static const int BUFFER_CAPACITY = 256;

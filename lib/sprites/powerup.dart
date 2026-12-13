@@ -28,6 +28,102 @@ class Powerup extends MovingSprite {
   static final int LIFETIME = 20 * 24;
   static final int ALPHA_LOWER = (LIFETIME / 4).toInt();
 
+  static HTMLCanvasElement? _auraStamp;
+  static HTMLCanvasElement? _sunburstStamp;
+  static HTMLCanvasElement? _cloudRingStamp;
+  static List<HTMLCanvasElement>? _qGlyphStamps;
+
+  static void _ensureMysteryStamps() {
+    if (_auraStamp != null) return;
+
+    // 1. Radial aura stamp (radius 44 centered at 48, 48).
+    final HTMLCanvasElement auraC = HTMLCanvasElement()
+      ..width = 96
+      ..height = 96;
+    final CanvasRenderingContext2D actx = auraC.context2D;
+    final CanvasGradient aura = actx.createRadialGradient(48, 48, 5.0, 48, 48, 44.0);
+    aura.addColorStop(0.0, "rgba(255, 232, 102, 0.56)");
+    aura.addColorStop(0.48, "rgba(218, 122, 255, 0.26)");
+    aura.addColorStop(0.78, "rgba(86, 236, 255, 0.14)");
+    aura.addColorStop(1.0, "rgba(86, 236, 255, 0.0)");
+    actx.fillStyle = aura;
+    actx.beginPath();
+    actx.arc(48, 48, 44.0, 0, 2 * pi);
+    actx.fill();
+    _auraStamp = auraC;
+
+    // 2. 8-ray comic sunburst stamp centered at 40, 40.
+    final HTMLCanvasElement sunC = HTMLCanvasElement()
+      ..width = 80
+      ..height = 80;
+    final CanvasRenderingContext2D sctx = sunC.context2D;
+    sctx.translate(40, 40);
+    const int rays = 8;
+    for (int i = 0; i < rays; i++) {
+      final double a0 = (i / rays) * 2 * pi;
+      final double a1 = a0 + 0.22;
+      final double rayLen = 28.0 + (i.isEven ? 7.0 : 3.0);
+      sctx.fillStyle = (i.isEven
+              ? "rgba(255, 236, 120, 0.34)"
+              : "rgba(180, 245, 255, 0.26)")
+          .toJS;
+      sctx.beginPath();
+      sctx.moveTo(0, 0);
+      sctx.arc(0, 0, rayLen, a0, a1);
+      sctx.closePath();
+      sctx.fill();
+    }
+    _sunburstStamp = sunC;
+
+    // 3. 8-puff cloud ring stamp centered at 32, 32.
+    final HTMLCanvasElement cloudC = HTMLCanvasElement()
+      ..width = 64
+      ..height = 64;
+    final CanvasRenderingContext2D cctx = cloudC.context2D;
+    cctx.translate(32, 32);
+    const int puffCount = 8;
+    for (int i = 0; i < puffCount; i++) {
+      final double angle = (i / puffCount) * 2 * pi;
+      final double dist = 17.5 + (i.isEven ? 1.5 : -1.0);
+      final double px = cos(angle) * dist;
+      final double py = sin(angle) * dist * 0.86;
+      final double pr = 8.2 + (i.isEven ? 1.2 : -0.8);
+      cctx.fillStyle = (i.isEven
+              ? "rgba(255, 248, 255, 0.54)"
+              : "rgba(235, 246, 255, 0.48)")
+          .toJS;
+      cctx.beginPath();
+      cctx.arc(px, py, pr, 0, 2 * pi);
+      cctx.fill();
+
+      cctx.fillStyle = "rgba(255, 255, 255, 0.36)".toJS;
+      cctx.beginPath();
+      cctx.arc(px - pr * 0.25, py - pr * 0.25, pr * 0.48, 0, 2 * pi);
+      cctx.fill();
+    }
+    _cloudRingStamp = cloudC;
+
+    // 4. Colored '?' cartoon glyph stamps (24x24).
+    const List<String> qColors = ["#ffe44d", "#ff6eb4", "#5ef2ff", "#ffae42", "#c88cff"];
+    _qGlyphStamps = qColors.map((String color) {
+      final HTMLCanvasElement qc = HTMLCanvasElement()
+        ..width = 24
+        ..height = 24;
+      final CanvasRenderingContext2D qctx = qc.context2D;
+      qctx.translate(12, 12);
+      qctx.textAlign = "center";
+      qctx.textBaseline = "middle";
+      qctx.lineJoin = "round";
+      qctx.font = "900 15px 'Comic Sans MS', 'Trebuchet MS', Arial, sans-serif";
+      qctx.strokeStyle = "#2b1236".toJS;
+      qctx.lineWidth = 2.8;
+      qctx.strokeText("?", 0, 0);
+      qctx.fillStyle = color.toJS;
+      qctx.fillText("?", 0, 0);
+      return qc;
+    }).toList();
+  }
+
   static Map<PowerUpType, String> _IMAGES = {
     PowerUpType.HEALTH: "health02.png",
     PowerUpType.SHIELD: "shieldi02.png",
@@ -187,71 +283,32 @@ class Powerup extends MovingSprite {
 
   void _drawMysteryQuestionCloud(
       CanvasRenderingContext2D context, double fadeAlpha, bool debug) {
+    _ensureMysteryStamps();
     final Vec2 c = centerPoint();
     final double bobY = sin(_animTime * 4.0) * 3.2;
     final double pulse = 1.0 + sin(_animTime * 5.2) * 0.065;
     final double cy = c.y + bobY;
 
-    // 1. Tempting golden-magenta-cyan radiant aura + rotating comic sunburst rays.
+    // 1. Tempting golden-magenta-cyan radiant aura + rotating comic sunburst rays + cloud ring.
     context.save();
     context.translate(c.x, cy);
     context.globalAlpha = fadeAlpha;
 
-    final double auraR = 40.0 + sin(_animTime * 3.5) * 4.5;
-    final CanvasGradient aura = context.createRadialGradient(0, 0, 5.0, 0, 0, auraR);
-    aura.addColorStop(0.0, "rgba(255, 232, 102, 0.56)");
-    aura.addColorStop(0.48, "rgba(218, 122, 255, 0.26)");
-    aura.addColorStop(0.78, "rgba(86, 236, 255, 0.14)");
-    aura.addColorStop(1.0, "rgba(86, 236, 255, 0.0)");
-    context.fillStyle = aura;
-    context.beginPath();
-    context.arc(0, 0, auraR, 0, 2 * pi);
-    context.fill();
-
-    // Gently spinning golden starburst rays behind the cloud.
+    final double auraScale = (40.0 + sin(_animTime * 3.5) * 4.5) / 44.0;
     context.save();
-    context.rotate(_animTime * 0.85);
-    const int rays = 8;
-    for (int i = 0; i < rays; i++) {
-      final double a0 = (i / rays) * 2 * pi;
-      final double a1 = a0 + 0.22;
-      final double rayLen = 28.0 + (i.isEven ? 7.0 : 3.0) + sin(_animTime * 4.0 + i) * 2.5;
-      context.fillStyle = (i.isEven
-              ? "rgba(255, 236, 120, 0.34)"
-              : "rgba(180, 245, 255, 0.26)")
-          .toJS;
-      context.beginPath();
-      context.moveTo(0, 0);
-      context.arc(0, 0, rayLen, a0, a1);
-      context.closePath();
-      context.fill();
-    }
+    context.scale(auraScale, auraScale);
+    context.drawImage(_auraStamp!, -48, -48);
     context.restore();
 
-    // 2. Fluffy billowing cartoon mystery cloud ring cradling the orb!
-    const int puffCount = 8;
-    for (int i = 0; i < puffCount; i++) {
-      final double angle = (i / puffCount) * 2 * pi + _animTime * 0.72;
-      final double dist = 17.5 + sin(_animTime * 3.1 + i * 1.4) * 2.6;
-      final double px = cos(angle) * dist;
-      final double py = sin(angle) * dist * 0.86;
-      final double pr = 8.2 + sin(_animTime * 4.2 + i * 1.9) * 2.0;
+    context.save();
+    context.rotate(_animTime * 0.85);
+    context.drawImage(_sunburstStamp!, -40, -40);
+    context.restore();
 
-      // Soft pastel lavender-gold cloud puff tint.
-      context.fillStyle = (i.isEven
-              ? "rgba(255, 248, 255, 0.54)"
-              : "rgba(235, 246, 255, 0.48)")
-          .toJS;
-      context.beginPath();
-      context.arc(px, py, pr, 0, 2 * pi);
-      context.fill();
-
-      // Subtle glossy highlight inside puff.
-      context.fillStyle = "rgba(255, 255, 255, 0.36)".toJS;
-      context.beginPath();
-      context.arc(px - pr * 0.25, py - pr * 0.25, pr * 0.48, 0, 2 * pi);
-      context.fill();
-    }
+    context.save();
+    context.rotate(_animTime * 0.72);
+    context.drawImage(_cloudRingStamp!, -32, -32);
+    context.restore();
     context.restore();
 
     // 3. Swirling iridescent halo sprite (if present).
@@ -275,11 +332,8 @@ class Powerup extends MovingSprite {
     // 5. Rising cartoon mini `?` glyphs + twinkling golden stars floating out of the cloud!
     context.save();
     context.translate(c.x, cy);
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.lineJoin = "round";
 
-    const List<String> qColors = ["#ffe44d", "#ff6eb4", "#5ef2ff", "#ffae42", "#c88cff"];
+    final List<HTMLCanvasElement> qStamps = _qGlyphStamps!;
     for (int i = 0; i < 5; i++) {
       final double cycle = (_animTime * 0.55 + i * 0.2) % 1.0;
       final double qAlpha = sin(cycle * pi) * fadeAlpha;
@@ -287,19 +341,14 @@ class Powerup extends MovingSprite {
       final double qx = sin(baseAngle) * (15.0 + cycle * 14.0) +
           sin(_animTime * 4.5 + i * 2.1) * 4.0;
       final double qy = 8.0 - cycle * 38.0;
-      final double qSize = 11.0 + sin(cycle * pi) * 4.5;
+      final double qScale = (11.0 + sin(cycle * pi) * 4.5) / 15.0;
 
       context.save();
       context.globalAlpha = qAlpha.clamp(0.0, 1.0);
       context.translate(qx, qy);
       context.rotate(sin(_animTime * 3.8 + i) * 0.25);
-      context.font =
-          "900 ${qSize.round()}px 'Comic Sans MS', 'Trebuchet MS', Arial, sans-serif";
-      context.strokeStyle = "#2b1236".toJS;
-      context.lineWidth = 2.8;
-      context.strokeText("?", 0, 0);
-      context.fillStyle = qColors[i % qColors.length].toJS;
-      context.fillText("?", 0, 0);
+      context.scale(qScale, qScale);
+      context.drawImage(qStamps[i % qStamps.length], -12, -12);
       context.restore();
     }
 

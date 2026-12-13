@@ -769,6 +769,9 @@ class PlayerWorldSelector {
   }
 
   bool playerSelected() {
+    if (_botName.isNotEmpty) {
+      return true;
+    }
     return _localStorage.containsKey('playerSprite');
   }
 

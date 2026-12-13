@@ -688,9 +688,21 @@
       function captureFrame(mainCanvas) {
         if (!supported || !mainCanvas || pendingBitmap || !ensureEncoder()) return;
         if (encoder.encodeQueueSize >= MAX_QUEUE) return;
+        if (mainCanvas.width === W && mainCanvas.height === H) {
+          let frame = null;
+          try {
+            const durUs = Math.round(1000000 / FPS), tsUs = timestampUs;
+            timestampUs += durUs;
+            frame = new VideoFrame(mainCanvas, { timestamp: tsUs, duration: durUs });
+            encoder.encode(frame, { keyFrame: (frameCount++ % KEY_INTERVAL) === 0 });
+          } catch (_) {} finally {
+            if (frame) frame.close();
+          }
+          return;
+        }
         pendingBitmap = true;
         const captureGen = generation;
-        createImageBitmap(mainCanvas, { resizeWidth: W, resizeHeight: H }).then(function (bitmap) {
+        createImageBitmap(mainCanvas, { resizeWidth: W, resizeHeight: H, resizeQuality: 'low' }).then(function (bitmap) {
           pendingBitmap = false;
           let frame = null;
           try {

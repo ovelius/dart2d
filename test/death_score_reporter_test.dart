@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/sprites/sprites.dart';
@@ -54,7 +56,7 @@ void main() {
       );
     });
 
-    test('3-second circular buffer expires old events', () {
+    test('4-second circular buffer expires old events', () {
       reporter.recordDamage(
         victimId: 'p1',
         sourceId: 'p2',
@@ -64,8 +66,8 @@ void main() {
       );
       expect(reporter.recentEvents().length, equals(1));
 
-      // Advance past 3.0s window -> old event is excluded from replay.
-      reporter.tick(3.1);
+      // Advance past 4.0s window -> old event is excluded from replay.
+      reporter.tick(4.1);
       final DeathScoreReport? report = reporter.evaluateDeath(
         victimId: 'p1',
         killerId: 'p3',
@@ -347,19 +349,19 @@ void main() {
       expect(recorder.onLocalDeathScore(250, 'Death score 250'), isTrue);
       expect(recorder.bestCapturedScore, equals(250));
       expect(recorder.hasPendingPostDeathCapture, isTrue);
-      expect(backend.hasBestClip(), isFalse);
+      expect(recorder.buffer.hasBestClip(), isFalse);
       expect(recorder.onLocalDeathScore(180, 'Death score 180'), isFalse);
       expect(recorder.bestCapturedScore, equals(250));
 
       // Capturing for 0.5s still keeps post-death recording active.
       recorder.maybeCaptureFrame(0.5, canvas, QualityTier.high);
       expect(recorder.hasPendingPostDeathCapture, isTrue);
-      expect(backend.hasBestClip(), isFalse);
+      expect(recorder.buffer.hasBestClip(), isFalse);
 
       // Crossing 1.0s post-death finalizes the snapshot.
       recorder.maybeCaptureFrame(0.6, canvas, QualityTier.high);
       expect(recorder.hasPendingPostDeathCapture, isFalse);
-      expect(backend.hasBestClip(), isTrue);
+      expect(recorder.buffer.hasBestClip(), isTrue);
 
       // Higher score supersedes and can flush immediately on match end.
       expect(
@@ -397,14 +399,16 @@ void main() {
 class _FakeDeathClipBackend implements DeathClipBackend {
   final bool supported;
   int capturedFrames = 0;
-  bool _hasClip = false;
+  EncodedChunkCallback? _onChunk;
   int overlayShownCount = 0;
   int resetCount = 0;
 
   _FakeDeathClipBackend({required this.supported});
 
   @override
-  void init() {}
+  void init(EncodedChunkCallback onChunk) {
+    _onChunk = onChunk;
+  }
 
   @override
   bool isSupported() => supported;
@@ -412,20 +416,17 @@ class _FakeDeathClipBackend implements DeathClipBackend {
   @override
   void captureFrame(HTMLCanvasElement canvas) {
     capturedFrames++;
+    _onChunk?.call(
+      Uint8List.fromList(<int>[1, 0x42, 0, 0x1e]),
+      Uint8List.fromList(<int>[0, 0, 0, 2, 0x65, 1]),
+      true,
+      capturedFrames * 41667,
+      41667,
+    );
   }
 
   @override
-  bool snapshotBestClip(int score, String label) {
-    if (!supported) return false;
-    _hasClip = true;
-    return true;
-  }
-
-  @override
-  bool hasBestClip() => _hasClip;
-
-  @override
-  bool showReplayOverlay() {
+  bool showReplayOverlay(Uint8List mp4Bytes, int score, String label) {
     overlayShownCount++;
     return true;
   }
@@ -435,7 +436,6 @@ class _FakeDeathClipBackend implements DeathClipBackend {
 
   @override
   void reset() {
-    _hasClip = false;
     resetCount++;
   }
 }

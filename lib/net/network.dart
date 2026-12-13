@@ -124,6 +124,10 @@ class Network {
       if (isCommander()) {
         gameState.markAsUrgent();
       }
+      if (configParams.getString(ConfigParam.BOT_ENABLED).isNotEmpty &&
+          world.winScreenActive) {
+        world.continueFromWinScreen();
+      }
     });
 
     _packetListenerBindings.bindHandler(StateUpdate_Update.commanderGameReply,

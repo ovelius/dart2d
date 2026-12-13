@@ -370,6 +370,9 @@ class Loader {
     _lastClientEnterCommanderId = null;
     _nextClientEnterSendTime = 0.0;
     _chunkHelper.resetTransferForIndex(ImageIndex.WORLD_IMAGE_INDEX);
+    if (_peerWrapper.id != null && !_peerWrapper.connectedToServer()) {
+      _peerWrapper.reconnect();
+    }
   }
 
   void rollbackForMapTieBreak() {
