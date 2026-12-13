@@ -14,6 +14,8 @@ export 'gamestate.dart';
 export 'config_params.dart';
 export 'emojis.dart';
 export 'random_names.dart';
+export 'death_score_reporter.dart';
+export 'death_score_taunts.dart';
 
 @Singleton(scope: 'world')
 class SelfPlayerInfoProvider {

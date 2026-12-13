@@ -1,4 +1,4 @@
-﻿import 'dart:math';
+import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/sprites/mods.dart';
@@ -350,6 +350,12 @@ extension PlayerInfoStatsExtension on PlayerInfoProto {
   void recordDamageDealt(int damage) {
     if (damage <= 0) return;
     totalDamageDealt = totalDamageDealt + damage;
+  }
+
+  void recordDeathScore(int score) {
+    if (score > highestDeathScore) {
+      highestDeathScore = score;
+    }
   }
 
   void recordKillWithMod(int modIndex) {

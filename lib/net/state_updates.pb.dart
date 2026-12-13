@@ -1779,6 +1779,7 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     $core.int? totalDamageDealt,
     $core.Iterable<StatCountProto>? killsByMod,
     $core.Iterable<$core.int>? recentMysteryWeapons,
+    $core.int? highestDeathScore,
   }) {
     final $result = create();
     if (name != null) {
@@ -1823,6 +1824,9 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     if (recentMysteryWeapons != null) {
       $result.recentMysteryWeapons.addAll(recentMysteryWeapons);
     }
+    if (highestDeathScore != null) {
+      $result.highestDeathScore = highestDeathScore;
+    }
     return $result;
   }
   PlayerInfoProto._() : super();
@@ -1844,6 +1848,7 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     ..a<$core.int>(12, _omitFieldNames ? '' : 'totalDamageDealt', $pb.PbFieldType.O3)
     ..pc<StatCountProto>(13, _omitFieldNames ? '' : 'killsByMod', $pb.PbFieldType.PM, subBuilder: StatCountProto.create)
     ..p<$core.int>(14, _omitFieldNames ? '' : 'recentMysteryWeapons', $pb.PbFieldType.P3)
+    ..a<$core.int>(15, _omitFieldNames ? '' : 'highestDeathScore', $pb.PbFieldType.O3)
     ..hasRequiredFields = false
   ;
 
@@ -1985,6 +1990,16 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
   /// Last N mystery weapon indices rolled for this player (for repeat prevention).
   @$pb.TagNumber(14)
   $core.List<$core.int> get recentMysteryWeapons => $_getList(13);
+
+  /// Highest death score achieved by this player during the match.
+  @$pb.TagNumber(15)
+  $core.int get highestDeathScore => $_getIZ(14);
+  @$pb.TagNumber(15)
+  set highestDeathScore($core.int v) { $_setSignedInt32(14, v); }
+  @$pb.TagNumber(15)
+  $core.bool hasHighestDeathScore() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearHighestDeathScore() => clearField(15);
 }
 
 class ParticleEffects extends $pb.GeneratedMessage {

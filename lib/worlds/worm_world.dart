@@ -1,4 +1,4 @@
-﻿import 'dart:js_interop';
+import 'dart:js_interop';
 
 import 'package:clock/clock.dart';
 import 'package:dart2d/net/connection.dart';
@@ -47,6 +47,7 @@ class WormWorld extends World {
   late LocalStorage _localStorage;
   late GaReporter _gaReporter;
   late PowerupManager _powerupManager;
+  late DeathScoreReporter _deathScoreReporter;
   late KeyState localKeyState;
   late HudMessages hudMessages;
   late PacketListenerBindings _packetListenerBindings;
@@ -110,6 +111,7 @@ class WormWorld extends World {
       this._imageIndex,
       this._configParams,
       this._powerupManager,
+      this._deathScoreReporter,
       this._gaReporter,
       this._sounds,
       ChunkHelper chunkHelper,
@@ -180,6 +182,10 @@ class WormWorld extends World {
       playerFrames: self.frames,
     );
     self.showEmoji(emoji);
+    _deathScoreReporter.recordEmojiTaunt(
+      playerId: self.info.connectionId,
+      emoji: emoji,
+    );
     _network.sendMessage(msg);
   }
 
@@ -234,7 +240,13 @@ class WormWorld extends World {
       _lastEmojiBubbleFromPeer[connectionId] = now;
       final int sep = message.lastIndexOf(': ');
       final String senderName = sep > 0 ? message.substring(0, sep) : '';
-      _findPlayerSpriteForMessage(connectionId, senderName)?.showEmoji(emoji);
+      final LocalPlayerSprite? target =
+          _findPlayerSpriteForMessage(connectionId, senderName);
+      target?.showEmoji(emoji);
+      _deathScoreReporter.recordEmojiTaunt(
+        playerId: target?.info.connectionId ?? connectionId,
+        emoji: emoji,
+      );
       return;
     }
 
@@ -486,6 +498,7 @@ class WormWorld extends World {
       _winTime = 10.0;
       byteWorld.reset();
       _powerupManager.reset();
+      _deathScoreReporter.reset();
       network().getGameState().reset();
       network().resetGameConnections();
       _imageIndex.clearImageLoader(ImageIndex.WORLD_IMAGE_INDEX);
@@ -523,6 +536,7 @@ class WormWorld extends World {
     }
 
     _tickBackgroundSounds(duration);
+    _deathScoreReporter.tick(duration);
 
     assert(byteWorld.byteWorldReady());
 
@@ -1541,6 +1555,7 @@ class WormWorld extends World {
   Network network() => _network;
   ImageIndex imageIndex() => _imageIndex;
   PowerupManager? powerupManager() => _powerupManager;
+  DeathScoreReporter? deathScoreReporter() => _deathScoreReporter;
   FpsCounter drawFps() => _drawFps;
   ConfigParams config() => _configParams;
   gaReporter() => _gaReporter;

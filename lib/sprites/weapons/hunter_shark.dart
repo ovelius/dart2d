@@ -1,4 +1,4 @@
-﻿import 'dart:js_interop';
+import 'dart:js_interop';
 import 'dart:math';
 
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -178,6 +178,12 @@ class HunterSharkProjectile extends WorldDamageProjectile {
     if (health <= 0 && !remove) {
       health = 0;
       explode();
+    } else if (world.network().isCommander()) {
+      world.deathScoreReporter()?.recordSharkBoosted(
+            boosterId: inflictor.info.connectionId,
+            speed: velocity.sum(),
+            sharkId: networkId,
+          );
     }
   }
 
@@ -219,6 +225,14 @@ class HunterSharkProjectile extends WorldDamageProjectile {
       final double dy = targetCenter.y - myCenter.y;
       if (dx * dx + dy * dy > BITE_RANGE * BITE_RANGE) {
         return;
+      }
+      final double biteSpeed = max(velocity.sum(), _preTargetLockSpeed);
+      if (world.network().isCommander() && biteSpeed > SWIM_SPEED * 1.45) {
+        world.deathScoreReporter()?.recordSharkBoosted(
+              boosterId: owner!.info.connectionId,
+              speed: biteSpeed,
+              sharkId: networkId,
+            );
       }
       other.takeDamage(BITE_DAMAGE, owner!, Mod.SHARK);
       _bitePauseRemaining = BITE_PAUSE_SECONDS;

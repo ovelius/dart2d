@@ -4,6 +4,7 @@ import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/sprites/sprites.dart';
+import 'package:dart2d/util/death_score_reporter.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'dart:math';
 import 'package:web/web.dart';
@@ -369,6 +370,12 @@ class Powerup extends MovingSprite {
         dynamic action = _ACTIONS[_type];
         action(this, other);
         if (remove) {
+          other.world.deathScoreReporter()?.recordPowerupPickup(
+                victimId: other.info.connectionId,
+                powerupName: _type.name,
+                wasNearDeath:
+                    other.health <= DeathScoreReporter.NEAR_DEATH_HP_THRESHOLD,
+              );
           other.info.recordPowerupPickup(_type.index);
           other.world.network().gameState.markAsUrgent();
           other.world.playSoundAtSprite(this, Sound.POWERUP);

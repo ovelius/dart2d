@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/sprites/sprites.dart';
+import 'package:dart2d/util/death_score_reporter.dart';
 import 'package:dart2d/worlds/byteworld.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:web/web.dart';
@@ -56,7 +57,8 @@ class Rope extends MovingSprite {
         return;
       }
     }
-    if (!locked) {
+    final bool newlyLocked = !locked;
+    if (newlyLocked) {
       _lockFlash = 1.0;
       if (this.velocity.sum() > 1.0) {
         _hookAngle = atan2(this.velocity.y, this.velocity.x);
@@ -67,6 +69,31 @@ class Rope extends MovingSprite {
     if (other != null) {
       lockedOnOther = other;
       _lockedOffset = position - other.position;
+      if (newlyLocked) {
+        _recordRopeAttachIfCommander(other);
+      }
+    }
+  }
+
+  void _recordRopeAttachIfCommander(MovingSprite target) {
+    if (owner == null || !world.network().isCommander()) {
+      return;
+    }
+    final DeathScoreReporter? reporter = world.deathScoreReporter();
+    if (reporter == null) {
+      return;
+    }
+    if (target is LocalPlayerSprite) {
+      reporter.recordRopeAttachPlayer(
+        ownerId: owner!.info.connectionId,
+        targetPlayerId: target.info.connectionId,
+      );
+    } else {
+      reporter.recordRopeAttachProjectile(
+        ownerId: owner!.info.connectionId,
+        projectileOwnerId: target.ownerId,
+        detail: target.runtimeType.toString(),
+      );
     }
   }
 
@@ -344,6 +371,9 @@ class Rope extends MovingSprite {
         lockedOnOther != null || (flags & Sprite.FLAG_NO_GRAVITY) != 0;
     if (nowLocked && !this.locked) {
       _lockFlash = 1.0;
+      if (lockedOnOther != null) {
+        _recordRopeAttachIfCommander(lockedOnOther!);
+      }
     }
     this.locked = nowLocked;
   }

@@ -1,4 +1,4 @@
-﻿import 'dart:js_interop';
+import 'dart:js_interop';
 
 import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -474,6 +474,7 @@ class _ScoreRowData {
   final int? favWeaponIconIndex;
   final String damageText;
   final String powerupsText;
+  final String deathScoreText;
   final double iconW;
   final double rowH;
   final bool isLocalPlayer;
@@ -493,6 +494,7 @@ class _ScoreRowData {
     required this.favWeaponIconIndex,
     required this.damageText,
     required this.powerupsText,
+    required this.deathScoreText,
     required this.iconW,
     required this.rowH,
     required this.isLocalPlayer,
@@ -501,6 +503,31 @@ class _ScoreRowData {
 }
 
 /// Draws a slightly transparent cartoon gold king crown centered at ([cx], [baseY]).
+void _drawHeaderDeathScoreIcon(CanvasRenderingContext2D ctx, double cx, double cy) {
+  // Reuse the exact same death skull icon, paired with a gold trophy cup.
+  _drawHeaderDeathIcon(ctx, cx - 5.5, cy);
+  ctx.save();
+  ctx.translate(cx + 6.5, cy);
+  ctx.fillStyle = "#ffd859".toJS;
+  ctx.strokeStyle = "#161b24".toJS;
+  ctx.lineWidth = 1.2;
+  // Trophy cup bowl.
+  ctx.beginPath();
+  ctx.moveTo(-4.2, -5.0);
+  ctx.lineTo(4.2, -5.0);
+  ctx.quadraticCurveTo(3.8, 1.0, 0.0, 1.8);
+  ctx.quadraticCurveTo(-3.8, 1.0, -4.2, -5.0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Stem & base.
+  ctx.fillRect(-1.2, 1.8, 2.4, 2.8);
+  ctx.strokeRect(-1.2, 1.8, 2.4, 2.8);
+  ctx.fillRect(-3.4, 4.6, 6.8, 1.8);
+  ctx.strokeRect(-3.4, 4.6, 6.8, 1.8);
+  ctx.restore();
+}
+
 void drawKingCrown(
   CanvasRenderingContext2D context,
   double cx,
@@ -612,6 +639,7 @@ void drawPlayerStats(
   const double favWeaponColW = 36.0;
   double maxDamageColW = 40.0;
   double maxPowerupsColW = 36.0;
+  double maxDeathScoreColW = 44.0;
   double totalRowsH = 0.0;
 
   final List<_ScoreRowData> rows = [];
@@ -646,6 +674,8 @@ void drawPlayerStats(
     final String damageText = showMatchSummary ? "${info.totalDamageDealt}" : "";
     final String powerupsText =
         showMatchSummary ? "${info.totalPowerupsPickedUp}" : "";
+    final String deathScoreText =
+        showMatchSummary ? "${info.highestDeathScore}" : "";
     final double iconW = sprite != null ? sprite.size.x * spriteScale : defaultIconW;
     final double rowH = (sprite != null ? sprite.size.y * spriteScale : defaultRowH) + rowPadY * 2;
     const double commanderBadgeSpace = 20.0;
@@ -664,8 +694,10 @@ void drawPlayerStats(
     if (showMatchSummary) {
       final double dmgW = context.measureText(damageText).width.toDouble();
       final double pwrW = context.measureText(powerupsText).width.toDouble();
+      final double dsW = context.measureText(deathScoreText).width.toDouble();
       if (dmgW > maxDamageColW) maxDamageColW = dmgW;
       if (pwrW > maxPowerupsColW) maxPowerupsColW = pwrW;
+      if (dsW > maxDeathScoreColW) maxDeathScoreColW = dsW;
     }
     totalRowsH += rowH;
 
@@ -683,6 +715,7 @@ void drawPlayerStats(
       favWeaponIconIndex: favWeaponIconIndex,
       damageText: damageText,
       powerupsText: powerupsText,
+      deathScoreText: deathScoreText,
       iconW: iconW,
       rowH: rowH,
       isLocalPlayer: isLocalPlayer,
@@ -691,7 +724,14 @@ void drawPlayerStats(
   }
 
   final double extraSummaryW = showMatchSummary
-      ? (colGap + favWeaponColW + colGap + maxDamageColW + colGap + maxPowerupsColW)
+      ? (colGap +
+          favWeaponColW +
+          colGap +
+          maxDamageColW +
+          colGap +
+          maxPowerupsColW +
+          colGap +
+          maxDeathScoreColW)
       : 0.0;
   final double tableW =
       maxPlayerColW + colGap + maxScoreColW + colGap + maxDeathsColW + colGap + maxPingColW + extraSummaryW;
@@ -726,8 +766,12 @@ void drawPlayerStats(
   final double colScoreCenterX = colPlayerX + maxPlayerColW + colGap + maxScoreColW / 2;
   final double colDeathsCenterX =
       colPlayerX + maxPlayerColW + colGap + maxScoreColW + colGap + maxDeathsColW / 2;
+  final double colDeathScoreCenterX =
+      colDeathsCenterX + maxDeathsColW / 2 + colGap + maxDeathScoreColW / 2;
+  final double deathScoreBlockW =
+      showMatchSummary ? (colGap + maxDeathScoreColW) : 0.0;
   final double colPingCenterX =
-      colPlayerX + maxPlayerColW + colGap + maxScoreColW + colGap + maxDeathsColW + colGap + maxPingColW / 2;
+      colDeathsCenterX + maxDeathsColW / 2 + deathScoreBlockW + colGap + maxPingColW / 2;
   final double colFavWeaponCenterX =
       colPingCenterX + maxPingColW / 2 + colGap + favWeaponColW / 2;
   final double colDamageCenterX =
@@ -740,6 +784,9 @@ void drawPlayerStats(
   _drawHeaderPlayerIcon(context, colPlayerX + 16.0, headerCenterY);
   _drawHeaderStarIcon(context, colScoreCenterX, headerCenterY);
   _drawHeaderDeathIcon(context, colDeathsCenterX, headerCenterY);
+  if (showMatchSummary) {
+    _drawHeaderDeathScoreIcon(context, colDeathScoreCenterX, headerCenterY);
+  }
   _drawHeaderPingIcon(context, colPingCenterX, headerCenterY);
   if (showMatchSummary) {
     _drawHeaderFavWeaponIcon(context, colFavWeaponCenterX, headerCenterY);
@@ -852,6 +899,11 @@ void drawPlayerStats(
       final double pwrW = context.measureText(row.powerupsText).width.toDouble();
       _drawCartoonText(context, row.powerupsText, colPowerupsCenterX - pwrW / 2, textBaselineY,
           fill: "#e0b8ff", strokeWidth: 3.5);
+
+      final double dsW = context.measureText(row.deathScoreText).width.toDouble();
+      _drawCartoonText(
+          context, row.deathScoreText, colDeathScoreCenterX - dsW / 2, textBaselineY,
+          fill: "#ffd859", strokeWidth: 3.5);
     }
 
     rowTopY += row.rowH;
@@ -962,11 +1014,11 @@ void drawKilledView(CanvasRenderingContext2D context,
     final double overlayStart = player.killedByMod == Mod.PENCIL_YETI
         ? PencilYetiProjectile.SWALLOW_DURATION + 0.5
         : 1.0;
-    if (deadElapsed < overlayStart || deadElapsed > 4.5) {
+    if (deadElapsed < overlayStart || deadElapsed > 5.5) {
       return;
     }
     double fadeIn = ((deadElapsed - overlayStart) / 0.6).clamp(0.0, 1.0);
-    double fadeOut = ((4.5 - deadElapsed) / 0.9).clamp(0.0, 1.0);
+    double fadeOut = ((5.5 - deadElapsed) / 0.9).clamp(0.0, 1.0);
     overlayAlpha = min(fadeIn, fadeOut);
     backdropAlpha = 0.30;
   }
@@ -1056,6 +1108,29 @@ void drawKilledView(CanvasRenderingContext2D context,
         y - avatarH * 0.72,
         avatarW,
         avatarH);
+  }
+  final String? deathScoreText = player.deathScoreText;
+  if (deathScoreText != null && deathScoreText.isNotEmpty) {
+    int scoreFontSize = 18;
+    double scoreW = 0.0;
+    while (scoreFontSize >= 12) {
+      context.font =
+          'bold ${scoreFontSize}px "Trebuchet MS", Arial, sans-serif';
+      scoreW = context.measureText(deathScoreText).width.toDouble();
+      if (scoreW <= maxBannerW) {
+        break;
+      }
+      scoreFontSize -= 1;
+    }
+    _drawCartoonText(
+      context,
+      deathScoreText,
+      width / 2.0 - scoreW / 2.0,
+      y + max(32.0, fontSize * 1.15),
+      fill: "#ffd859",
+      stroke: "#181d26",
+      strokeWidth: max(3.0, scoreFontSize * 0.20),
+    );
   }
   context.restore();
 }

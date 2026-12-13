@@ -20,6 +20,7 @@ import 'package:dart2d/sprites/sprite_index.dart' as _i577;
 import 'package:dart2d/sprites/sprites.dart' as _i899;
 import 'package:dart2d/util/bot.dart' as _i481;
 import 'package:dart2d/util/config_params.dart' as _i364;
+import 'package:dart2d/util/death_score_reporter.dart' as _i932;
 import 'package:dart2d/util/fps_counter.dart' as _i339;
 import 'package:dart2d/util/gamestate.dart' as _i333;
 import 'package:dart2d/util/hud_messages.dart' as _i106;
@@ -161,6 +162,8 @@ extension GetItInjectableX on _i174.GetIt {
             ));
         gh.singleton<_i559.SelfPlayerInfoProvider>(
             () => _i559.SelfPlayerInfoProvider(gh<_i835.Network>()));
+        gh.singleton<_i932.DeathScoreReporter>(
+            () => _i932.DeathScoreReporter(gh<_i835.Network>()));
         gh.singleton<_i31.MobileControls>(() => _i31.MobileControls(
               gh<_i559.SelfPlayerInfoProvider>(),
               gh<_i559.ConfigParams>(),
@@ -203,6 +206,7 @@ extension GetItInjectableX on _i174.GetIt {
               gh<_i883.ImageIndex>(),
               gh<_i559.ConfigParams>(),
               gh<_i745.PowerupManager>(),
+              gh<_i559.DeathScoreReporter>(),
               gh<_i988.GaReporter>(),
               gh<_i254.Sounds>(),
               gh<_i600.ChunkHelper>(),

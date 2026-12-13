@@ -241,6 +241,8 @@ message PlayerInfoProto {
   repeated StatCountProto kills_by_mod = 13;
   // Last N mystery weapon indices rolled for this player (for repeat prevention).
   repeated int32 recent_mystery_weapons = 14;
+  // Highest death score achieved by this player during the match.
+  optional int32 highest_death_score = 15;
 }
 
 message ParticleEffects {

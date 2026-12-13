@@ -5,6 +5,7 @@ import 'package:dart2d/net/state_updates.pb.dart';
 import 'dart:math';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/config_params.dart';
+import 'package:dart2d/util/death_score_reporter.dart';
 import 'package:dart2d/util/emojis.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:dart2d/res/imageindex.dart';
@@ -32,7 +33,7 @@ class LocalPlayerSprite extends MovingSprite {
   static final Vec2 DEFAULT_PLAYER_SIZE = new Vec2(42.0, 42.0);
   static int MAX_HEALTH = 100;
   static int MAX_SHIELD = 200;
-  static const double RESPAWN_TIME = 5.0;
+  static const double RESPAWN_TIME = 6.0;
   static const double JOIN_SCORE_SCREEN_HOLD_SECONDS = 1.0;
   static const double JOIN_SCORE_SCREEN_FADE_SECONDS = 0.5;
   static const double JOIN_SCORE_SCREEN_SECONDS =
@@ -75,6 +76,7 @@ class LocalPlayerSprite extends MovingSprite {
   PlayerInfoProto? _killer = null;
   Mod? _killedByMod = null;
   String? _killedByMessage = null;
+  String? _deathScoreText = null;
   Rope? rope = null;
   MobileControls? _mobileControls;
   double? _gunAngleTouchLock = null;
@@ -139,6 +141,7 @@ class LocalPlayerSprite extends MovingSprite {
   PlayerInfoProto? get killer => _killer;
   Mod? get killedByMod => _killedByMod;
   String? get killedByMessage => _killedByMessage;
+  String? get deathScoreText => _deathScoreText;
   double get spawnEffectRemaining => _spawnEffectRemaining;
   double get bingoEffectRemaining => _bingoEffectRemaining;
   int get bingoEffectTier => _bingoEffectTier;
@@ -239,6 +242,7 @@ class LocalPlayerSprite extends MovingSprite {
       data.extraString.add(_killer!.connectionId);
       data.extraString.add(_killedByMessage ?? "");
       data.extraString.add((_killedByMod ?? Mod.UNKNOWN).name);
+      data.extraString.add(_deathScoreText ?? "");
     }
     if (weaponState != null) {
       Weapon w = weaponState!.getSelectedWeapon();
@@ -280,6 +284,10 @@ class LocalPlayerSprite extends MovingSprite {
           (m) => m.name == modName,
           orElse: () => Mod.UNKNOWN,
         );
+      }
+      if (data.extraString.length > 3) {
+        _deathScoreText =
+            data.extraString[3].isNotEmpty ? data.extraString[3] : null;
       }
     }
     if (weaponState != null &&
@@ -1051,6 +1059,7 @@ class LocalPlayerSprite extends MovingSprite {
         if (_updatePosition) {
           position = findPlayerSpawnPoint(world, size, info);
           _updatePosition = false;
+          _deathScoreText = null;
         }
       } else {
         _updatePosition = true;
@@ -1068,6 +1077,8 @@ class LocalPlayerSprite extends MovingSprite {
         info.inGame = true;
         collision = true;
         health = MAX_HEALTH;
+        _deathScoreText = null;
+        world.deathScoreReporter()?.recordSpawn(playerId: info.connectionId);
       }
     }
     return true;
@@ -1132,8 +1143,24 @@ class LocalPlayerSprite extends MovingSprite {
     gun.frame(duration, frames, gravity);
     _shield.frame(duration, frames, gravity);
     _shieldSec -= duration;
+    final double prevJet = _jetPackSec;
+    final double prevWings = _wingsSec;
     _jetPackSec -= duration;
     _wingsSec -= duration;
+    if (world.network().isCommander() && inGame() && !onGround) {
+      if (prevJet > 0.0 && _jetPackSec <= 0.0) {
+        world.deathScoreReporter()?.recordFlightFuelEmpty(
+              playerId: info.connectionId,
+              detail: 'jetpack',
+            );
+      }
+      if (prevWings > 0.0 && _wingsSec <= 0.0) {
+        world.deathScoreReporter()?.recordFlightFuelEmpty(
+              playerId: info.connectionId,
+              detail: 'wings',
+            );
+      }
+    }
     if (_wingsSec > 0.0) {
       final double flapSpeed = !onGround || velocity.x.abs() > 40.0 ? 18.0 : 8.5;
       _wingsAnimTime += duration * flapSpeed;
@@ -1422,18 +1449,44 @@ class LocalPlayerSprite extends MovingSprite {
       } else {
         health -= damage;
       }
+      final PlayerInfoProto attackerInfo = inflictor == this
+          ? info
+          : ((inflictor.networkId != null
+                  ? world
+                      .network()
+                      .gameState
+                      .maybePlayerInfoBySpriteId(inflictor.networkId!)
+                  : null) ??
+              inflictor.info);
       final int dealtToOther = min(damage, prevPool);
       if (dealtToOther > 0 &&
           inflictor != this &&
           inflictor.info.connectionId != info.connectionId) {
-        final PlayerInfoProto attackerInfo = (inflictor.networkId != null
-                ? world
-                    .network()
-                    .gameState
-                    .maybePlayerInfoBySpriteId(inflictor.networkId!)
-                : null) ??
-            inflictor.info;
         attackerInfo.recordDamageDealt(dealtToOther);
+      }
+      final bool shieldBrokeNow =
+          prevPool > 0 && _shieldPoints <= 0 && damage > 0;
+      if (damage > 0) {
+        world.deathScoreReporter()?.recordDamage(
+              victimId: info.connectionId,
+              sourceId: attackerInfo.connectionId,
+              mod: mod,
+              damage: damage,
+              shieldBroken: shieldBrokeNow,
+              wasAirborne: !onGround,
+              speed: velocity.sum(),
+              isSelfDamage:
+                  inflictor == this || attackerInfo.connectionId == info.connectionId,
+            );
+        if (health > 0 &&
+            health <= DeathScoreReporter.NEAR_DEATH_HP_THRESHOLD &&
+            _shieldPoints <= 0) {
+          world.deathScoreReporter()?.recordNearDeath(
+                victimId: info.connectionId,
+                sourceId: attackerInfo.connectionId,
+                mod: mod,
+              );
+        }
       }
       if (health <= 0) {
         world
@@ -1447,6 +1500,19 @@ class LocalPlayerSprite extends MovingSprite {
             .network()
             .gameState
             .playerInfoBySpriteId(inflictor.networkId!);
+        final DeathScoreReport? deathReport =
+            world.deathScoreReporter()?.evaluateDeath(
+                  victimId: info.connectionId,
+                  killerId: _killer?.connectionId ?? attackerInfo.connectionId,
+                  killingMod: mod,
+                  killingDamage: damage,
+                  wasRouletteSpinning: weaponState?.isRouletteSpinning ?? false,
+                  killerDead: _killer != null && _killer != info && !_killer!.inGame,
+                );
+        _deathScoreText = deathReport?.formatDeathBanner();
+        if (deathReport != null) {
+          info.recordDeathScore(deathReport.score);
+        }
         if (_killer != null && _killer != info) {
           _killer!.score++;
           _killer!.recordKillWithMod(mod.index);
