@@ -1,8 +1,11 @@
+import 'package:dart2d/sprites/mods.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
 
 class Weapon {
   // Static setup.
-  String name;
+  final Mod mod;
+  String get name => mod.displayName;
+  int get iconIndex => mod.iconIndex ?? 0;
   int shotsPerClip = 5;
   double reloadTime = 5.0;
   double fireDelay = 0.5;
@@ -12,13 +15,12 @@ class Weapon {
   double untilNextFire = 0.0;
   int shotsLeft = 0;
 
-  int iconIndex = 0;
   bool hasLaserSight = false;
   bool isMysteryWeapon = false;
   double mysteryWeight = 1.0;
   bool unlocked = true;
 
-  Weapon(this.name, this.iconIndex, this.shotsPerClip, this.reloadTime,
+  Weapon(this.mod, this.shotsPerClip, this.reloadTime,
       this.fireDelay, this.fire,
       {this.hasLaserSight = false,
       this.isMysteryWeapon = false,

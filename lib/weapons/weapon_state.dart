@@ -154,20 +154,21 @@ class WeaponState {
 
   late List<Weapon> weapons = _buildDefaultWeapons(random);
 
-  bool isCarryingReadyShark() => _isCarryingReadyWeapon("Mega Shark");
+  bool isCarryingReadyShark() => _isCarryingReadyWeapon(Mod.SHARK);
 
-  bool isCarryingReadyPencil() => _isCarryingReadyWeapon("Pencil twist");
+  bool isCarryingReadyPencil() => _isCarryingReadyWeapon(Mod.PENCIL_YETI);
 
-  bool isCarryingReadyAnvilPortal() => _isCarryingReadyWeapon("Anvil Portal");
+  bool isCarryingReadyAnvilPortal() =>
+      _isCarryingReadyWeapon(Mod.ANVIL_PORTAL);
 
   bool isCarryingSpecialHeldItem() =>
       isCarryingReadyShark() ||
       isCarryingReadyPencil() ||
       isCarryingReadyAnvilPortal();
 
-  bool _isCarryingReadyWeapon(String weaponName) {
+  bool _isCarryingReadyWeapon(Mod mod) {
     final Weapon w = getSelectedWeapon();
-    return w.name == weaponName &&
+    return w.mod == mod &&
         w.shotsLeft > 0 &&
         !w.reloading() &&
         !isRouletteActive;
@@ -1007,42 +1008,39 @@ class WeaponState {
 
   static const double AIM_GUIDE_DISTANCE = 170.0;
 
-  static WeaponBallisticsProfile ballisticsForWeapon(String weaponName) {
-    switch (weaponName) {
-      case "Zooka":
+  static WeaponBallisticsProfile ballisticsForWeapon(Mod mod) {
+    switch (mod) {
+      case Mod.ZOOKA:
         return const WeaponBallisticsProfile(launchSpeed: 500.0, gravityAffect: 0.05);
-      case "Snake pit":
-      case "Snake cloud":
-      case "Neon Blaster":
+      case Mod.HYPER:
         return const WeaponBallisticsProfile(launchSpeed: 150.0, gravityAffect: 0.0);
-      case "Snailgun":
+      case Mod.SNAIL:
         return const WeaponBallisticsProfile(launchSpeed: 500.0, gravityAffect: 0.0);
-      case "Jellybean Jet":
+      case Mod.TV:
         return const WeaponBallisticsProfile(launchSpeed: 435.0, gravityAffect: 0.10);
-      case "Dart gun":
+      case Mod.DARTGUN:
         return const WeaponBallisticsProfile(launchSpeed: 530.0, gravityAffect: 0.30);
-      case "Chicken shooter":
-      case "Shotgun":
+      case Mod.SHOTGUN:
         return const WeaponBallisticsProfile(launchSpeed: 540.0, gravityAffect: 0.50);
-      case "Brick builder":
+      case Mod.BRICK:
         return const WeaponBallisticsProfile(launchSpeed: 500.0, gravityAffect: 1.0);
-      case "Dragon Breath":
+      case Mod.COFFEE:
         return const WeaponBallisticsProfile(launchSpeed: 400.0, gravityAffect: 0.0);
-      case "Pigeon Strike":
+      case Mod.PIGEON:
         return const WeaponBallisticsProfile(launchSpeed: 360.0, gravityAffect: 0.72);
-      case "Skunk cloud":
+      case Mod.SKUNK:
         return const WeaponBallisticsProfile(launchSpeed: 360.0, gravityAffect: 0.65);
-      case "Turbo Mole":
+      case Mod.MOLE:
         return const WeaponBallisticsProfile(launchSpeed: 320.0, gravityAffect: 0.85);
-      case "Spiky Hedgehog":
+      case Mod.HEDGEHOG:
         return const WeaponBallisticsProfile(launchSpeed: 240.0, gravityAffect: 1.0);
-      case "Banana pancake":
+      case Mod.BANANA:
         return const WeaponBallisticsProfile(launchSpeed: 300.0, gravityAffect: 1.0);
-      case "Angry Beehive":
+      case Mod.BEEHIVE:
         return const WeaponBallisticsProfile(launchSpeed: 200.0, gravityAffect: 1.0);
-      case "Cat litter box":
+      case Mod.LITTER:
         return const WeaponBallisticsProfile(launchSpeed: 100.0, gravityAffect: 1.0);
-      case "Mega Shark":
+      case Mod.SHARK:
         return const WeaponBallisticsProfile(launchSpeed: 120.0, gravityAffect: 0.0);
       default:
         return const WeaponBallisticsProfile(launchSpeed: 350.0, gravityAffect: 0.5);
@@ -1054,7 +1052,7 @@ class WeaponState {
   /// and gravity (ignoring player velocity and world terrain collisions).
   TrajectoryGuideTrace computeTrajectoryGuide() {
     final WeaponBallisticsProfile profile =
-        ballisticsForWeapon(getSelectedWeapon().name);
+        ballisticsForWeapon(getSelectedWeapon().mod);
     final Vec2 center = owner.centerPoint();
     final double dirX = cos(gun.angle);
     final double dirY = sin(gun.angle);
@@ -1104,7 +1102,7 @@ class WeaponState {
     if (!world.byteWorld.byteWorldReady()) {
       return null;
     }
-    final WeaponBallisticsProfile profile = ballisticsForWeapon("Brick builder");
+    final WeaponBallisticsProfile profile = ballisticsForWeapon(Mod.BRICK);
     final Vec2 center = owner.centerPoint();
     final double dirX = cos(gun.angle);
     final double dirY = sin(gun.angle);
