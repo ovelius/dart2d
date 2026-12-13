@@ -2203,8 +2203,8 @@ void main() {
             w.spriteIndex, w.imageIndex(), false, true), returnsNormally);
       }
 
-      // Advance past RESPAWN_TIME (5.0s) and verify 'c' respawns across all 4 worlds.
-      for (int i = 0; i < 55; i++) {
+      // Advance past RESPAWN_TIME (6.0s) and verify 'c' respawns across all 4 worlds.
+      for (int i = 0; i < 65; i++) {
         for (WormWorld w in allWorlds) {
           w.frameDraw(0.1);
         }
@@ -2693,11 +2693,11 @@ void main() {
 
       // Joiner receives REJECT_ENDED with GameState containing the winner.
       expect(joiner.network().getGameState().hasWinner(), isTrue);
+      joiner.frameDraw(0.1);
+      expect(joiner.winScreenActive, isTrue);
 
-      // Advance past the 10s win screen: joiner must cleanly return to PLAYER_SELECT.
-      for (int i = 0; i < 110; i++) {
-        joiner.frameDraw(0.1);
-      }
+      // Pressing Continue on the win screen cleanly returns joiner to PLAYER_SELECT.
+      joiner.continueFromWinScreen();
       expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
       expect(joiner.playerSprite, isNull);
       expect(joiner.network().getGameState().hasWinner(), isFalse);
@@ -2753,10 +2753,8 @@ void main() {
         isEmpty,
       );
 
-      // Advance past the rest of the 10s win screen: B resets to PLAYER_SELECT.
-      for (int i = 0; i < 105; i++) {
-        worldB.frameDraw(0.1);
-      }
+      // Pressing Continue resets B cleanly to PLAYER_SELECT.
+      worldB.continueFromWinScreen();
       expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
       expect(worldB.playerSprite, isNull);
       expect(worldB.network().getGameState().hasWinner(), isFalse);
@@ -2822,14 +2820,14 @@ void main() {
       expect(joiner.network().getGameState().hasWinner(), isTrue);
 
       // Force-close commander connection mid-win-screen and verify joiner keeps winner state
-      // until the 10s win screen completes, then cleanly returns to PLAYER_SELECT.
+      // on the win screen until Continue is pressed, then cleanly returns to PLAYER_SELECT.
       serverConn.close("commander disconnected");
       joiner.network().peer.removeClosedConnection("a");
       expect(joiner.network().getGameState().hasWinner(), isTrue);
 
-      for (int i = 0; i < 110; i++) {
-        joiner.frameDraw(0.1);
-      }
+      joiner.frameDraw(0.1);
+      expect(joiner.winScreenActive, isTrue);
+      joiner.continueFromWinScreen();
       expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
       expect(joiner.playerSprite, isNull);
       expect(joiner.network().getGameState().hasWinner(), isFalse);
@@ -2858,9 +2856,9 @@ void main() {
       }
       expect(worldB.network().getGameState().hasWinner(), isTrue);
 
-      for (int i = 0; i < 110; i++) {
-        worldB.frameDraw(0.1);
-      }
+      worldB.frameDraw(0.1);
+      expect(worldB.winScreenActive, isTrue);
+      worldB.continueFromWinScreen();
       expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
       expect(worldB.playerSprite, isNull);
       expect(worldB.network().getGameState().hasWinner(), isFalse);
@@ -3056,6 +3054,23 @@ void main() {
       expect(cp.getString(ConfigParam.GAME), equals('g-123'));
       expect(cp.getString(ConfigParam.PEER), equals('hostA'));
       expect(cp.getBool(ConfigParam.SANDBOX), isTrue);
+    });
+
+    test('ConfigParams lookup is case-insensitive for query, hash, and map keys', () {
+      final ConfigParams fromUri = ConfigParams(ConfigParams.parseUriParams(
+          Uri.parse('https://example.com/wormworld.html?MAXFRAGS=5&AutoBot=TRUE&BoT=Robo#!GaMe=g-9&CONNECTTO=p1')));
+      expect(fromUri.getInt(ConfigParam.MAX_FRAGS), equals(5));
+      expect(fromUri.getBool(ConfigParam.AUTOBOT), isTrue);
+      expect(fromUri.getString(ConfigParam.BOT_ENABLED), equals('Robo'));
+      expect(fromUri.getString(ConfigParam.GAME), equals('g-9'));
+      expect(fromUri.getStringList(ConfigParam.EXPLICIT_PEERS), equals(<String>['p1']));
+
+      final ConfigParams fromMap = ConfigParams(<String, List<String>>{
+        'Max_Net_Frame': <String>['15'],
+        'SANDBOX': <String>['true'],
+      });
+      expect(fromMap.getInt(ConfigParam.MAX_NETWORK_FRAMERATE), equals(15));
+      expect(fromMap.getBool(ConfigParam.SANDBOX), isTrue);
     });
 
     test('URL hash #!game=<uuid>&peer=<commanderId> syncs for all players and updates on commander change', () async {

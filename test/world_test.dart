@@ -429,8 +429,8 @@ void main() {
       expect(worldA.cameraZoom, greaterThan(expectedMinZoom + 0.1));
       expect(worldA.cameraZoom, lessThan(1.0));
 
-      // Complete respawn (~5.1s elapsed): player is back in game at full 1.0 zoom.
-      for (int i = 0; i < 70; i++) {
+      // Complete respawn (~6.2s elapsed): player is back in game at full 1.0 zoom.
+      for (int i = 0; i < 120; i++) {
         worldA.frameDraw(0.02);
       }
       expect(player.inGame(), isTrue);

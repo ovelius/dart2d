@@ -269,5 +269,108 @@ void main() {
       }
       expect(self.weaponState!.selectedWeaponIndex, equals(mysteryIdx));
     });
+
+    test('abandons unreachable powerup when stuck in place and switches tactics', () async {
+      final WormWorld world = await createTestWorld('a');
+      world.startAsServer('a');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+
+      final LocalPlayerSprite self = world.playerSprite!;
+      self.position = Vec2(200, 100);
+      spawnPlayerInWorld(
+        world,
+        connectionId: 'b',
+        spriteId: 2000,
+        position: Vec2(50, 100),
+      );
+      final Powerup unreachableBox =
+          Powerup(Vec2(400, 100), PowerUpType.POWERUP, world.imageIndex())
+            ..networkId = 5001;
+      world.spriteIndex[5001] = unreachableBox;
+
+      final Bot bot = getIt<Bot>();
+      bot.tick(0.1);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.D), isTrue);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.A), isFalse);
+
+      // Remain stuck in roughly the same position past POWERUP_STUCK_SECONDS.
+      for (int i = 0; i < 10; i++) {
+        bot.tick(0.1);
+      }
+      // Bot gives up on the powerup to the right and switches to the enemy on the left.
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.A), isTrue);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.D), isFalse);
+    });
+
+    test('creates horizontal distance when directly above a visible target', () async {
+      final WormWorld world = await createTestWorld('a');
+      world.startAsServer('a');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+
+      final LocalPlayerSprite self = world.playerSprite!;
+      self.position = Vec2(300, 100);
+      final LocalPlayerSprite enemy = spawnPlayerInWorld(
+        world,
+        connectionId: 'b',
+        spriteId: 2000,
+        position: Vec2(290, 220),
+      );
+
+      final Bot bot = getIt<Bot>();
+      bot.tick(0.016);
+      // Self is slightly right of enemy and directly above -> strafe right (D) away from enemy.x.
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.D), isTrue);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.A), isFalse);
+
+      // Enemy far below beyond sight range -> bot does not see or target it.
+      enemy.position = Vec2(290, 1500);
+      bot.tick(0.016);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.F), isFalse);
+    });
+
+    test('reacts at point-blank range and scales reaction with score difficulty', () async {
+      final WormWorld world = await createTestWorld('a');
+      world.startAsServer('a');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+
+      final LocalPlayerSprite self = world.playerSprite!;
+      self.position = Vec2(200, 100);
+      final LocalPlayerSprite enemy = spawnPlayerInWorld(
+        world,
+        connectionId: 'b',
+        spriteId: 2000,
+        position: Vec2(300, 100), // 100px away.
+      );
+      final PlayerInfoProto selfInfo =
+          getIt<SelfPlayerInfoProvider>().getSelfInfo()!;
+      final PlayerInfoProto enemyInfo =
+          world.network().getGameState().playerInfoByConnectionId('b')!;
+
+      final Bot bot = getIt<Bot>();
+
+      // Far ahead (difficulty = 0.0, closeRange = 55px) -> 100px is not point-blank; walks right.
+      selfInfo.score = 6;
+      enemyInfo.score = 2;
+      bot.tick(0.016);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.D), isTrue);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.W), isFalse);
+
+      // Far behind (difficulty = 1.0, closeRange = 130px) -> 100px triggers evade + jump.
+      selfInfo.score = 1;
+      enemyInfo.score = 5;
+      bot.tick(0.016);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.A), isTrue);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.W), isTrue);
+
+      // True point-blank (45px) triggers evasion even when ahead.
+      selfInfo.score = 6;
+      enemyInfo.score = 2;
+      enemy.position = Vec2(245, 100);
+      bot.tick(0.016);
+      expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.A), isTrue);
+    });
   });
 }

@@ -469,8 +469,13 @@ class WormWorld extends World {
 
   bool loaderCompleted() => loader.completed();
 
+  static const double AUTOBOT_WIN_CONTINUE_DELAY_SECONDS = 1.5;
   bool _winScreenActive = false;
+  double _autobotWinElapsedSeconds = 0.0;
   bool get winScreenActive => _winScreenActive;
+  bool get _isAutobot =>
+      _configParams.getString(ConfigParam.BOT_ENABLED).isNotEmpty &&
+      _configParams.getBool(ConfigParam.AUTOBOT);
 
   /// Tears down match state and returns to player select when the user taps
   /// the Continue button on the win screen.
@@ -479,6 +484,7 @@ class WormWorld extends World {
       return;
     }
     _winScreenActive = false;
+    _autobotWinElapsedSeconds = 0.0;
     for (ConnectionWrapper connection
         in network().safeActiveConnections().values) {
       connection.sendSingleUpdate(StateUpdate()..leaveEndedMatch = true);
@@ -512,6 +518,7 @@ class WormWorld extends World {
     // (avoid pulling idle lobby peers in WAITING_FOR_NAME/PLAYER_SELECT into a win screen).
     if (!network().getGameState().hasWinner() || !inActiveOrJoiningFlow) {
       _winScreenActive = false;
+      _autobotWinElapsedSeconds = 0.0;
       return false;
     }
 
@@ -524,6 +531,13 @@ class WormWorld extends World {
         playerSprite,
         spriteIndex,
         _imageIndex);
+    if (_isAutobot) {
+      _autobotWinElapsedSeconds += duration;
+      if (_autobotWinElapsedSeconds >= AUTOBOT_WIN_CONTINUE_DELAY_SECONDS) {
+        continueFromWinScreen();
+        return false;
+      }
+    }
     return true;
   }
 

@@ -109,8 +109,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh.singleton<_i577.SpriteIndex>(() => _i577.SpriteIndex());
         gh.singleton<_i339.FpsCounter>(() => _i339.FpsCounter());
         gh.singleton<_i906.KeyState>(() => _i906.KeyState());
-        gh.singleton<_i364.ConfigParams>(() => _i364.ConfigParams(
-            gh<Map<String, List<String>>>(instanceName: 'uri_params_map')));
         gh.singleton<_i401.ByteWorld>(() => _i401.ByteWorld(
               gh<_i988.ImageFactory>(),
               gh<int>(instanceName: 'world_width'),
@@ -118,11 +116,13 @@ extension GetItInjectableX on _i174.GetIt {
               gh<_i988.ImageDataFactory>(),
               gh<_i988.CanvasFactory>(),
             ));
-        gh.singleton<_i254.Sounds>(() => _i254.Sounds(
+        gh.lazySingleton<_i254.Sounds>(() => _i254.Sounds(
               gh<_i988.SoundFactory>(),
               gh<_i988.LocalStorage>(),
-              gh<_i559.ConfigParams>(),
+              gh<_i364.ConfigParams>(),
             ));
+        gh.lazySingleton<_i364.ConfigParams>(() => _i364.ConfigParams(
+            gh<Map<String, List<String>>>(instanceName: 'uri_params_map')));
         gh.singleton<_i106.HudMessages>(() => _i106.HudMessages(
               gh<_i906.KeyState>(),
               gh<_i835.PacketListenerBindings>(),

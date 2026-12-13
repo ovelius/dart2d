@@ -1611,8 +1611,10 @@ void main() {
         worldB.frameDraw(KEY_FRAME_DEFAULT / 2);
       }
 
-      expect(worldA.powerupManager()!.activePowerups, hasLength(4));
-      expect(worldB.powerupManager()!.activePowerups, hasLength(4),
+      expect(worldA.powerupManager()!.activePowerups,
+          hasLength(PowerUpType.values.length));
+      expect(worldB.powerupManager()!.activePowerups,
+          hasLength(PowerUpType.values.length),
           reason: "Client PowerupManager must track all active powerups in the world");
 
       // Paint an opaque 37x37 swatch image so we can verify real pixel alpha on client canvas
@@ -1690,8 +1692,10 @@ void main() {
           reason: "Client B must receive jetpack seconds when picking up JETPACK powerup");
       expect(worldA.spriteIndex.hasSprite(jetpackOnA.networkId!), isFalse);
       expect(worldB.spriteIndex.hasSprite(jetpackOnA.networkId!), isFalse);
-      expect(worldA.powerupManager()!.activePowerups, hasLength(3));
-      expect(worldB.powerupManager()!.activePowerups, hasLength(3));
+      expect(worldA.powerupManager()!.activePowerups,
+          hasLength(PowerUpType.values.length - 1));
+      expect(worldB.powerupManager()!.activePowerups,
+          hasLength(PowerUpType.values.length - 1));
     });
 
     test('Powerup_TransfersAsIsAcrossGracefulAndAbruptMultiHopCommandTransfers', () async {

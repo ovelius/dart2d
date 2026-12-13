@@ -15,9 +15,10 @@ enum ConfigParam {
   TURN_RELAY_ONLY,
   GAME,
   PEER,
+  AUTOBOT,
 }
 
-@Singleton(scope: 'world')
+@LazySingleton(scope: 'world')
 class ConfigParams {
   static Map<ConfigParam, String> _names = {
     ConfigParam.MAX_FRAGS: "maxFrags",
@@ -42,6 +43,8 @@ class ConfigParams {
     ConfigParam.GAME: "game",
     // Hint for the acting commander peer ID to connect to first.
     ConfigParam.PEER: "peer",
+    // Combined with bot: auto-press Continue on win screen and pick random worlds.
+    ConfigParam.AUTOBOT: "autobot",
   };
   static Map<ConfigParam, dynamic> _defaults = {
     ConfigParam.MAX_FRAGS: 10,
@@ -57,13 +60,15 @@ class ConfigParams {
     ConfigParam.TURN_RELAY_ONLY: false,
     ConfigParam.GAME: "",
     ConfigParam.PEER: "",
+    ConfigParam.AUTOBOT: false,
   };
 
-  /// Parses both query parameters and `#!` / `#` hash parameters from [uri].
+  /// Parses both query parameters and `#!` / `#` hash parameters from [uri],
+  /// normalizing keys to lowercase for case-insensitive lookup.
   static Map<String, List<String>> parseUriParams(Uri uri) {
     final Map<String, List<String>> merged = <String, List<String>>{};
     uri.queryParametersAll.forEach((String k, List<String> v) {
-      merged[k] = List<String>.from(v);
+      merged[k.toLowerCase()] = List<String>.from(v);
     });
     String frag = uri.fragment;
     if (frag.startsWith('!')) {
@@ -76,7 +81,7 @@ class ConfigParams {
       final Map<String, List<String>> fragParams =
           Uri(query: frag).queryParametersAll;
       fragParams.forEach((String k, List<String> v) {
-        merged[k] = List<String>.from(v);
+        merged[k.toLowerCase()] = List<String>.from(v);
       });
     }
     return merged;
@@ -84,12 +89,17 @@ class ConfigParams {
 
   late Map<String, List<String>> _uriParams;
 
-  ConfigParams(@Named(URI_PARAMS_MAP) Map<String, List<String>> _uriParams) {
-    this._uriParams = _uriParams;
+  ConfigParams(@Named(URI_PARAMS_MAP) Map<String, List<String>> uriParams) {
+    _uriParams = <String, List<String>>{
+      for (final MapEntry<String, List<String>> e in uriParams.entries)
+        e.key.toLowerCase(): e.value,
+    };
   }
 
+  List<String>? _getParam(ConfigParam p) => _uriParams[_names[p]!.toLowerCase()];
+
   int getInt(ConfigParam p) {
-    List<String>? data = _uriParams[_names[p]];
+    List<String>? data = _getParam(p);
     if (data != null && data.length > 0 && data[0].isNotEmpty) {
       return int.parse(data[0]);
     }
@@ -97,7 +107,7 @@ class ConfigParams {
   }
 
   String getString(ConfigParam p) {
-    List<String>? data = _uriParams[_names[p]];
+    List<String>? data = _getParam(p);
     if (data != null && data.length > 0 && data[0].isNotEmpty) {
       return data[0];
     }
@@ -105,7 +115,7 @@ class ConfigParams {
   }
 
   List<String> getStringList(ConfigParam p) {
-    List<String>? data = _uriParams[_names[p]];
+    List<String>? data = _getParam(p);
     if (data != null && data.length > 0 && data[0].isNotEmpty) {
       return data;
     }
@@ -113,7 +123,7 @@ class ConfigParams {
   }
 
   bool getBool(ConfigParam p) {
-    List<String>? data = _uriParams[_names[p]];
+    List<String>? data = _getParam(p);
     if (data != null && data.length > 0) {
       final String raw = data[0].trim().toLowerCase();
       if (raw == "false" || raw == "0") {

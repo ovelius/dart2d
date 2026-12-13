@@ -89,6 +89,7 @@ class PlayerWorldSelector {
   late Network _network;
   late GaReporter _gaReporter;
   late String _botName;
+  late final bool _isAutobot;
   late PacketListenerBindings _packetListenerBindings;
   late int _width;
   late int _height;
@@ -310,6 +311,7 @@ class PlayerWorldSelector {
 
     // Bot enabled, let's set things up right away.
     _botName = _configParams.getString(ConfigParam.BOT_ENABLED);
+    _isAutobot = _botName.isNotEmpty && _configParams.getBool(ConfigParam.AUTOBOT);
     if (_botName.isNotEmpty) {
       _localStorage['playerName'] = _botName;
       _localStorage['playerSprite'] = PLAYER_SPRITES[_selectedPlayerSprite];
@@ -803,6 +805,13 @@ class PlayerWorldSelector {
       _drawActiveGamesBrowser(duration);
     } else {
       _drawMegaManWorldSelector(duration);
+      if (_isAutobot &&
+          _selectedWorldName == null &&
+          _imageIndex.finishedLoadingImages() &&
+          !_network.hasJoinableGame()) {
+        _selectedMap = Random().nextInt(WORLD_THEMES.length);
+        maybeSelectPlayerOrMap();
+      }
     }
     _nextSendToNetwork -= duration;
     if (_nextSendToNetwork < 0) {

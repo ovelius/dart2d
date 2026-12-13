@@ -27,6 +27,8 @@ class Bot {
   static const double MIN_POWERUP_RANGE = 220.0;
   static const double MAX_POWERUP_RANGE = 500.0;
   static const double EDGE_TURN_MARGIN = 80.0;
+  static const double POWERUP_STUCK_SECONDS = 0.9;
+  static const double POWERUP_IGNORE_SECONDS = 6.0;
 
   final Logger log = new Logger('Bot');
   Network _network;
@@ -47,6 +49,10 @@ class Bot {
 
   int _stuckFrames = 0;
   Vec2? _stuckAt = null;
+  int? _chasedPowerupId = null;
+  double _powerupStuckSeconds = 0.0;
+  Vec2? _powerupProgressPos = null;
+  final Map<int, double> _ignoredPowerupsUntil = <int, double>{};
 
   Bot(this._network, this._spriteIndex, this._selfPlayerInfoProvider,
       KeyState localKeyState) {
@@ -92,14 +98,16 @@ class Bot {
 
     final double difficulty = computeDifficulty();
     _verifyTarget(difficulty);
-    final Powerup? nearbyPowerup = _findNearbyPowerup(difficulty);
+    final Powerup? nearbyPowerup =
+        _trackPowerupProgress(_findNearbyPowerup(difficulty), duration, difficulty);
+    final int? evadeDir = _computeEvadeDirection(difficulty);
 
     Vec2? moveGoal = nearbyPowerup?.position;
     if (moveGoal == null && _currentTargetSprite != null) {
       moveGoal = _currentTargetSprite!.position;
     }
 
-    _maybeJumpOrFly(moveGoal);
+    _maybeJumpOrFly(moveGoal, evadeJump: evadeDir != null && _isPointBlank(difficulty) && difficulty >= 0.35);
 
     if (_currentTargetSprite != null) {
       final double aimError = _aimAtTarget(difficulty);
@@ -110,7 +118,9 @@ class Bot {
       _localKeyState.onKeyUp(KeyCodeDart.F);
     }
 
-    if (moveGoal != null) {
+    if (evadeDir != null) {
+      _walkDirection(evadeDir);
+    } else if (moveGoal != null) {
       _walkTowardX(moveGoal.x);
     } else {
       _exploreMap(duration);
@@ -136,6 +146,10 @@ class Bot {
     _currentTargetSprite = null;
     _stuckFrames = 0;
     _stuckAt = null;
+    _chasedPowerupId = null;
+    _powerupStuckSeconds = 0.0;
+    _powerupProgressPos = null;
+    _ignoredPowerupsUntil.clear();
     _releaseAllKeys();
   }
 
@@ -169,8 +183,12 @@ class Bot {
     return true;
   }
 
-  void _maybeJumpOrFly(Vec2? moveGoal) {
+  void _maybeJumpOrFly(Vec2? moveGoal, {bool evadeJump = false}) {
     final LocalPlayerSprite self = _controlledSprite!;
+    if (evadeJump) {
+      _localKeyState.onKeyDown(KeyCodeDart.W);
+      return;
+    }
     if (self.jetPackSec > 0 &&
         moveGoal != null &&
         moveGoal.y < self.position.y - 50.0) {
@@ -290,6 +308,9 @@ class Bot {
       if (s is! Powerup || s.remove) {
         continue;
       }
+      if ((_ignoredPowerupsUntil[id] ?? 0.0) > _botTime) {
+        continue;
+      }
       if (!_isUsefulPowerup(s, self)) {
         continue;
       }
@@ -310,6 +331,73 @@ class Bot {
       }
     }
     return best;
+  }
+
+  Powerup? _trackPowerupProgress(
+      Powerup? powerup, double duration, double difficulty) {
+    final int? powerupId = powerup?.networkId;
+    if (powerup == null || powerupId == null) {
+      _chasedPowerupId = null;
+      _powerupStuckSeconds = 0.0;
+      _powerupProgressPos = null;
+      return powerup;
+    }
+    final Vec2 pos = _controlledSprite!.position;
+    if (_chasedPowerupId != powerupId) {
+      _chasedPowerupId = powerupId;
+      _powerupStuckSeconds = 0.0;
+      _powerupProgressPos = Vec2.copy(pos);
+      return powerup;
+    }
+    final Vec2 delta = pos - _powerupProgressPos!;
+    if (delta.x.abs() + delta.y.abs() < 10.0) {
+      _powerupStuckSeconds += duration;
+    } else {
+      _powerupStuckSeconds = 0.0;
+      _powerupProgressPos = Vec2.copy(pos);
+    }
+    if (_powerupStuckSeconds >= POWERUP_STUCK_SECONDS) {
+      _ignoredPowerupsUntil[powerupId] = _botTime + POWERUP_IGNORE_SECONDS;
+      _chasedPowerupId = null;
+      _powerupStuckSeconds = 0.0;
+      _powerupProgressPos = null;
+      _exploreDir = -_exploreDir;
+      return _findNearbyPowerup(difficulty);
+    }
+    return powerup;
+  }
+
+  bool _isPointBlank(double difficulty) {
+    if (_currentTargetSprite == null) {
+      return false;
+    }
+    final double closeRange = 55.0 + 75.0 * difficulty;
+    return _controlledSprite!.distanceTo(_currentTargetSprite!) <= closeRange;
+  }
+
+  int? _computeEvadeDirection(double difficulty) {
+    final LocalPlayerSprite? target = _currentTargetSprite;
+    if (target == null || !_canSeeCandidate(target, _sightRange(difficulty))) {
+      return null;
+    }
+    final LocalPlayerSprite self = _controlledSprite!;
+    final double dx = self.position.x - target.position.x;
+    final double dy = target.position.y - self.position.y;
+    final double overheadHalfWidth = 30.0 + 38.0 * difficulty;
+    final bool isDirectlyAbove = dy > 20.0 && dx.abs() < overheadHalfWidth;
+    if (!isDirectlyAbove && !_isPointBlank(difficulty)) {
+      return null;
+    }
+    int dir = dx.abs() >= 4.0 ? (dx > 0 ? 1 : -1) : _exploreDir;
+    final ByteWorld byteWorld = self.world.byteWorld;
+    if (byteWorld.byteWorldReady() && byteWorld.width > EDGE_TURN_MARGIN * 2) {
+      if (dir < 0 && self.position.x < EDGE_TURN_MARGIN) {
+        dir = 1;
+      } else if (dir > 0 && self.position.x > byteWorld.width - EDGE_TURN_MARGIN) {
+        dir = -1;
+      }
+    }
+    return dir;
   }
 
   bool _isUsefulPowerup(Powerup p, LocalPlayerSprite self) {

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:dart2d/res/crc32.dart';
 import 'package:dart2d/res/resources.dart';
 import 'package:dart2d/res/sound_hashes.dart';
+import 'package:dart2d/util/config_params.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart' show Logger;
@@ -81,7 +82,7 @@ enum Sound {
   final String url;
 }
 
-@Singleton(scope: 'world')
+@LazySingleton(scope: 'world')
 class Sounds implements NetworkResourceStore {
   static const int SOUND_INDEX_OFFSET = 1000;
   static final Duration CACHE_TIME = Duration(days: 7);

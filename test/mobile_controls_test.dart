@@ -1283,5 +1283,29 @@ void main() {
       expect(botB.winScreenActive, isFalse);
       expect(botB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
     });
+
+    test('Autobot auto-continues from win screen and selects a random world',
+        () async {
+      configParameters = {'bot': ['AutoBot'], 'autobot': ['true']};
+      addTearDown(() => configParameters = {});
+      final WormWorld bot = await createTestWorld('a');
+      configParameters = {};
+      bot.startAsServer('AutoBot');
+
+      // End the match so the autobot enters the win screen.
+      final PlayerInfoProto winnerInfo = bot.playerSprite!.info;
+      winnerInfo.score = bot.config().getInt(ConfigParam.MAX_FRAGS);
+      bot.checkWinner(winnerInfo);
+      bot.frameDraw(0.1);
+      expect(bot.winScreenActive, isTrue);
+
+      // Advancing past AUTOBOT_WIN_CONTINUE_DELAY_SECONDS auto-presses Continue
+      // and transitions through world selection into a new world.
+      for (int i = 0; i < 20; i++) {
+        bot.frameDraw(0.1);
+      }
+      expect(bot.winScreenActive, isFalse);
+      expect(bot.loader.playerWorldSelector.selectedWorldName, isNotNull);
+    });
   });
 }
