@@ -44,6 +44,15 @@ class GameStateUpdateHandler {
       _network.removeDiscoveredGame(connection.id);
       return;
     }
+    // Ignore ended-match GameStates from a different match so an old win screen
+    // cannot poison or tie-break a peer that has already started a new game.
+    if (newGameState.winnerPlayerId.isNotEmpty &&
+        newGameState.gameUuid.isNotEmpty &&
+        _network.gameState.gameStateProto.gameUuid.isNotEmpty &&
+        newGameState.gameUuid != _network.gameState.gameStateProto.gameUuid) {
+      _network.removeDiscoveredGame(connection.id);
+      return;
+    }
     // While sitting on an ended match's win screen, ignore GameStates from a
     // different match until the user clicks Continue.
     if (_network.safeLoaderCompleted() &&

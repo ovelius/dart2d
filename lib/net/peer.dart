@@ -1,4 +1,4 @@
-﻿import 'package:clock/clock.dart';
+import 'package:clock/clock.dart';
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/negotiator.dart';
 import 'package:dart2d/net/net.dart';
@@ -31,7 +31,8 @@ class PeerWrapper {
   List<String>? get activeIds =>
       _activeIds;
 
-  Set<String> _blackListedIds = new Set();
+  // Peers we tried to connect with where opening failed completely.
+  Set<String> _unreachablePeerIds = new Set();
   // Peers which we have has a connection to, but is now closed.
   Set<String> _closedConnectionPeers = new Set();
 
@@ -183,7 +184,7 @@ class PeerWrapper {
   void _onPeerAdded(String peerId) {
     if (peerId.isEmpty ||
         peerId == this.id ||
-        _blackListedIds.contains(peerId) ||
+        _unreachablePeerIds.contains(peerId) ||
         _network.isPartOfGame()) {
       return;
     }
@@ -222,8 +223,6 @@ class PeerWrapper {
 
   void _openPeer(id) {
     this.id = id;
-    // We blacklist from connection to self.
-    _blackListedIds.add(id);
     _connectedToServer = true;
     log.info("Got id ${id}");
   }
@@ -257,16 +256,17 @@ class PeerWrapper {
   }
 
   /// Returns true if [_activeIds] contains at least one peer not yet connected,
-  /// closed, or blacklisted.
+  /// closed, or unreachable.
   bool hasUnprobedPeers() {
     final List<String>? peerIds = _activeIds;
     if (peerIds == null) {
       return false;
     }
     return peerIds.any((String id) =>
+        id != this.id &&
         !connections.containsKey(id) &&
         !_closedConnectionPeers.contains(id) &&
-        !_blackListedIds.contains(id));
+        !_unreachablePeerIds.contains(id));
   }
 
   /// Optional peer ID to connect to first (e.g. from `#!game=...&peer=...`).
@@ -287,9 +287,10 @@ class PeerWrapper {
       if (connections.length >= MAX_AUTO_CONNECTIONS) {
         return addedConnection;
       }
-      if (connections.containsKey(id) ||
+      if (id == this.id ||
+          connections.containsKey(id) ||
           _closedConnectionPeers.contains(id) ||
-          _blackListedIds.contains(id) ||
+          _unreachablePeerIds.contains(id) ||
           !_canOpenConnectionFor(id)) {
         continue;
       }
@@ -380,6 +381,7 @@ class PeerWrapper {
       if (!connection.isActiveConnection()) {
         continue;
       }
+      _unreachablePeerIds.remove(key);
       connection.tick(duration, removals);
     }
     if (closedConnections.length > 0) {
@@ -510,11 +512,11 @@ class PeerWrapper {
     if (!connectedToServer()) {
       reconnect();
     }
-    // Connection was never open, blacklist the id.
+    // Connection never opened — mark peer unreachable so we don't retry it.
     final String closeContext =
         "ice=${wrapper?.iceConnectionState ?? 'unknown'}|turn=${wrapper?.usesTurn ?? false}";
     if (wrapper != null && !wrapper.wasOpen()) {
-      _blackListedIds.add(id);
+      _unreachablePeerIds.add(id);
       _closedConnectionPeers.add(id);
       _gaReporter.reportEvent("closed_never_open", "Connection", 1, closeContext);
     } else {
@@ -541,9 +543,10 @@ class PeerWrapper {
   }
 
   bool noMoreConnectionsAvailable() {
-    Set<String> activeAndClosedConnections = new Set.from(_closedConnectionPeers)
-        ..addAll(connections.keys);
-    return activeAndClosedConnections.containsAll(_activeIds!);
+    if (_activeIds == null) {
+      return false;
+    }
+    return !hasUnprobedPeers();
   }
 
   /**

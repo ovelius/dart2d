@@ -1,11 +1,13 @@
 import 'dart:math';
 
 import 'package:dart2d/bindings/annotations.dart';
+import 'package:dart2d/net/net.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/worlds/world_util.dart';
 import 'package:dart2d/worlds/worlds.dart';
 import 'package:test/test.dart';
 
+import 'lib/test_factories.dart';
 import 'lib/test_injector.dart';
 import 'lib/test_lib.dart';
 
@@ -192,5 +194,278 @@ void main() {
       expect(worldA.network().hasJoinableGame(), isFalse);
       expect(worldB.network().hasJoinableGame(), isFalse);
     }
+  });
+
+  test('StaggeredContinueWithUnreachablePeer_ClientHostsNewMatchAndOldCommanderRejoinsCleanly',
+      () async {
+    expectWarningContaining('Duplicate handshake received');
+    expectWarningContaining('Got client enter before loading completed');
+    expectWarningContaining('Dropping old data');
+    expectWarningContaining('Commander data update for missing sprite');
+    expectWarningContaining('Received data for missing sprite');
+    expectWarningContaining('Loader: !!Loader tick took');
+
+    final WormWorld worldA = await createTestWorld(
+      'a',
+      signalPeerOpen: true,
+      setPlayer: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactoryA =
+        getIt<ImageFactory>() as FakeImageFactory;
+
+    final WormWorld worldB = await createTestWorld(
+      'b',
+      signalPeerOpen: false,
+      setPlayer: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactoryB =
+        getIt<ImageFactory>() as FakeImageFactory;
+
+    final TestConnectionFactory connFactory =
+        getIt<ConnectionFactory>() as TestConnectionFactory;
+    connFactory.failConnectionsTo['a'] = <String>['ghostPeer'];
+    connFactory.failConnectionsTo['b'] = <String>['ghostPeer'];
+
+    await signalOpen(worldB, <String>['a', 'ghostPeer']);
+    // Close the never-opened ghostPeer connection so it is marked unreachable.
+    final ConnectionWrapper? ghostOnB = worldB.network().peer.connections['ghostPeer'];
+    expect(ghostOnB, isNotNull);
+    ghostOnB!.close('Open timeout');
+    expect(ghostOnB.wasOpen(), isFalse);
+    worldB.network().peer.removeClosedConnection('ghostPeer');
+
+    _pumpBoth(worldA, worldB, 5);
+
+    // Round 1: worldA hosts, worldB joins, worldA wins.
+    setPlayerName('HostA');
+    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    _pumpBoth(worldA, worldB, 2);
+    worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
+    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    await imageFactoryA.completeAllImages();
+    for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
+      _pumpBoth(worldA, worldB, 1);
+    }
+    expect(worldA.loader.currentState(), equals(LoaderState.LOADED_AS_SERVER));
+
+    setPlayerName('ClientB');
+    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    _pumpBoth(worldA, worldB, 4);
+    await imageFactoryB.completeAllImages();
+    for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
+      _pumpBoth(worldA, worldB, 1);
+    }
+    expect(worldB.loader.currentState(),
+        equals(LoaderState.LOADING_AS_CLIENT_COMPLETED));
+
+    final LocalPlayerSprite playerA = _findPlayerSprite(worldA, 'a');
+    final LocalPlayerSprite playerB = _findPlayerSprite(worldA, 'b');
+    for (int frag = 1; frag <= 2; frag++) {
+      for (int i = 0; i < 150 && !playerB.inGame(); i++) {
+        _pumpBoth(worldA, worldB, 1, 0.05);
+      }
+      playerB.takeDamage(LocalPlayerSprite.MAX_HEALTH + 100, playerA, Mod.ZOOKA);
+      _pumpBoth(worldA, worldB, 5, 0.05);
+    }
+    _pumpBoth(worldA, worldB, 5, 0.05);
+    expect(worldA.winScreenActive, isTrue);
+    expect(worldB.winScreenActive, isTrue);
+
+    // Only worldB presses Continue first while worldA stays on Game Over!
+    final Rectangle<double> btnB =
+        winContinueButtonRect(worldB.width().toInt(), worldB.height().toInt());
+    worldB.mobileControls.touchDown(
+      91,
+      (btnB.left + btnB.width * 0.5).round(),
+      (btnB.top + btnB.height * 0.5).round(),
+    );
+    worldB.mobileControls.touchUp(91);
+
+    _pumpBoth(worldA, worldB, 10, 0.05);
+    expect(worldA.winScreenActive, isTrue);
+    expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+    // worldB must NOT get stuck in "Finding game to join..." due to ghostPeer.
+    expect(worldB.network().peer.noMoreConnectionsAvailable(), isTrue);
+    expect(worldB.network().findActiveGameConnection(), isTrue);
+    expect(worldB.loader.playerWorldSelector.stillFindingGame, isFalse);
+
+    // worldB starts hosting Match 2 while worldA is still on Game Over.
+    setPlayerName('ClientB');
+    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    _pumpBoth(worldA, worldB, 2);
+    expect(worldB.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+    worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
+    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    await imageFactoryB.completeAllImages();
+    for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
+      _pumpBoth(worldA, worldB, 1);
+    }
+    expect(worldB.loader.currentState(), equals(LoaderState.LOADED_AS_SERVER));
+
+    // Eventually worldA presses Continue and joins worldB's Match 2 cleanly.
+    final Rectangle<double> btnA =
+        winContinueButtonRect(worldA.width().toInt(), worldA.height().toInt());
+    worldA.mobileControls.touchDown(
+      90,
+      (btnA.left + btnA.width * 0.5).round(),
+      (btnA.top + btnA.height * 0.5).round(),
+    );
+    worldA.mobileControls.touchUp(90);
+
+    _pumpBoth(worldA, worldB, 6, 0.05);
+    expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+    expect(worldA.network().hasJoinableGame(), isTrue);
+
+    setPlayerName('HostA');
+    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    _pumpBoth(worldA, worldB, 4);
+    await imageFactoryA.completeAllImages();
+    for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
+      _pumpBoth(worldA, worldB, 1);
+    }
+    expect(worldA.loader.currentState(),
+        equals(LoaderState.LOADING_AS_CLIENT_COMPLETED));
+    expect(worldB.network().getGameState().isInGame('a'), isTrue);
+    expect(worldB.network().getGameState().isInGame('b'), isTrue);
+  });
+
+  test('EndedGameFromHigherIdPeerDoesNotPoisonLowerIdPeerStartingNewMatch',
+      () async {
+    expectWarningContaining('Duplicate handshake received');
+    expectWarningContaining('Got client enter before loading completed');
+    expectWarningContaining('Dropping old data');
+    expectWarningContaining('Commander data update for missing sprite');
+    expectWarningContaining('Received data for missing sprite');
+    expectWarningContaining('Loader: !!Loader tick took');
+
+    final WormWorld worldA = await createTestWorld(
+      'a',
+      signalPeerOpen: true,
+      setPlayer: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactoryA =
+        getIt<ImageFactory>() as FakeImageFactory;
+
+    final WormWorld worldB = await createTestWorld(
+      'b',
+      signalPeerOpen: false,
+      setPlayer: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactoryB =
+        getIt<ImageFactory>() as FakeImageFactory;
+
+    await signalOpen(worldB, <String>['a']);
+    _pumpBoth(worldA, worldB, 5);
+
+    // Round 1: worldB (higher natural ID 'b') hosts, worldA ('a') joins, worldB wins.
+    setPlayerName('HostB');
+    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    _pumpBoth(worldA, worldB, 2);
+    worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
+    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    await imageFactoryB.completeAllImages();
+    for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
+      _pumpBoth(worldA, worldB, 1);
+    }
+    expect(worldB.loader.currentState(), equals(LoaderState.LOADED_AS_SERVER));
+
+    setPlayerName('ClientA');
+    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    _pumpBoth(worldA, worldB, 4);
+    await imageFactoryA.completeAllImages();
+    for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
+      _pumpBoth(worldA, worldB, 1);
+    }
+    expect(worldA.loader.currentState(),
+        equals(LoaderState.LOADING_AS_CLIENT_COMPLETED));
+
+    final LocalPlayerSprite playerB = _findPlayerSprite(worldB, 'b');
+    final LocalPlayerSprite playerA = _findPlayerSprite(worldB, 'a');
+    for (int frag = 1; frag <= 2; frag++) {
+      for (int i = 0; i < 150 && !playerA.inGame(); i++) {
+        _pumpBoth(worldA, worldB, 1, 0.05);
+      }
+      playerA.takeDamage(LocalPlayerSprite.MAX_HEALTH + 100, playerB, Mod.ZOOKA);
+      _pumpBoth(worldA, worldB, 5, 0.05);
+    }
+    _pumpBoth(worldA, worldB, 5, 0.05);
+    expect(worldA.winScreenActive, isTrue);
+    expect(worldB.winScreenActive, isTrue);
+
+    // Lower-ID worldA presses Continue and starts hosting Match 2 while
+    // higher-ID worldB stays on the previous match's win screen.
+    final Rectangle<double> btnA =
+        winContinueButtonRect(worldA.width().toInt(), worldA.height().toInt());
+    worldA.mobileControls.touchDown(
+      90,
+      (btnA.left + btnA.width * 0.5).round(),
+      (btnA.top + btnA.height * 0.5).round(),
+    );
+    worldA.mobileControls.touchUp(90);
+
+    _pumpBoth(worldA, worldB, 6, 0.05);
+    expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+
+    setPlayerName('HostA');
+    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    _pumpBoth(worldA, worldB, 2);
+    expect(worldA.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+    worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
+    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    await imageFactoryA.completeAllImages();
+    for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
+      _pumpBoth(worldA, worldB, 1);
+    }
+    // Pump extra frames so worldB's ended-match GameState arrives during tie-break window.
+    _pumpBoth(worldA, worldB, 10, 0.05);
+    expect(worldA.loader.currentState(), equals(LoaderState.LOADED_AS_SERVER));
+    expect(worldA.winScreenActive, isFalse);
+    expect(worldA.network().getGameState().hasWinner(), isFalse);
+
+    // Eventually worldB presses Continue and joins worldA's Match 2 cleanly.
+    final Rectangle<double> btnB =
+        winContinueButtonRect(worldB.width().toInt(), worldB.height().toInt());
+    worldB.mobileControls.touchDown(
+      91,
+      (btnB.left + btnB.width * 0.5).round(),
+      (btnB.top + btnB.height * 0.5).round(),
+    );
+    worldB.mobileControls.touchUp(91);
+
+    _pumpBoth(worldA, worldB, 6, 0.05);
+    expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+    expect(worldB.network().hasJoinableGame(), isTrue);
+
+    setPlayerName('ClientB');
+    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    _pumpBoth(worldA, worldB, 4);
+    await imageFactoryB.completeAllImages();
+    for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
+      _pumpBoth(worldA, worldB, 1);
+    }
+    expect(worldB.loader.currentState(),
+        equals(LoaderState.LOADING_AS_CLIENT_COMPLETED));
+    expect(worldA.network().getGameState().isInGame('a'), isTrue);
+    expect(worldA.network().getGameState().isInGame('b'), isTrue);
   });
 }

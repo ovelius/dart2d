@@ -913,6 +913,8 @@ void drawPlayerStats(
 
 int _textSize = 40;
 
+const String WIN_CONTINUE_BUTTON_TEXT = "CONTINUE";
+
 Rectangle<double> winContinueButtonRect(int width, int height) {
   final double w = min(280.0, max(160.0, width - 48.0));
   const double h = 54.0;
@@ -948,7 +950,8 @@ void _drawWinContinueButton(
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillStyle = "#161b24".toJS;
-  context.fillText("CONTINUE", r.left + r.width * 0.5, r.top + r.height * 0.5 + 1);
+  context.fillText(
+      WIN_CONTINUE_BUTTON_TEXT, r.left + r.width * 0.5, r.top + r.height * 0.5 + 1);
   context.restore();
 }
 

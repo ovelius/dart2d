@@ -501,8 +501,10 @@ class Network {
   }
 
   void resetGameConnections() {
+    _discoveredGamesByCommander.clear();
     for (ConnectionWrapper connection in safeActiveConnections().values) {
       connection.resetHandshakeReceived();
+      connection.resetInitialPingForCommanderSearch();
     }
   }
 

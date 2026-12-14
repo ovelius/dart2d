@@ -3833,5 +3833,77 @@ void main() {
       expect(client.network().joinableGames(), isEmpty);
       expect(client.network().hasJoinableGame(), isFalse);
     });
+
+    test('noMoreConnectionsAvailable stays true after clearClosedConnections when an unreachable peer never opened', () async {
+      logConnectionData = false;
+      final WormWorld host = await createTestWorld('liveHost');
+      final WormWorld client = await createTestWorld('rejoinClient', completeLoader: false);
+      final PeerWrapper peer = client.network().peer;
+      final TestServerChannel channel = peer.serverChannel as TestServerChannel;
+      final TestConnectionFactory connFactory =
+          getIt<ConnectionFactory>() as TestConnectionFactory;
+      connFactory.failConnectionsTo['rejoinClient'] = ['ghostPeer'];
+
+      // Connect to liveHost and also add an unreachable peer 'ghostPeer' that never opens.
+      channel.simulatePeerAdded('liveHost');
+      channel.simulatePeerAdded('ghostPeer');
+      await Future<void>.delayed(Duration.zero);
+      expect(peer.connections.containsKey('liveHost'), isTrue);
+      expect(peer.connections.containsKey('ghostPeer'), isTrue);
+
+      // Simulate ghostPeer closing before ever opening (e.g. OpenTimeout).
+      final ConnectionWrapper ghostConn = peer.connections['ghostPeer']!;
+      ghostConn.close('Open timeout');
+      expect(ghostConn.wasOpen(), isFalse);
+      peer.removeClosedConnection('ghostPeer');
+
+      // liveHost is still connected and replied with pong (not a commander yet).
+      final ConnectionWrapper liveConn = peer.connections['liveHost']!;
+      liveConn.sendPing(true);
+      host.frameDraw(0.01);
+
+      // Simulate Continue button clearing _closedConnectionPeers while ghostPeer stays unreachable.
+      peer.clearClosedConnections();
+
+      expect(peer.hasUnprobedPeers(), isFalse);
+      expect(peer.noMoreConnectionsAvailable(), isTrue);
+      expect(client.network().findActiveGameConnection(), isTrue);
+    });
+
+    test('clears peer from _unreachablePeerIds once a connection becomes active', () async {
+      logConnectionData = false;
+      final WormWorld latePeerWorld = await createTestWorld('latePeer');
+      final WormWorld client = await createTestWorld('lateClient', completeLoader: false);
+      final PeerWrapper peer = client.network().peer;
+      final TestServerChannel channel = peer.serverChannel as TestServerChannel;
+      final TestConnectionFactory connFactory =
+          getIt<ConnectionFactory>() as TestConnectionFactory;
+      connFactory.failConnectionsTo['lateClient'] = ['latePeer'];
+
+      // Simulate initial failed open attempt to latePeer -> marked unreachable.
+      channel.simulatePeerAdded('latePeer');
+      await Future<void>.delayed(Duration.zero);
+      final ConnectionWrapper neverOpened = peer.connections['latePeer']!;
+      neverOpened.close('Open timeout');
+      expect(neverOpened.wasOpen(), isFalse);
+      peer.removeClosedConnection('latePeer');
+      peer.clearClosedConnections();
+      expect(peer.noMoreConnectionsAvailable(), isTrue);
+
+      // Now latePeer connects inbound and becomes active -> clears _unreachablePeerIds.
+      connFactory.failConnectionsTo.remove('lateClient');
+      latePeerWorld.network().peer.connectTo('lateClient');
+      peer.connections['latePeer']!.open();
+      expect(peer.connections['latePeer']!.isActiveConnection(), isTrue);
+      peer.tickConnections(0.016, []);
+
+      // After closing cleanly and clearing closed connections, latePeer is no longer unreachable.
+      peer.connections['latePeer']!.close('Match ended');
+      peer.removeClosedConnection('latePeer');
+      peer.clearClosedConnections();
+      expect(peer.hasUnprobedPeers(), isTrue);
+      expect(peer.autoConnectToPeers(), isTrue);
+      expect(peer.connections.containsKey('latePeer'), isTrue);
+    });
   });
 }

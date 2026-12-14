@@ -1646,7 +1646,8 @@ class PlayerWorldSelector {
 
   CommanderTieBreakOutcome resolveIncomingCommanderGameState(
       ConnectionWrapper connection, GameStateProto newGameState) {
-    if (newGameState.actingCommanderId != connection.id) {
+    if (newGameState.actingCommanderId != connection.id ||
+        newGameState.winnerPlayerId.isNotEmpty) {
       return CommanderTieBreakOutcome.none;
     }
     final String remoteId = connection.id;
