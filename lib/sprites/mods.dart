@@ -28,6 +28,10 @@ enum Mod {
   DROWNING("Water"),
   LAVA("Lava"),
   MUMMY("Pharaoh's Mummy"),
+  SKELETON("Pumpkin Skeleton"),
+  TEDDY_BEAR("Giant Teddy Bear"),
+  TREX("Fossil T-Rex"),
+  CAKE("Killer Cake"),
   SEWER_CROC("Sewer Crocodile"),
   UNKNOWN("Unknown");
 
@@ -169,6 +173,22 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killed woke the Pharaoh's Mummy!",
     (killed, killer) => "$killed got wrapped up by the Pharaoh's Mummy!",
   ],
+  Mod.SKELETON: [
+    (killed, killer) => "$killed got rattled by the Pumpkin Skeleton!",
+    (killed, killer) => "$killed had a bone to pick with the Pumpkin Skeleton!",
+  ],
+  Mod.TEDDY_BEAR: [
+    (killed, killer) => "$killed got hugged a little too hard by the Giant Teddy Bear!",
+    (killed, killer) => "$killed was stuffed into submission by the Giant Teddy Bear!",
+  ],
+  Mod.TREX: [
+    (killed, killer) => "$killed got chomped by the Fossil T-Rex!",
+    (killed, killer) => "$killed went extinct thanks to the Fossil T-Rex!",
+  ],
+  Mod.CAKE: [
+    (killed, killer) => "$killed got frosted by the Killer Cake!",
+    (killed, killer) => "$killed had their just desserts courtesy of the Killer Cake!",
+  ],
   Mod.SEWER_CROC: [
     (killed, killer) => "$killed got chomped by the Sewer Crocodile!",
   ],
@@ -199,6 +219,10 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.DROWNING: (p) => _drowningSelfMessages[_modRandom.nextInt(_drowningSelfMessages.length)](p),
   Mod.LAVA: (p) => _lavaSelfMessages[_modRandom.nextInt(_lavaSelfMessages.length)](p),
   Mod.MUMMY: (p) => "$p disturbed the Pharaoh's tomb and got wrapped by the Mummy!",
+  Mod.SKELETON: (p) => "$p smashed the giant pumpkin and got boned by the Skeleton!",
+  Mod.TEDDY_BEAR: (p) => "$p derailed the toy train and got bear-hugged by the Giant Teddy Bear!",
+  Mod.TREX: (p) => "$p woke the Fossil T-Rex and became prehistoric lunch!",
+  Mod.CAKE: (p) => "$p smashed the Dentist Closed sign and got frosted by the Killer Cake!",
   Mod.SEWER_CROC: (p) => "$p became lunch for the City Sewer Crocodile!",
 };
 

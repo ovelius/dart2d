@@ -21,6 +21,15 @@ enum MummyPartType {
   const MummyPartType(this.width, this.height);
 }
 
+/// Visual and kill-feed theme for a 5-part destructible guardian sprite.
+enum GuardianKind {
+  mummy,
+  skeleton,
+  teddyBear,
+  trex,
+  cake,
+}
+
 /// Coordinates movement, terrain following, limb-loss behavior, and melee
 /// attacks across the 5 [MummyPartSprite]s on the commander.
 class _MummyBrain {
@@ -35,6 +44,7 @@ class _MummyBrain {
   static const double HEADLESS_DECAY_SEC = 4.5;
 
   final WormWorld world;
+  final GuardianKind guardianKind;
   late final MummyPartSprite head;
   late final MummyPartSprite torso;
   late final MummyPartSprite leftArm;
@@ -52,7 +62,14 @@ class _MummyBrain {
   int _wanderDir = 1;
   double _wanderTimer = 1.8;
 
-  _MummyBrain(this.world, this.anchorX, this.anchorY);
+  _MummyBrain(
+    this.world,
+    this.anchorX,
+    this.anchorY, {
+    this.guardianKind = GuardianKind.mummy,
+  });
+
+  double get _scale => guardianKind == GuardianKind.trex ? 2.0 : 1.0;
 
   List<MummyPartSprite> get _parts => [torso, head, legs, leftArm, rightArm];
 
@@ -87,12 +104,13 @@ class _MummyBrain {
     attackAnim = max(0.0, attackAnim - duration);
     walkPhase += duration;
 
+    final double s = _scale;
     // Choose horizontal direction: track nearest player if head is intact.
     final LocalPlayerSprite? target = hasHead ? _findNearestPlayer() : null;
     int moveDir = _wanderDir;
     if (target != null) {
-      final double dx = target.centerPoint().x - (anchorX + 16.0);
-      if (dx.abs() > 8.0) {
+      final double dx = target.centerPoint().x - (anchorX + 16.0 * s);
+      if (dx.abs() > 8.0 * s) {
         moveDir = dx < 0 ? -1 : 1;
       } else {
         moveDir = 0;
@@ -110,12 +128,12 @@ class _MummyBrain {
 
     final double speed = hasLegs ? WALK_SPEED : CRAWL_SPEED;
     final ByteWorld bw = world.byteWorld;
-    final double bodyBottomOffset = hasLegs ? 66.0 : 36.0;
+    final double bodyBottomOffset = (hasLegs ? 66.0 : 36.0) * s;
 
     // Horizontal step + terrain climbing / obstacle handling.
     if (moveDir != 0) {
       final double nextX = anchorX + moveDir * speed * duration;
-      final double maxX = max(16.0, bw.width - 48.0);
+      final double maxX = max(16.0, bw.width - 48.0 * s);
       if (nextX <= 16.0) {
         anchorX = 16.0;
         _wanderDir = 1;
@@ -123,17 +141,18 @@ class _MummyBrain {
         anchorX = maxX;
         _wanderDir = -1;
       } else if (bw.byteWorldReady()) {
-        final double probeX = nextX + (moveDir > 0 ? 30.0 : 2.0);
-        final double kneeY = anchorY + bodyBottomOffset - 12.0;
-        final double chestY = anchorY + 12.0;
+        final double probeX = nextX + (moveDir > 0 ? 30.0 * s : 2.0 * s);
+        final double kneeY = anchorY + bodyBottomOffset - 12.0 * s;
+        final double chestY = anchorY + 12.0 * s;
         if (!bw.isCanvasCollide(probeX.round(), kneeY.round()) &&
             !bw.isCanvasCollide(probeX.round(), chestY.round())) {
           anchorX = nextX;
-        } else if (!bw.isCanvasCollide(probeX.round(), (kneeY - 14.0).round()) &&
+        } else if (!bw.isCanvasCollide(
+                probeX.round(), (kneeY - 14.0 * s).round()) &&
             !bw.isCanvasCollide(probeX.round(), chestY.round())) {
-          // Step up gentle sand slopes.
+          // Step up gentle slopes.
           anchorX = nextX;
-          anchorY -= 10.0;
+          anchorY -= 10.0 * s;
         } else if (hasLegs && velocityY.abs() < 10.0) {
           // Hop over taller obstacles if legs are intact.
           velocityY = JUMP_VELOCITY;
@@ -150,13 +169,14 @@ class _MummyBrain {
     anchorY += velocityY * duration;
     if (bw.byteWorldReady()) {
       final int footY = (anchorY + bodyBottomOffset).round();
-      final int cx = (anchorX + 16.0).round();
+      final int cx = (anchorX + 16.0 * s).round();
+      final int span = (8 * s).round();
       if (bw.isCanvasCollide(cx, footY) ||
-          bw.isCanvasCollide(cx - 8, footY) ||
-          bw.isCanvasCollide(cx + 8, footY)) {
+          bw.isCanvasCollide(cx - span, footY) ||
+          bw.isCanvasCollide(cx + span, footY)) {
         // Push out of ground slightly.
         int lift = 0;
-        while (lift < 16 &&
+        while (lift < 16 * s &&
             bw.isCanvasCollide(cx, (anchorY + bodyBottomOffset - 1).round())) {
           anchorY -= 1.0;
           lift++;
@@ -176,8 +196,10 @@ class _MummyBrain {
   }
 
   void _syncPartPositions() {
-    final double bob = hasLegs ? sin(walkPhase * 9.0) * 1.5 : 0.0;
-    final double lunge = attackAnim > 0.0 ? (facingLeft ? -8.0 : 8.0) : 0.0;
+    final double s = _scale;
+    final double bob = (hasLegs ? sin(walkPhase * 9.0) * 1.5 : 0.0) * s;
+    final double lunge =
+        (attackAnim > 0.0 ? (facingLeft ? -8.0 : 8.0) : 0.0) * s;
     final double dirAngle = facingLeft ? pi : 0.0;
 
     if (!torso.remove) {
@@ -186,24 +208,27 @@ class _MummyBrain {
       torso.angle = dirAngle;
     }
     if (!head.remove) {
-      head.position.x = anchorX + 1.0;
-      head.position.y = anchorY - 28.0 + bob * 1.2;
+      head.position.x = anchorX + 1.0 * s;
+      head.position.y = anchorY - 28.0 * s + bob * 1.2;
       head.angle = dirAngle;
     }
     if (!legs.remove) {
-      legs.position.x = anchorX + 1.0;
-      legs.position.y = anchorY + 34.0;
+      legs.position.x = anchorX + 1.0 * s;
+      legs.position.y = anchorY + 34.0 * s;
       legs.angle = dirAngle;
     }
-    final double armBaseX = facingLeft ? anchorX - 18.0 : anchorX + 22.0;
+    final double armBaseX =
+        facingLeft ? anchorX - 18.0 * s : anchorX + 22.0 * s;
     if (!leftArm.remove) {
       leftArm.position.x = armBaseX + lunge;
-      leftArm.position.y = anchorY + 3.0 + sin(walkPhase * 7.0) * 2.0;
+      leftArm.position.y = anchorY + 3.0 * s + sin(walkPhase * 7.0) * 2.0 * s;
       leftArm.angle = dirAngle;
     }
     if (!rightArm.remove) {
-      rightArm.position.x = armBaseX + (facingLeft ? 4.0 : -4.0) + lunge;
-      rightArm.position.y = anchorY + 14.0 - sin(walkPhase * 7.0) * 2.0;
+      rightArm.position.x =
+          armBaseX + (facingLeft ? 4.0 : -4.0) * s + lunge;
+      rightArm.position.y =
+          anchorY + 14.0 * s - sin(walkPhase * 7.0) * 2.0 * s;
       rightArm.angle = dirAngle;
     }
   }
@@ -211,8 +236,8 @@ class _MummyBrain {
   LocalPlayerSprite? _findNearestPlayer() {
     LocalPlayerSprite? best;
     double bestDistSq = double.infinity;
-    final double cx = anchorX + 16.0;
-    final double cy = anchorY + 18.0;
+    final double cx = anchorX + 16.0 * _scale;
+    final double cy = anchorY + 18.0 * _scale;
     for (final int id in world.spriteIndex.spriteIds()) {
       final Sprite? s = world.spriteIndex[id];
       if (s is! LocalPlayerSprite || s.remove || !s.inGame()) {
@@ -238,12 +263,19 @@ class _MummyBrain {
     if (attackers.isEmpty) {
       return;
     }
+    final Mod attackMod = switch (guardianKind) {
+      GuardianKind.mummy => Mod.MUMMY,
+      GuardianKind.skeleton => Mod.SKELETON,
+      GuardianKind.teddyBear => Mod.TEDDY_BEAR,
+      GuardianKind.trex => Mod.TREX,
+      GuardianKind.cake => Mod.CAKE,
+    };
     for (final int id in world.spriteIndex.spriteIds()) {
       final Sprite? s = world.spriteIndex[id];
       if (s is! LocalPlayerSprite ||
           s.remove ||
           !s.inGame() ||
-          !s.takesDamage(Mod.MUMMY)) {
+          !s.takesDamage(attackMod)) {
         continue;
       }
       final bool hit = attackers.any((arm) => arm.overlapsSpritePerPixel(s));
@@ -252,8 +284,9 @@ class _MummyBrain {
       }
       attackCooldown = ATTACK_COOLDOWN_SEC;
       attackAnim = ATTACK_ANIM_SEC;
-      s.takeDamage(ATTACK_DAMAGE, s, Mod.MUMMY);
-      final double pushDir = s.centerPoint().x >= (anchorX + 16.0) ? 1.0 : -1.0;
+      s.takeDamage(ATTACK_DAMAGE, s, attackMod);
+      final double pushDir =
+          s.centerPoint().x >= (anchorX + 16.0 * _scale) ? 1.0 : -1.0;
       s.velocity.x = pushDir * 190.0;
       s.velocity.y = min(s.velocity.y, -135.0);
       world.playSoundAtSprite(s, Sound.THUD);
@@ -269,6 +302,7 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
   static const double INVINCIBLE_SECONDS = 1.0;
 
   final MummyPartType? _initialPartType;
+  final GuardianKind? _initialGuardianKind;
   int? _syncedVariant;
   _MummyBrain? _brain;
 
@@ -277,13 +311,23 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
     double x,
     double y, {
     MummyPartType? partType,
+    GuardianKind? guardianKind,
   })  : _initialPartType = partType,
+        _initialGuardianKind = guardianKind,
         super(
           world,
           x,
           y,
-          (partType ?? MummyPartType.torso).width,
-          (partType ?? MummyPartType.torso).height,
+          ((partType ?? MummyPartType.torso).width *
+                  ((guardianKind ?? GuardianKind.mummy) == GuardianKind.trex
+                      ? 2.0
+                      : 1.0))
+              .round(),
+          ((partType ?? MummyPartType.torso).height *
+                  ((guardianKind ?? GuardianKind.mummy) == GuardianKind.trex
+                      ? 2.0
+                      : 1.0))
+              .round(),
         ) {
     velocity = Vec2.ZERO;
     angle = 0.0;
@@ -295,40 +339,91 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
     WormWorld world,
     double centerX,
     double bottomY,
-  ) {
-    final double anchorX = centerX - MummyPartType.torso.width / 2.0;
-    final double anchorY = bottomY - 66.0;
-    final _MummyBrain brain = _MummyBrain(world, anchorX, anchorY);
+  ) =>
+      _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.mummy);
+
+  /// Spawns all 5 articulated destructible skeleton parts centered at
+  /// ([centerX], [bottomY]) and returns them in `[head, torso, leftArm, rightArm, legs]` order.
+  static List<MummyPartSprite> spawnSkeleton(
+    WormWorld world,
+    double centerX,
+    double bottomY,
+  ) =>
+      _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.skeleton);
+
+  /// Spawns all 5 articulated destructible teddy bear parts centered at
+  /// ([centerX], [bottomY]) and returns them in `[head, torso, leftArm, rightArm, legs]` order.
+  static List<MummyPartSprite> spawnTeddyBear(
+    WormWorld world,
+    double centerX,
+    double bottomY,
+  ) =>
+      _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.teddyBear);
+
+  /// Spawns all 5 articulated destructible T-Rex skeleton parts centered at
+  /// ([centerX], [bottomY]) and returns them in `[head, torso, leftArm, rightArm, legs]` order.
+  static List<MummyPartSprite> spawnTRex(
+    WormWorld world,
+    double centerX,
+    double bottomY,
+  ) =>
+      _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.trex);
+
+  /// Spawns all 5 articulated destructible cake parts centered at
+  /// ([centerX], [bottomY]) and returns them in `[head, torso, leftArm, rightArm, legs]` order.
+  static List<MummyPartSprite> spawnCake(
+    WormWorld world,
+    double centerX,
+    double bottomY,
+  ) =>
+      _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.cake);
+
+  static List<MummyPartSprite> _spawnGuardian(
+    WormWorld world,
+    double centerX,
+    double bottomY, {
+    required GuardianKind kind,
+  }) {
+    final double s = kind == GuardianKind.trex ? 2.0 : 1.0;
+    final double anchorX = centerX - (MummyPartType.torso.width * s) / 2.0;
+    final double anchorY = bottomY - 66.0 * s;
+    final _MummyBrain brain =
+        _MummyBrain(world, anchorX, anchorY, guardianKind: kind);
 
     final MummyPartSprite head = MummyPartSprite(
       world,
-      anchorX + 1.0,
-      anchorY - 28.0,
+      anchorX + 1.0 * s,
+      anchorY - 28.0 * s,
       partType: MummyPartType.head,
+      guardianKind: kind,
     ).._brain = brain;
     final MummyPartSprite torso = MummyPartSprite(
       world,
       anchorX,
       anchorY,
       partType: MummyPartType.torso,
+      guardianKind: kind,
     ).._brain = brain;
     final MummyPartSprite leftArm = MummyPartSprite(
       world,
-      anchorX - 18.0,
-      anchorY + 3.0,
+      anchorX - 18.0 * s,
+      anchorY + 3.0 * s,
       partType: MummyPartType.leftArm,
+      guardianKind: kind,
     ).._brain = brain;
     final MummyPartSprite rightArm = MummyPartSprite(
       world,
-      anchorX - 14.0,
-      anchorY + 14.0,
+      anchorX - 14.0 * s,
+      anchorY + 14.0 * s,
       partType: MummyPartType.rightArm,
+      guardianKind: kind,
     ).._brain = brain;
     final MummyPartSprite legs = MummyPartSprite(
       world,
-      anchorX + 1.0,
-      anchorY + 34.0,
+      anchorX + 1.0 * s,
+      anchorY + 34.0 * s,
       partType: MummyPartType.legs,
+      guardianKind: kind,
     ).._brain = brain;
 
     brain.head = head;
@@ -344,9 +439,19 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
     return parts;
   }
 
+  GuardianKind get guardianKind {
+    if (_initialGuardianKind != null) {
+      return _initialGuardianKind;
+    }
+    final int kindIdx = ((_syncedVariant ?? 0) ~/ MummyPartType.values.length)
+        .clamp(0, GuardianKind.values.length - 1);
+    return GuardianKind.values[kindIdx];
+  }
+
   MummyPartType get partType {
-    final int idx =
-        (_initialPartType?.index ?? _syncedVariant ?? 1).clamp(0, MummyPartType.values.length - 1);
+    final int rawIdx = _initialPartType?.index ??
+        ((_syncedVariant ?? 1) % MummyPartType.values.length);
+    final int idx = rawIdx.clamp(0, MummyPartType.values.length - 1);
     return MummyPartType.values[idx];
   }
 
@@ -357,20 +462,30 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
   bool get isLegs => partType == MummyPartType.legs;
 
   @override
-  int get extraNetworkVariant => partType.index;
+  int get extraNetworkVariant =>
+      guardianKind.index * MummyPartType.values.length + partType.index;
+
+  double get renderScale => guardianKind == GuardianKind.trex ? 2.0 : 1.0;
 
   @override
   void applyExtraNetworkVariant(int v) {
     if (_initialPartType == null && _syncedVariant != v) {
       _syncedVariant = v;
       final MummyPartType pt = partType;
-      size = Vec2(pt.width.toDouble(), pt.height.toDouble());
+      final double s = renderScale;
+      size = Vec2(pt.width * s, pt.height * s);
       resetCachedMaskAndCanvas();
     }
   }
 
   @override
-  String get maskCacheKey => 'desert_mummy_part_v1_${partType.name}';
+  String get maskCacheKey => switch (guardianKind) {
+        GuardianKind.mummy => 'desert_mummy_part_v1_${partType.name}',
+        GuardianKind.skeleton => 'spooky_skeleton_part_v1_${partType.name}',
+        GuardianKind.teddyBear => 'toyland_teddy_part_v1_${partType.name}',
+        GuardianKind.trex => 'volcano_trex_part_v1_${partType.name}',
+        GuardianKind.cake => 'candy_cake_part_v1_${partType.name}',
+      };
 
   @override
   bool get isDestructible => true;
@@ -392,20 +507,56 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
   void _drawPart(CanvasRenderingContext2D ctx, double cx, double cy) {
     ctx.save();
     ctx.translate(cx, cy);
-    switch (partType) {
-      case MummyPartType.head:
+    final double s = renderScale;
+    if (s != 1.0) {
+      ctx.scale(s, s);
+    }
+    switch ((guardianKind, partType)) {
+      case (GuardianKind.mummy, MummyPartType.head):
         _drawHead(ctx);
-        break;
-      case MummyPartType.torso:
+      case (GuardianKind.mummy, MummyPartType.torso):
         _drawTorso(ctx);
-        break;
-      case MummyPartType.leftArm:
-      case MummyPartType.rightArm:
+      case (GuardianKind.mummy, MummyPartType.leftArm):
+      case (GuardianKind.mummy, MummyPartType.rightArm):
         _drawArm(ctx);
-        break;
-      case MummyPartType.legs:
+      case (GuardianKind.mummy, MummyPartType.legs):
         _drawLegs(ctx);
-        break;
+      case (GuardianKind.skeleton, MummyPartType.head):
+        _drawSkeletonHead(ctx);
+      case (GuardianKind.skeleton, MummyPartType.torso):
+        _drawSkeletonTorso(ctx);
+      case (GuardianKind.skeleton, MummyPartType.leftArm):
+      case (GuardianKind.skeleton, MummyPartType.rightArm):
+        _drawSkeletonArm(ctx);
+      case (GuardianKind.skeleton, MummyPartType.legs):
+        _drawSkeletonLegs(ctx);
+      case (GuardianKind.teddyBear, MummyPartType.head):
+        _drawTeddyHead(ctx);
+      case (GuardianKind.teddyBear, MummyPartType.torso):
+        _drawTeddyTorso(ctx);
+      case (GuardianKind.teddyBear, MummyPartType.leftArm):
+      case (GuardianKind.teddyBear, MummyPartType.rightArm):
+        _drawTeddyArm(ctx);
+      case (GuardianKind.teddyBear, MummyPartType.legs):
+        _drawTeddyLegs(ctx);
+      case (GuardianKind.trex, MummyPartType.head):
+        _drawTRexHead(ctx);
+      case (GuardianKind.trex, MummyPartType.torso):
+        _drawTRexTorso(ctx);
+      case (GuardianKind.trex, MummyPartType.leftArm):
+      case (GuardianKind.trex, MummyPartType.rightArm):
+        _drawTRexArm(ctx);
+      case (GuardianKind.trex, MummyPartType.legs):
+        _drawTRexLegs(ctx);
+      case (GuardianKind.cake, MummyPartType.head):
+        _drawCakeHead(ctx);
+      case (GuardianKind.cake, MummyPartType.torso):
+        _drawCakeTorso(ctx);
+      case (GuardianKind.cake, MummyPartType.leftArm):
+      case (GuardianKind.cake, MummyPartType.rightArm):
+        _drawCakeArm(ctx);
+      case (GuardianKind.cake, MummyPartType.legs):
+        _drawCakeLegs(ctx);
     }
     ctx.restore();
   }
@@ -607,6 +758,519 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
 
     _drawWrapStripes(ctx, -11, -3, const [-10.0, -3.5, 2.5]);
     _drawWrapStripes(ctx, 2.5, 10, const [-9.0, -2.5, 3.0]);
+  }
+
+  void _drawBoneSegment(CanvasRenderingContext2D ctx, double x1, double y1,
+      double x2, double y2, double thickness) {
+    // Dark outline then ivory bone core.
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#26211c'.toJS;
+    ctx.lineWidth = thickness + 3.0;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f2ead7'.toJS;
+    ctx.lineWidth = thickness;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  void _drawSkeletonHead(CanvasRenderingContext2D ctx) {
+    // Cranium + forward jaw facing +x.
+    final CanvasGradient skullGrad =
+        ctx.createRadialGradient(-3, -6, 2, 0, -2, 16);
+    skullGrad.addColorStop(0.0, '#fbf6e8');
+    skullGrad.addColorStop(0.65, '#e5dac1');
+    skullGrad.addColorStop(1.0, '#b5a78a');
+    ctx.fillStyle = skullGrad;
+    ctx.strokeStyle = '#26211c'.toJS;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.arc(-1, -4, 11.5, pi * 0.75, pi * 2.15);
+    ctx.lineTo(12, 4);
+    ctx.lineTo(10.5, 11.5);
+    ctx.lineTo(-1, 11.5);
+    ctx.lineTo(-4, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Brow ridge shadow.
+    ctx.strokeStyle = '#8b7e66'.toJS;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(1, -6.5);
+    ctx.lineTo(10.5, -5.5);
+    ctx.stroke();
+
+    // Deep eye socket + eerie spectral green glow.
+    ctx.fillStyle = '#181410'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(5.5, -2.5, 3.6, 3.0, -0.1, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#7dff70'.toJS;
+    ctx.beginPath();
+    ctx.arc(6.3, -2.5, 1.5, 0, pi * 2.0);
+    ctx.fill();
+
+    // Nasal cavity + grinning teeth.
+    ctx.fillStyle = '#181410'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(9.5, 1.0);
+    ctx.lineTo(11.8, 3.8);
+    ctx.lineTo(8.5, 3.8);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#181410'.toJS;
+    ctx.fillRect(0.5, 6.2, 9.8, 3.2);
+    ctx.fillStyle = '#fbf6e8'.toJS;
+    for (final double tx in const [1.5, 4.2, 6.9, 9.2]) {
+      ctx.fillRect(tx, 6.6, 1.7, 2.3);
+    }
+  }
+
+  void _drawSkeletonTorso(CanvasRenderingContext2D ctx) {
+    // Spine column + collarbone + ribs + pelvis.
+    _drawBoneSegment(ctx, -1, -15, -1, 15, 4.5);
+    _drawBoneSegment(ctx, -11, -13, 11, -13, 3.5);
+    ctx.fillStyle = '#e5dac1'.toJS;
+    ctx.strokeStyle = '#26211c'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-11, 8.5, 22, 7.5, 3.5.toJS);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#26211c'.toJS;
+    ctx.beginPath();
+    ctx.arc(-5.5, 12.2, 2.2, 0, pi * 2.0);
+    ctx.arc(5.5, 12.2, 2.2, 0, pi * 2.0);
+    ctx.fill();
+
+    // Ribcage arcs (4 pairs of ribs).
+    for (final double ry in const [-8.5, -3.5, 1.5, 6.0]) {
+      final double halfW = ry > 2.0 ? 10.5 : 13.0;
+      _drawBoneSegment(ctx, -halfW, ry + 1.0, 0, ry, 2.6);
+      _drawBoneSegment(ctx, 0, ry, halfW, ry + 1.0, 2.6);
+    }
+
+    // Glowing spectral heart inside ribcage.
+    ctx.fillStyle = '#7dff70'.toJS;
+    ctx.beginPath();
+    ctx.arc(1.5, -3.5, 3.0, 0, pi * 2.0);
+    ctx.fill();
+  }
+
+  void _drawSkeletonArm(CanvasRenderingContext2D ctx) {
+    // Bony forearm + elbow/wrist knobs + skeletal claw fingers reaching +x.
+    _drawBoneSegment(ctx, -11, 0, 5, 0, 4.0);
+    ctx.fillStyle = '#f2ead7'.toJS;
+    ctx.strokeStyle = '#26211c'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(-11, 0, 3.2, 0, pi * 2.0);
+    ctx.arc(5.5, 0, 3.3, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    for (final List<double> finger in const [
+      [7.0, -2.5, 12.5, -5.5],
+      [7.5, 0.0, 13.2, 0.0],
+      [7.0, 2.5, 12.2, 4.8],
+      [4.5, -3.0, 7.0, -6.5],
+    ]) {
+      _drawBoneSegment(ctx, finger[0], finger[1], finger[2], finger[3], 1.8);
+    }
+  }
+
+  void _drawSkeletonLegs(CanvasRenderingContext2D ctx) {
+    // Two bony legs + knee joints + skeletal feet stepping forward (+x).
+    _drawBoneSegment(ctx, -7.5, -13, -7.5, 11, 4.2);
+    _drawBoneSegment(ctx, 5.5, -13, 5.5, 11, 4.2);
+
+    ctx.fillStyle = '#f2ead7'.toJS;
+    ctx.strokeStyle = '#26211c'.toJS;
+    ctx.lineWidth = 1.5;
+    for (final double lx in const [-7.5, 5.5]) {
+      ctx.beginPath();
+      ctx.arc(lx, -1.0, 3.2, 0, pi * 2.0);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    _drawBoneSegment(ctx, -8.5, 12, -1.0, 12, 3.5);
+    _drawBoneSegment(ctx, 4.5, 12, 12.5, 12, 3.5);
+  }
+
+  void _drawPlushRoundRect(CanvasRenderingContext2D ctx, double x, double y,
+      double w, double h, double radius) {
+    final CanvasGradient grad = ctx.createLinearGradient(x, y, x + w, y + h);
+    grad.addColorStop(0.0, '#d9914e');
+    grad.addColorStop(0.55, '#b87032');
+    grad.addColorStop(1.0, '#7c4319');
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#2d180a'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius.toJS);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  void _drawTeddyHead(CanvasRenderingContext2D ctx) {
+    // Round teddy ear on top-left.
+    ctx.fillStyle = '#a86228'.toJS;
+    ctx.strokeStyle = '#2d180a'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(-6.5, -10.0, 5.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f5deb3'.toJS;
+    ctx.beginPath();
+    ctx.arc(-6.5, -10.0, 2.5, 0, pi * 2.0);
+    ctx.fill();
+
+    // Plush round head.
+    final CanvasGradient headGrad =
+        ctx.createRadialGradient(-3, -4, 2, 0, 0, 14);
+    headGrad.addColorStop(0.0, '#d9914e');
+    headGrad.addColorStop(0.65, '#b87032');
+    headGrad.addColorStop(1.0, '#7c4319');
+    ctx.fillStyle = headGrad;
+    ctx.strokeStyle = '#2d180a'.toJS;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.arc(-1, 0, 12.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cream snout/muzzle facing +x.
+    ctx.fillStyle = '#f5deb3'.toJS;
+    ctx.strokeStyle = '#5c3312'.toJS;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(6.5, 3.0, 6.0, 4.8, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Shiny button nose + stitched smile.
+    ctx.fillStyle = '#24150c'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(10.0, 0.8, 2.5, 1.9, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.strokeStyle = '#24150c'.toJS;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(6.8, 4.2, 2.5, 0.1 * pi, 0.85 * pi);
+    ctx.stroke();
+
+    // Shiny dark button eye with catchlight.
+    ctx.fillStyle = '#18110b'.toJS;
+    ctx.beginPath();
+    ctx.arc(4.2, -3.5, 2.3, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(4.9, -4.3, 0.8, 0, pi * 2.0);
+    ctx.fill();
+  }
+
+  void _drawTeddyTorso(CanvasRenderingContext2D ctx) {
+    // Plump plush torso.
+    _drawPlushRoundRect(ctx, -13, -15, 26, 31, 9);
+
+    // Cream oval belly patch.
+    ctx.fillStyle = '#f5deb3'.toJS;
+    ctx.strokeStyle = '#7c4319'.toJS;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(2.0, 3.0, 8.2, 9.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Stitched seam down the belly.
+    ctx.strokeStyle = 'rgba(92, 51, 18, 0.55)'.toJS;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(2.0, -5.0);
+    ctx.lineTo(2.0, 11.0);
+    ctx.stroke();
+
+    // Bright red bow-tie at collar.
+    ctx.fillStyle = '#e11d48'.toJS;
+    ctx.strokeStyle = '#2d180a'.toJS;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(2.0, -10.5);
+    ctx.lineTo(-4.5, -14.5);
+    ctx.lineTo(-4.5, -6.5);
+    ctx.closePath();
+    ctx.moveTo(2.0, -10.5);
+    ctx.lineTo(8.5, -14.5);
+    ctx.lineTo(8.5, -6.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(2.0, -10.5, 2.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  void _drawTeddyArm(CanvasRenderingContext2D ctx) {
+    // Plush rounded arm + cream paw pad at +x.
+    _drawPlushRoundRect(ctx, -12, -5.5, 21, 11, 5.5);
+    ctx.fillStyle = '#f5deb3'.toJS;
+    ctx.strokeStyle = '#5c3312'.toJS;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.ellipse(8.5, 0.0, 3.6, 4.0, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  void _drawTeddyLegs(CanvasRenderingContext2D ctx) {
+    // Two plump teddy legs + cream paw soles.
+    _drawPlushRoundRect(ctx, -11.5, -14, 10, 22, 4.5);
+    _drawPlushRoundRect(ctx, 1.5, -14, 10, 22, 4.5);
+    _drawPlushRoundRect(ctx, -11.5, 6, 13.5, 8.5, 4.0);
+    _drawPlushRoundRect(ctx, 1.5, 6, 13.5, 8.5, 4.0);
+
+    ctx.fillStyle = '#f5deb3'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-2.5, 10.2, 2.6, 2.8, 0, 0, pi * 2.0);
+    ctx.ellipse(10.5, 10.2, 2.6, 2.8, 0, 0, pi * 2.0);
+    ctx.fill();
+  }
+
+  void _drawTRexHead(CanvasRenderingContext2D ctx) {
+    // Fierce elongated T-Rex fossil skull facing +x with jagged teeth & ember eye.
+    ctx.fillStyle = '#f7efe0'.toJS;
+    ctx.strokeStyle = '#291a16'.toJS;
+    ctx.lineWidth = 1.8;
+    // Upper cranium & long snout.
+    ctx.beginPath();
+    ctx.moveTo(-12, -11);
+    ctx.lineTo(13, -8);
+    ctx.lineTo(14, 1);
+    ctx.lineTo(-10, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Open lower mandible jaw.
+    ctx.beginPath();
+    ctx.moveTo(-11, 3);
+    ctx.lineTo(12, 9);
+    ctx.lineTo(10, 13);
+    ctx.lineTo(-12, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Fenestra + glowing volcanic ember eye socket.
+    ctx.fillStyle = '#291a16'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-5.5, -5.5, 3.0, 2.4, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#ff6b1a'.toJS;
+    ctx.beginPath();
+    ctx.arc(-4.8, -5.5, 1.3, 0, pi * 2.0);
+    ctx.fill();
+
+    // Sharp ivory teeth along upper & lower jaw.
+    ctx.fillStyle = '#ffffff'.toJS;
+    for (final double tx in const [-2.0, 2.5, 7.0, 11.0]) {
+      ctx.beginPath();
+      ctx.moveTo(tx, 1.8);
+      ctx.lineTo(tx + 1.5, 5.2);
+      ctx.lineTo(tx + 3.0, 1.8);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  void _drawTRexTorso(CanvasRenderingContext2D ctx) {
+    // Arched dinosaur spine, dorsal spikes, sweeping tail stub, and thoracic ribs.
+    _drawBoneSegment(ctx, -14, 10, 8, -14, 4.2);
+    // Dorsal spikes.
+    for (final List<double> sp in const [
+      [-10.0, 5.0],
+      [-5.0, -1.0],
+      [0.0, -7.0],
+      [5.0, -13.0],
+    ]) {
+      _drawBoneSegment(ctx, sp[0], sp[1], sp[0] - 2.5, sp[1] - 4.0, 2.0);
+    }
+    // Curved dinosaur ribcage.
+    for (int r = 0; r < 4; r++) {
+      final double rx = -4.0 + r * 4.5;
+      final double ry = -6.0 - r * 2.0;
+      _drawBoneSegment(ctx, rx, ry, rx + 5.0, ry + 13.0, 2.4);
+    }
+    // Glowing magma core inside ribcage.
+    ctx.fillStyle = '#ff6b1a'.toJS;
+    ctx.beginPath();
+    ctx.arc(2.5, 1.0, 2.6, 0, pi * 2.0);
+    ctx.fill();
+  }
+
+  void _drawTRexArm(CanvasRenderingContext2D ctx) {
+    // Classic 2-clawed T-Rex forelimb reaching +x.
+    _drawBoneSegment(ctx, -10, -2, 2, 1, 3.2);
+    _drawBoneSegment(ctx, 2, 1, 9, -2, 2.2);
+    _drawBoneSegment(ctx, 2, 1, 9, 4, 2.2);
+  }
+
+  void _drawTRexLegs(CanvasRenderingContext2D ctx) {
+    // Powerful digitigrade dinosaur hind legs & 3-toed talons.
+    for (final double dx in const [-6.0, 5.0]) {
+      _drawBoneSegment(ctx, dx, -14, dx - 4.0, -2.0, 3.6);
+      _drawBoneSegment(ctx, dx - 4.0, -2.0, dx + 2.0, 11.0, 3.2);
+      _drawBoneSegment(ctx, dx + 2.0, 11.0, dx + 8.0, 13.0, 2.6);
+    }
+  }
+
+  void _drawCakeHead(CanvasRenderingContext2D ctx) {
+    // Whipped-cream crown + cherry + lit birthday candle sitting atop the cake!
+    ctx.fillStyle = '#fff7ed'.toJS;
+    ctx.strokeStyle = '#5c263c'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-11, 5, 22, 9, 4.5.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Striped birthday candle in center.
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.fillRect(-3, -6, 6, 12);
+    ctx.strokeRect(-3, -6, 6, 12);
+    ctx.fillStyle = '#f43f5e'.toJS;
+    ctx.fillRect(-3, -3, 6, 2.5);
+    ctx.fillRect(-3, 2, 6, 2.5);
+
+    // Candle flame.
+    ctx.fillStyle = '#fb923c'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(0, -10.5, 3.2, 4.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.fillStyle = '#fef08a'.toJS;
+    ctx.beginPath();
+    ctx.arc(0, -9.8, 1.5, 0, pi * 2.0);
+    ctx.fill();
+
+    // Glossy red cherry on the side.
+    ctx.fillStyle = '#e11d48'.toJS;
+    ctx.strokeStyle = '#4c0519'.toJS;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(7.5, 3.5, 4.2, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff'.toJS;
+    ctx.beginPath();
+    ctx.arc(8.7, 2.2, 1.1, 0, pi * 2.0);
+    ctx.fill();
+  }
+
+  void _drawCakeTorso(CanvasRenderingContext2D ctx) {
+    // Multi-layer sponge cake body.
+    ctx.fillStyle = '#f6c37a'.toJS;
+    ctx.strokeStyle = '#4a2114'.toJS;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.roundRect(-14, -15, 28, 31, 4.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Chocolate middle cream layer.
+    ctx.fillStyle = '#78350f'.toJS;
+    ctx.fillRect(-13, -1, 26, 5);
+
+    // Dripping pink strawberry frosting cap.
+    ctx.fillStyle = '#ff7eb6'.toJS;
+    ctx.strokeStyle = '#831843'.toJS;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-14, -15);
+    ctx.lineTo(14, -15);
+    ctx.lineTo(14, -6);
+    ctx.quadraticCurveTo(9, -2, 6, -7);
+    ctx.quadraticCurveTo(1, -1, -2, -7);
+    ctx.quadraticCurveTo(-8, -2, -14, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Rainbow sprinkles on frosting.
+    for (final List<dynamic> sp in const [
+      [-9.0, -11.5, '#38bdf8'],
+      [-2.0, -12.5, '#fde047'],
+      [5.5, -11.0, '#4ade80'],
+      [10.0, -12.5, '#ffffff'],
+    ]) {
+      ctx.fillStyle = (sp[2] as String).toJS;
+      ctx.fillRect((sp[0] as double), (sp[1] as double), 3.0, 1.6);
+    }
+
+    // Cheeky cake face facing +x!
+    ctx.fillStyle = '#1f120b'.toJS;
+    ctx.beginPath();
+    ctx.arc(3.5, 7.0, 2.0, 0, pi * 2.0);
+    ctx.arc(9.5, 7.0, 2.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.strokeStyle = '#1f120b'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(6.5, 9.5, 3.2, 0.1 * pi, 0.9 * pi);
+    ctx.stroke();
+  }
+
+  void _drawCakeArm(CanvasRenderingContext2D ctx) {
+    // Wafer-stick arm + puffy white frosting glove reaching +x.
+    ctx.fillStyle = '#eab364'.toJS;
+    ctx.strokeStyle = '#4a2114'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-12, -3.5, 17, 7, 3.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff7ed'.toJS;
+    ctx.strokeStyle = '#831843'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(7.5, 0, 5.0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  void _drawCakeLegs(CanvasRenderingContext2D ctx) {
+    // Peppermint-striped candy legs + frosted pink cupcake boots!
+    for (final double lx in const [-7.5, 4.5]) {
+      ctx.fillStyle = '#fff7ed'.toJS;
+      ctx.strokeStyle = '#4a2114'.toJS;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(lx - 3.5, -14, 7, 22);
+      ctx.strokeRect(lx - 3.5, -14, 7, 22);
+      ctx.fillStyle = '#f43f5e'.toJS;
+      ctx.fillRect(lx - 3.0, -9, 6, 3);
+      ctx.fillRect(lx - 3.0, -2, 6, 3);
+
+      // Frosted boot stepping forward (+x).
+      ctx.fillStyle = '#ff7eb6'.toJS;
+      ctx.strokeStyle = '#831843'.toJS;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(lx - 4.0, 7, 12.5, 7.5, 3.5.toJS);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
   @override

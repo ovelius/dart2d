@@ -496,6 +496,16 @@ class WormWorld extends World {
     _powerupManager.reset();
     _deathScoreReporter.reset();
     deathClipRecorder.resetForNewMatch();
+    _desertMummySpawned = false;
+    _desertTombBounds = null;
+    _spookySkeletonSpawned = false;
+    _spookyPumpkinBounds = null;
+    _toylandTeddySpawned = false;
+    _toylandTrainBounds = null;
+    _volcanoTRexSpawned = false;
+    _volcanoTRexBounds = null;
+    _candyCakeSpawned = false;
+    _candyDentistSignBounds = null;
     network().getGameState().reset();
     network().resetGameConnections();
     _imageIndex.clearImageLoader(ImageIndex.WORLD_IMAGE_INDEX);
@@ -789,6 +799,46 @@ class WormWorld extends World {
     double bottomY,
   })? _desertTombBounds;
 
+  bool _spookySkeletonSpawned = false;
+  ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  })? _spookyPumpkinBounds;
+
+  bool _toylandTeddySpawned = false;
+  ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  })? _toylandTrainBounds;
+
+  bool _volcanoTRexSpawned = false;
+  ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  })? _volcanoTRexBounds;
+
+  bool _candyCakeSpawned = false;
+  ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  })? _candyDentistSignBounds;
+
   static final Map<WorldThemeId,
           List<PixelMaskedMovingSprite Function(WormWorld)>>
       _themeEntityFactories = {
@@ -858,28 +908,24 @@ class WormWorld extends World {
     }
   }
 
-  void _maybeSpawnDesertMummy(Vec2 location, double radius) {
-    if (_desertMummySpawned ||
-        !_network.isCommander() ||
-        !byteWorld.byteWorldReady()) {
-      return;
-    }
-    final ParsedGeneratedMap? activeMap =
-        parseGeneratedMapName(_network.getGameState().gameStateProto.mapName) ??
-            parseGeneratedMapName(loader.selectedWorldName());
-    if (activeMap == null || activeMap.theme.id != WorldThemeId.desert) {
-      return;
-    }
-    final bounds = _desertTombBounds ??= WorldGenerator.computeDesertPharaohTombBounds(
-      byteWorld.width,
-      byteWorld.height,
-      activeMap.seed,
-    );
+  bool _isRegionMostlyDestroyed(
+    ({
+      double left,
+      double top,
+      double right,
+      double bottom,
+      double centerX,
+      double bottomY,
+    }) bounds,
+    Vec2 location,
+    double radius, {
+    double maxSolidRatio = 0.12,
+  }) {
     if (location.x + radius < bounds.left ||
         location.x - radius > bounds.right ||
         location.y + radius < bounds.top ||
         location.y - radius > bounds.bottom) {
-      return;
+      return false;
     }
     const int cols = 10;
     const int rows = 8;
@@ -896,10 +942,86 @@ class WormWorld extends World {
         }
       }
     }
-    if (solid / total <= 0.12) {
-      _desertMummySpawned = true;
-      MummyPartSprite.spawnMummy(this, bounds.centerX, bounds.bottomY);
-      hudMessages.display("The Pharaoh's Mummy has awakened!");
+    return solid / total <= maxSolidRatio;
+  }
+
+  void _maybeSpawnThemeGuardian(Vec2 location, double radius) {
+    if (!_network.isCommander() || !byteWorld.byteWorldReady()) {
+      return;
+    }
+    final ParsedGeneratedMap? activeMap =
+        parseGeneratedMapName(_network.getGameState().gameStateProto.mapName) ??
+            parseGeneratedMapName(loader.selectedWorldName());
+    if (activeMap == null) {
+      return;
+    }
+    if (activeMap.theme.id == WorldThemeId.desert && !_desertMummySpawned) {
+      final bounds =
+          _desertTombBounds ??= WorldGenerator.computeDesertPharaohTombBounds(
+        byteWorld.width,
+        byteWorld.height,
+        activeMap.seed,
+      );
+      if (_isRegionMostlyDestroyed(bounds, location, radius)) {
+        _desertMummySpawned = true;
+        MummyPartSprite.spawnMummy(this, bounds.centerX, bounds.bottomY);
+        hudMessages.display("The Pharaoh's Mummy has awakened!");
+      }
+    } else if (activeMap.theme.id == WorldThemeId.spooky &&
+        !_spookySkeletonSpawned) {
+      final bounds = _spookyPumpkinBounds ??=
+          WorldGenerator.computeSpookyGiantPumpkinBounds(
+        byteWorld.width,
+        byteWorld.height,
+        activeMap.seed,
+      );
+      if (_isRegionMostlyDestroyed(bounds, location, radius)) {
+        _spookySkeletonSpawned = true;
+        MummyPartSprite.spawnSkeleton(this, bounds.centerX, bounds.bottomY);
+        hudMessages.display("The Pumpkin Skeleton has risen!");
+      }
+    } else if (activeMap.theme.id == WorldThemeId.toyland &&
+        !_toylandTeddySpawned) {
+      final bounds = _toylandTrainBounds ??=
+          WorldGenerator.computeToylandTrainBounds(
+        byteWorld.width,
+        byteWorld.height,
+        activeMap.seed,
+      );
+      if (_isRegionMostlyDestroyed(bounds, location, radius,
+          maxSolidRatio: 0.35)) {
+        _toylandTeddySpawned = true;
+        MummyPartSprite.spawnTeddyBear(this, bounds.centerX, bounds.bottomY);
+        hudMessages.display("A Giant Teddy Bear has woken up!");
+      }
+    } else if (activeMap.theme.id == WorldThemeId.volcano &&
+        !_volcanoTRexSpawned) {
+      final bounds = _volcanoTRexBounds ??=
+          WorldGenerator.computeVolcanoTRexBounds(
+        byteWorld.width,
+        byteWorld.height,
+        activeMap.seed,
+      );
+      if (_isRegionMostlyDestroyed(bounds, location, radius,
+          maxSolidRatio: 0.06)) {
+        _volcanoTRexSpawned = true;
+        MummyPartSprite.spawnTRex(this, bounds.centerX, bounds.bottomY);
+        hudMessages.display("The Fossil T-Rex has come alive!");
+      }
+    } else if (activeMap.theme.id == WorldThemeId.candy &&
+        !_candyCakeSpawned) {
+      final bounds = _candyDentistSignBounds ??=
+          WorldGenerator.computeCandyDentistSignBounds(
+        byteWorld.width,
+        byteWorld.height,
+        activeMap.seed,
+      );
+      if (_isRegionMostlyDestroyed(bounds, location, radius,
+          maxSolidRatio: 0.20)) {
+        _candyCakeSpawned = true;
+        MummyPartSprite.spawnCake(this, bounds.centerX, bounds.bottomY);
+        hudMessages.display("The Killer Cake is out for dessert!");
+      }
     }
   }
 
@@ -1405,7 +1527,7 @@ class WormWorld extends World {
         s.clearAtWorld(location, radius, drawScorch: drawScorch);
       }
     }
-    _maybeSpawnDesertMummy(location, radius);
+    _maybeSpawnThemeGuardian(location, radius);
     if (canSpawnDebris && sampled is List<String> && sampled.isNotEmpty) {
       TerrainDebrisEffect debris = TerrainDebrisEffect(
         this,

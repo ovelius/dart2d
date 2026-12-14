@@ -11949,6 +11949,146 @@ class WorldGenerator {
     );
   }
 
+  /// Returns the world-space bounding box of the giant center pumpkin in the
+  /// Spooky world (`WorldThemeId.spooky`) for the given dimensions and seed,
+  /// plus the spawn anchor (`centerX`, `bottomY`) for the Pumpkin Skeleton.
+  static ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  }) computeSpookyGiantPumpkinBounds(int w, int h, int seed) {
+    const int step = 20;
+    final List<double> heights = _buildHeightfield(
+      w,
+      h * 0.68,
+      95.0,
+      Random(seed),
+      step: step,
+      edgeDrop: 90.0,
+    );
+    final double giantPumpX = w * 0.50;
+    final double giantPumpY = _sampleHeight(heights, giantPumpX, step) + 4.0;
+    return (
+      left: giantPumpX - 68.0,
+      top: giantPumpY - 96.0,
+      right: giantPumpX + 68.0,
+      bottom: giantPumpY + 8.0,
+      centerX: giantPumpX,
+      bottomY: giantPumpY,
+    );
+  }
+
+  /// Returns the world-space bounding box of the central wooden toy train in
+  /// Toy Land (`WorldThemeId.toyland`) for the given dimensions and seed, plus
+  /// the spawn anchor (`centerX`, `bottomY`) for the Giant Teddy Bear.
+  static ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  }) computeToylandTrainBounds(int w, int h, int seed) {
+    const int step = 20;
+    final List<double> heights = _buildHeightfield(
+      w,
+      h * 0.69,
+      86.0,
+      Random(seed),
+      step: step,
+      edgeDrop: 68.0,
+      minY: 500.0,
+      maxY: 752.0,
+    );
+    final double trainCenterX = w * 0.50;
+    final double trainY = _sampleHeight(heights, trainCenterX, step) + 6.0;
+    return (
+      left: trainCenterX - 110.0,
+      top: trainY - 140.0,
+      right: trainCenterX + 100.0,
+      bottom: trainY - 18.0,
+      centerX: trainCenterX,
+      bottomY: trainY - 18.0,
+    );
+  }
+
+  /// Returns the world-space bounding box of the towering T-Rex fossil
+  /// skeleton on the left ridge of the Volcano world (`WorldThemeId.volcano`),
+  /// plus its spawn anchor (`centerX`, `bottomY`).
+  static ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  }) computeVolcanoTRexBounds(int w, int h, int seed) {
+    const int step = 20;
+    final List<double> heights = _buildHeightfield(
+      w,
+      h * 0.62,
+      115.0,
+      Random(seed),
+      step: step,
+      edgeDrop: 95.0,
+    );
+    for (int i = 0; i < heights.length; i++) {
+      final double u = (i * step) / w;
+      final double dCenter = (u - 0.5).abs();
+      if (dCenter < 0.12) {
+        heights[i] += (1.0 - dCenter / 0.12) * 155.0;
+      } else if (dCenter < 0.28) {
+        heights[i] -= sin(((dCenter - 0.12) / 0.16) * pi) * 145.0;
+      }
+      heights[i] = heights[i].clamp(210.0, h - 105.0);
+    }
+    final double trexX = w * 0.23;
+    final double trexGroundY = _sampleHeight(heights, trexX, step) + 8.0;
+    return (
+      left: trexX - 115.0,
+      top: trexGroundY - 155.0,
+      right: trexX + 95.0,
+      bottom: trexGroundY - 4.0,
+      centerX: trexX,
+      bottomY: trexGroundY,
+    );
+  }
+
+  /// Returns the world-space bounding box of the "DENTIST CLOSED" sign in
+  /// Candyland (`WorldThemeId.candy`), plus the spawn anchor (`centerX`,
+  /// `bottomY`) for the Killer Cake.
+  static ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  }) computeCandyDentistSignBounds(int w, int h, int seed) {
+    const int step = 20;
+    final List<double> heights = _buildHeightfield(
+      w,
+      h * 0.65,
+      110.0,
+      Random(seed),
+      step: step,
+      edgeDrop: 90.0,
+    );
+    final double signX = w * 0.25 + 68.0;
+    final double signY = _sampleHeight(heights, signX, step) + 2.0;
+    return (
+      left: signX - 48.0,
+      top: signY - 46.0,
+      right: signX + 48.0,
+      bottom: signY - 22.0,
+      centerX: signX,
+      bottomY: signY,
+    );
+  }
+
   static void _generateDesert(
     CanvasRenderingContext2D tCtx,
     CanvasRenderingContext2D bCtx,
