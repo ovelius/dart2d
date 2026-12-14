@@ -1,4 +1,4 @@
-﻿part of 'weapon_state.dart';
+part of 'weapon_state.dart';
 
 extension WeaponStateHud on WeaponState {
   _drawIconImageAt(CanvasRenderingContext2D context,
@@ -435,8 +435,8 @@ extension WeaponStateHud on WeaponState {
     context.lineJoin = "round";
 
     final String topHeader = isSuper
-        ? "Ã¢Å¡Â¡ SUPERBINGO! Ã¢Å¡Â¡"
-        : (revealing ? "Ã¢Ëœâ€¦ WINNER! Ã¢Ëœâ€¦" : "Ã¢Ëœâ€¦ MYSTERY SPIN Ã¢Ëœâ€¦");
+        ? "\u26A1 SUPERBINGO! \u26A1"
+        : (revealing ? "\u2605 WINNER! \u2605" : "\u2605 MYSTERY SPIN \u2605");
     context.font = isSuper
         ? '900 18px "Trebuchet MS", Arial, sans-serif'
         : '900 13px "Trebuchet MS", Arial, sans-serif';
@@ -469,7 +469,7 @@ extension WeaponStateHud on WeaponState {
     if (revealing) {
       final int clip = shownWeapon.shotsPerClip;
       final String subText =
-          "ONE-TIME MAG Ã‚Â· $clip ${clip == 1 ? 'SHOT' : 'SHOTS'}";
+          "ONE-TIME MAG \u00B7 $clip ${clip == 1 ? 'SHOT' : 'SHOTS'}";
       context.font = 'bold 12px "Trebuchet MS", Arial, sans-serif';
       context.strokeStyle = "#120c24".toJS;
       context.lineWidth = 3.2;

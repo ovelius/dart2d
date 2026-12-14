@@ -499,19 +499,50 @@ class Sounds implements NetworkResourceStore {
     }
   }
 
+  static const String CACHE_KEY_PREFIX = 'snd';
+  static const String CACHE_TIMESTAMP_PREFIX = 'tsnd';
+  static String cacheKeyFor(String soundUrl) => '$CACHE_KEY_PREFIX$soundUrl';
+  static String cacheTimestampKeyFor(String soundUrl) =>
+      '$CACHE_TIMESTAMP_PREFIX$soundUrl';
+
+  bool _staleCachePruned = false;
+
+  void _pruneStaleLocalStorageCache(LocalStorage storage) {
+    if (_staleCachePruned) {
+      return;
+    }
+    _staleCachePruned = true;
+    final Set<String> validKeys = <String>{
+      for (final Sound sound in Sound.values) ...<String>[
+        cacheKeyFor(sound.url),
+        cacheTimestampKeyFor(sound.url),
+      ],
+    };
+    for (final String key in List<String>.of(storage.keys())) {
+      if ((key.startsWith(CACHE_KEY_PREFIX) ||
+              key.startsWith(CACHE_TIMESTAMP_PREFIX)) &&
+          !validKeys.contains(key)) {
+        log.info("Evicting stale cached sound key $key");
+        storage.remove(key);
+      }
+    }
+  }
+
   void _loadFromCacheInLocalStorage() {
     final LocalStorage? storage = _localStorage;
     if (storage == null) return;
     if (_configParams?.getBool(ConfigParam.DISABLE_CACHE) == true) {
       return;
     }
+    _pruneStaleLocalStorageCache(storage);
     final DateTime now = DateTime.now();
     for (int index in _orderedSoundIds) {
       final Sound? sound = _soundByIndex[index];
       if (sound == null || resourceIsLoading(index)) continue;
-      final String key = "snd${sound.url}";
-      if (storage.containsKey(key) && storage.containsKey("t$key")) {
-        final String millis = storage["t$key"];
+      final String key = cacheKeyFor(sound.url);
+      final String timestampKey = cacheTimestampKeyFor(sound.url);
+      if (storage.containsKey(key) && storage.containsKey(timestampKey)) {
+        final String millis = storage[timestampKey];
         final DateTime cacheTime =
             DateTime.fromMillisecondsSinceEpoch(int.parse(millis));
         if (cacheTime.add(CACHE_TIME).isAfter(now)) {
@@ -535,19 +566,25 @@ class Sounds implements NetworkResourceStore {
     if (!verifyResourceDataHash(index, data)) {
       return;
     }
-    final String key = "snd$soundName";
+    final String key = cacheKeyFor(soundName);
+    final String timestampKey = cacheTimestampKeyFor(soundName);
     if (!storage.containsKey(key)) {
-      storage[key] = data;
-      storage["t$key"] = DateTime.now().millisecondsSinceEpoch.toString();
+      try {
+        storage[key] = data;
+        storage[timestampKey] = DateTime.now().millisecondsSinceEpoch.toString();
+      } catch (e) {
+        storage.remove(key);
+        storage.remove(timestampKey);
+        log.warning("Skipping localStorage cache for $soundName: $e");
+      }
     }
   }
 
   void _removeFromLocalStorage(String soundName) {
     final LocalStorage? storage = _localStorage;
     if (storage == null) return;
-    final String key = "snd$soundName";
-    storage.remove(key);
-    storage.remove("t$key");
+    storage.remove(cacheKeyFor(soundName));
+    storage.remove(cacheTimestampKeyFor(soundName));
   }
 
   @override

@@ -24,6 +24,7 @@ abstract class LocalStorage {
   void setItem(String key, String value);
   String? getItem(String key);
   void remove(String key);
+  Iterable<String> keys() => const <String>[];
   bool containsKey(String key) {
     return getItem(key) != null;
   }

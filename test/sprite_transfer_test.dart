@@ -1,4 +1,4 @@
-﻿import 'dart:js_interop';
+import 'dart:js_interop';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -51,10 +51,10 @@ void main() {
       logConnectionData = true;
       worldB.connectTo("a", "nameB");
       worldC.connectTo("a", "nameC");
-      for (int i = 0; i < 5; i++) {
-        worldA.frameDraw(KEY_FRAME_DEFAULT + 0.01);
-        worldB.frameDraw(KEY_FRAME_DEFAULT + 0.01);
-        worldC.frameDraw(KEY_FRAME_DEFAULT + 0.01);
+      for (int i = 0; i < 55; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
       }
       logConnectionData = false;
       expect(worldA, hasExactSprites([
@@ -109,21 +109,21 @@ void main() {
         worldB.frameDraw(KEY_FRAME_DEFAULT / 8 );
         worldC.frameDraw(KEY_FRAME_DEFAULT / 8 );
       }
-      expect(worldC.isCommander, isTrue);
+      expect(worldB.isCommander, isTrue);
+      expect(worldB.spriteIndex.count(), equals(2));
+      expect(worldB, hasExactSprites([
+          hasSpriteWithNetworkId(playerId(1))
+              .andNetworkType(NetworkType.LOCAL),
+          hasSpriteWithNetworkId(playerId(2))
+              .andNetworkType(NetworkType.REMOTE_FORWARD),
+      ]));
       expect(worldC.spriteIndex.count(), equals(2));
       expect(worldC, hasExactSprites([
           hasSpriteWithNetworkId(playerId(1))
-              .andNetworkType(NetworkType.REMOTE_FORWARD),
+              .andNetworkType(NetworkType.REMOTE),
           hasSpriteWithNetworkId(playerId(2))
               .andNetworkType(NetworkType.LOCAL),
       ]));
-      expect(worldB.spriteIndex.count(), equals(2));
-          expect(worldB, hasExactSprites([
-              hasSpriteWithNetworkId(playerId(1))
-                  .andNetworkType(NetworkType.LOCAL),
-              hasSpriteWithNetworkId(playerId(2))
-                  .andNetworkType(NetworkType.REMOTE),
-          ]));
       expect(worldB.spriteIndex[playerId(1)],
           hasType('LocalPlayerSprite'));
       expect(worldB.spriteIndex[playerId(2)],
@@ -140,7 +140,7 @@ void main() {
         hasPlayerSpriteWithNetworkId(playerId(1))
             .andNetworkType(NetworkType.LOCAL),
         hasPlayerSpriteWithNetworkId(playerId(2))
-            .andNetworkType(NetworkType.REMOTE)
+            .andNetworkType(NetworkType.REMOTE_FORWARD)
             .andRemoteKeyState(),
         hasSpriteWithNetworkId(sprite.networkId)
             .andNetworkType(NetworkType.LOCAL),
@@ -152,7 +152,7 @@ void main() {
       // Sprite gets added to worldC the next frame.
       expect(worldC, hasExactSprites([
         hasPlayerSpriteWithNetworkId(playerId(1))
-             .andNetworkType(NetworkType.REMOTE_FORWARD)
+             .andNetworkType(NetworkType.REMOTE)
              .andRemoteKeyState(),
         hasPlayerSpriteWithNetworkId(playerId(2))
              .andNetworkType(NetworkType.LOCAL),
@@ -166,9 +166,9 @@ void main() {
       // Now remove the sprite.
       sprite.remove = true;
       imageSprite.remove = true;
-      for (int i = 0; i < 9; i++) {
-        worldB.frameDraw(KEY_FRAME_DEFAULT);
-        worldC.frameDraw(KEY_FRAME_DEFAULT);
+      for (int i = 0; i < 40; i++) {
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
       }
 
       // It's removed from all worlds.
@@ -1039,10 +1039,10 @@ void main() {
           .andNetworkType(NetworkType.LOCAL));
       worldB.connectTo("a", "nameB");
       worldC.connectTo("a", "nameC");
-      for (int i = 0; i < 5; i++) {
-        worldA.frameDraw(KEY_FRAME_DEFAULT + 0.01);
-        worldB.frameDraw(KEY_FRAME_DEFAULT + 0.01);
-        worldC.frameDraw(KEY_FRAME_DEFAULT + 0.01);
+      for (int i = 0; i < 55; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
       }
 
       LocalPlayerSprite playerSprite = worldA.spriteIndex[playerId(0)] as LocalPlayerSprite;
@@ -1075,10 +1075,10 @@ void main() {
       // A is dying.
       testConnections['a']!.forEach((e) { e.signalClose(); });
 
-      for (int i = 0; i < 5; i++) {
-        worldA.frameDraw(KEY_FRAME_DEFAULT + 0.01);
-        worldB.frameDraw(KEY_FRAME_DEFAULT + 0.01);
-        worldC.frameDraw(KEY_FRAME_DEFAULT + 0.01);
+      for (int i = 0; i < 55; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
       }
 
       // WorldB took ownership of this sprite, but deleted it since

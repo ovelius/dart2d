@@ -370,6 +370,7 @@ void main() {
     test('Player select pings for games once images finish and honors forceCreateNewGame', () {
       localStorage.remove('playerSprite');
       localStorage['playerName'] = 'playerA';
+      localStorage.remove('playerSprite');
       when(mockImageIndex.playerResourcesLoaded()).thenReturn(true);
       when(mockImageIndex.finishedLoadingImages()).thenReturn(false);
       when(selector.forceCreateNewGame).thenReturn(false);
@@ -403,6 +404,7 @@ void main() {
     test('Player select advances background connection and server loading while images are incomplete', () {
       localStorage.remove('playerSprite');
       localStorage['playerName'] = 'playerA';
+      localStorage.remove('playerSprite');
       when(mockImageIndex.playerResourcesLoaded()).thenReturn(true);
       when(mockImageIndex.finishedLoadingImages()).thenReturn(false);
       when(mockImageIndex.imagesIndexed()).thenReturn(false);
@@ -571,6 +573,7 @@ void main() {
       when(connection1.isValidGameConnection()).thenReturn(false);
 
       localStorage['playerName'] = 'playerA';
+      localStorage.remove('playerSprite');
       localStorage['playerSprite'] = 'duck98.png';
       when(mockPeerWrapper.connectedToServer()).thenReturn(true);
       when(mockPeerWrapper.hasReceivedActiveIds()).thenReturn(true);
@@ -597,6 +600,32 @@ void main() {
       loader.loaderTick(Loader.CONNECTING_TO_GAME_TIMEOUT_SECONDS * 0.6);
       expect(loader.currentState(), equals(LoaderState.FINDING_SERVER));
       verify(connection1.close('Connecting to game timed out')).called(1);
+    });
+
+    test('CONNECTING_TO_GAME falls back to PLAYER_SELECT without throwing if playerSprite is missing', () {
+      final MockConnectionWrapper connection1 = MockConnectionWrapper();
+      when(connection1.id).thenReturn('a');
+      when(connection1.isValidGameConnection()).thenReturn(false);
+
+      localStorage['playerName'] = 'playerA';
+      localStorage.remove('playerSprite');
+      when(mockPeerWrapper.connectedToServer()).thenReturn(true);
+      when(mockPeerWrapper.hasReceivedActiveIds()).thenReturn(true);
+      when(mockPeerWrapper.connections).thenReturn({});
+      when(mockNetwork.hasOpenConnection()).thenReturn(true);
+      when(mockNetwork.safeActiveConnections()).thenReturn({'a': connection1});
+      when(mockImageIndex.imagesIndexed()).thenReturn(true);
+      when(mockImageIndex.playerResourcesLoaded()).thenReturn(false);
+      when(mockImageIndex.finishedLoadingImages()).thenReturn(true);
+      when(mockImageIndex.imageIsLoaded(ImageIndex.WORLD_IMAGE_INDEX))
+          .thenReturn(false);
+      when(mockNetwork.findActiveGameConnection()).thenReturn(true);
+      when(mockNetwork.getServerConnection()).thenReturn(connection1);
+
+      loader.loaderTick(0.01);
+
+      expect(loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      verifyNever(connection1.connectToGame(any, any));
     });
   });
 }

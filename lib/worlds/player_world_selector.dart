@@ -12,6 +12,7 @@ import 'world_themes.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/res/imageindex.dart';
+import 'package:dart2d/sprites/sprites.dart';
 
 @Singleton(scope: 'world')
 class PlayerWorldSelector {
@@ -28,10 +29,10 @@ class PlayerWorldSelector {
     "lion88.png",
     "dra98.png",
     "turtle96.png",
-    "pig98.png",
+    "pig98.png", // TODO: Regenerate as 8-frame walk sheet (hit image-gen quota).
     "gorilla98.png",
     "wolf98.png",
-    "raccoon98.png",
+    "raccoon98.png", // TODO: Regenerate as 8-frame walk sheet (hit image-gen quota).
   ];
   static final List<int> PLAYER_SPRITE_SIZES = [
     120,
@@ -898,7 +899,6 @@ class PlayerWorldSelector {
         _context.drawImage(img, 0, 0, imgWidth, imgHeight, cx - drawW * 0.5,
             cy - drawH * 0.5, drawW, drawH);
       } else {
-        _frameTime += duration;
         _context.globalAlpha = fade;
         final double haloR = max(drawW, drawH) * 0.68;
         final CanvasGradient halo =
@@ -911,13 +911,30 @@ class PlayerWorldSelector {
         _context.arc(cx, cy, haloR, 0, 2 * pi);
         _context.fill();
 
-        _context.drawImage(img, _animateX, 0, imgWidth, imgHeight,
-            cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
-        if (_frameTime > 0.25) {
-          _frameTime = 0.0;
-          _animateX = _animateX + imgWidth;
-          if (_animateX + 5 >= img.width) {
-            _animateX = 0;
+        final int frameCount = imgWidth > 0 ? max(1, img.width ~/ imgWidth) : 4;
+        if (frameCount >= 4) {
+          _frameTime = LocalPlayerSprite.advanceWalkAnimTime(
+            _frameTime,
+            duration,
+            frameCount: frameCount,
+          );
+          final int previewFrame = LocalPlayerSprite.walkFrameIndexForTime(
+            _frameTime,
+            frameCount: frameCount,
+          );
+          _animateX = previewFrame * imgWidth;
+          _context.drawImage(img, _animateX, 0, imgWidth, imgHeight,
+              cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
+        } else {
+          _frameTime += duration;
+          _context.drawImage(img, _animateX, 0, imgWidth, imgHeight,
+              cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
+          if (_frameTime > 0.25) {
+            _frameTime = 0.0;
+            _animateX = _animateX + imgWidth;
+            if (_animateX + 5 >= img.width) {
+              _animateX = 0;
+            }
           }
         }
       }

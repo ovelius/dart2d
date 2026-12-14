@@ -281,6 +281,19 @@ class HtmlLocalStorage extends LocalStorage {
   void setItem(String key, String value) {
     window.localStorage.setItem(key, value);
   }
+
+  @override
+  Iterable<String> keys() {
+    final Storage storage = window.localStorage;
+    final List<String> result = <String>[];
+    for (int i = 0; i < storage.length; i++) {
+      final String? k = storage.key(i);
+      if (k != null) {
+        result.add(k);
+      }
+    }
+    return result;
+  }
 }
 
 class HtmlCanvasWrapper implements WorldCanvas {

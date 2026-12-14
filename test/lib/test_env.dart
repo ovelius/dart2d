@@ -52,6 +52,9 @@ class TestLocalStorage extends LocalStorage {
   @override
   void setItem(String key, String value) => _data[key] = value;
 
+  @override
+  Iterable<String> keys() => List<String>.of(_data.keys);
+
   int get length => _data.length;
 }
 

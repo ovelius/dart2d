@@ -752,8 +752,17 @@ class Loader {
       _nextClientConnectSendTime -= duration;
       if (_currentState != LoaderState.CONNECTING_TO_GAME
          || _nextClientConnectSendTime < 0) {
-        int playerSpriteId = _imageIndex.getImageIdByName(_localStorage['playerSprite']);
-        serverConnection.connectToGame(_localStorage['playerName'], playerSpriteId);
+        final String? playerSpriteName = _localStorage['playerSprite'];
+        final String? playerName = _localStorage['playerName'];
+        if (playerSpriteName == null || playerName == null) {
+          setState(
+              playerName == null
+                  ? LoaderState.WAITING_FOR_NAME
+                  : LoaderState.PLAYER_SELECT);
+          return;
+        }
+        int playerSpriteId = _imageIndex.getImageIdByName(playerSpriteName);
+        serverConnection.connectToGame(playerName, playerSpriteId);
         _nextClientConnectSendTime = CLIENT_CONNECT_RETRY_TIMER;
       }
       setState(LoaderState.CONNECTING_TO_GAME);

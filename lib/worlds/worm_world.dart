@@ -1254,8 +1254,9 @@ class WormWorld extends World {
     int height = img.height;
     int width = PlayerWorldSelector.playerSpriteWidth(_imageIndex.imageNameFromIndex(playerSpriteId));
     double ratio = height / width;
+    final int frameCount = width > 0 ? max(1, img.width ~/ width) : 4;
     playerSprite.size = new Vec2.copy(LocalPlayerSprite.DEFAULT_PLAYER_SIZE);
-    playerSprite.setImage(playerSpriteId, 4);
+    playerSprite.setImage(playerSpriteId, frameCount);
     playerSprite.size.y *= ratio;
   }
   

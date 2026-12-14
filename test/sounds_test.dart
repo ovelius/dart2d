@@ -1,6 +1,8 @@
 import 'package:dart2d/res/sounds.dart';
+import 'package:dart2d/util/util.dart';
 import 'package:test/test.dart';
 import 'lib/logging_helper.dart';
+import 'lib/test_env.dart';
 import 'lib/test_factories.dart';
 
 void main() {
@@ -94,5 +96,30 @@ void main() {
     sounds.stopPlayId("sprite:1");
     expect(elements[0].paused, isTrue);
     expect(elements[1].paused, isFalse);
+  });
+
+  test('prunes stale snd and tsnd keys from localStorage while keeping valid and unrelated keys', () {
+    final TestLocalStorage storage = TestLocalStorage();
+    final String nowMillis = DateTime.now().millisecondsSinceEpoch.toString();
+    final String validUrl = Sound.BUZZ.url;
+    storage[Sounds.cacheKeyFor('removed_old_sound.mp3')] =
+        'data:audio/mp3;base64,AAAA';
+    storage[Sounds.cacheTimestampKeyFor('removed_old_sound.mp3')] = nowMillis;
+    storage[Sounds.cacheKeyFor(validUrl)] = 'data:audio/mp3;base64,BBBB';
+    storage[Sounds.cacheTimestampKeyFor(validUrl)] = nowMillis;
+    storage['playerName'] = 'Tester';
+    storage['imglion88.png'] = 'data:image/png;base64,CCCC';
+
+    final Sounds cachedSounds = Sounds(fakeSoundFactory, storage, ConfigParams({}));
+    cachedSounds.verifySoundHashes = false;
+    cachedSounds.loadSoundsFromNetwork();
+
+    expect(storage[Sounds.cacheKeyFor('removed_old_sound.mp3')], isNull);
+    expect(storage[Sounds.cacheTimestampKeyFor('removed_old_sound.mp3')], isNull);
+    expect(storage[Sounds.cacheKeyFor(validUrl)],
+        equals('data:audio/mp3;base64,BBBB'));
+    expect(storage[Sounds.cacheTimestampKeyFor(validUrl)], equals(nowMillis));
+    expect(storage['playerName'], equals('Tester'));
+    expect(storage['imglion88.png'], equals('data:image/png;base64,CCCC'));
   });
 }

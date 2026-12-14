@@ -1,4 +1,4 @@
-﻿library imageindex;
+library imageindex;
 
 import 'dart:async';
 import 'package:dart2d/bindings/annotations.dart';
@@ -390,9 +390,8 @@ class ImageIndex implements NetworkResourceStore {
   }
 
   void _removeFromLocalStorage(String imageName) {
-    String key = "img$imageName";
-    _localStorage.remove(key);
-    _localStorage.remove("t$key");
+    _localStorage.remove(cacheKeyFor(imageName));
+    _localStorage.remove(cacheTimestampKeyFor(imageName));
   }
 
   String? _imageNameFromIndexOrNull(int index) {
@@ -463,13 +462,42 @@ class ImageIndex implements NetworkResourceStore {
     return imageIsLoaded(id);
   }
 
+  static const String CACHE_KEY_PREFIX = 'img';
+  static const String CACHE_TIMESTAMP_PREFIX = 'timg';
+  static String cacheKeyFor(String imageName) => '$CACHE_KEY_PREFIX$imageName';
+  static String cacheTimestampKeyFor(String imageName) =>
+      '$CACHE_TIMESTAMP_PREFIX$imageName';
+
   static final Duration CACHE_TIME = new Duration(days: 7);
+  bool _staleCachePruned = false;
+
+  void _pruneStaleLocalStorageCache() {
+    if (_staleCachePruned) {
+      return;
+    }
+    _staleCachePruned = true;
+    final Set<String> validKeys = <String>{
+      for (final String name in IMAGE_SOURCES) ...<String>[
+        cacheKeyFor(name),
+        cacheTimestampKeyFor(name),
+      ],
+    };
+    for (final String key in List<String>.of(_localStorage.keys())) {
+      if ((key.startsWith(CACHE_KEY_PREFIX) ||
+              key.startsWith(CACHE_TIMESTAMP_PREFIX)) &&
+          !validKeys.contains(key)) {
+        log.info("Evicting stale cached image key $key");
+        _localStorage.remove(key);
+      }
+    }
+  }
 
   void _loadFromCacheInLocalStorage() {
     if (_configParams.getBool(ConfigParam.DISABLE_CACHE)) {
       return;
     }
     assert(imagesIndexed());
+    _pruneStaleLocalStorageCache();
     DateTime now = new DateTime.now();
     for (String image in imageByName.keys) {
       int index = imageByName[image]!;
@@ -477,9 +505,10 @@ class ImageIndex implements NetworkResourceStore {
       if (imageIsLoading(index)) {
         continue;
       }
-      String key = "img$image";
-      if (_localStorage.containsKey(key) &&  _localStorage.containsKey("t$key")) {
-        String millis = _localStorage["t$key"];
+      String key = cacheKeyFor(image);
+      String timestampKey = cacheTimestampKeyFor(image);
+      if (_localStorage.containsKey(key) && _localStorage.containsKey(timestampKey)) {
+        String millis = _localStorage[timestampKey];
         DateTime cacheTime = new DateTime.fromMillisecondsSinceEpoch(int.parse(millis));
         if (cacheTime.add(CACHE_TIME).isAfter(now)) {
           String data = _localStorage[key];
@@ -487,7 +516,7 @@ class ImageIndex implements NetworkResourceStore {
           if (!verifyImageDataHash(imageIndex, data)) {
             log.info("Evicting cached image ${image} due to CRC32 mismatch.");
             _localStorage.remove(key);
-            _localStorage.remove("t$key");
+            _localStorage.remove(timestampKey);
             continue;
           }
           log.info("Added image from cache ${image}.");
@@ -495,7 +524,7 @@ class ImageIndex implements NetworkResourceStore {
         } else {
           // Clear cache.
           _localStorage.remove(key);
-          _localStorage.remove("t$key");
+          _localStorage.remove(timestampKey);
         }
       }
     }
@@ -513,10 +542,18 @@ class ImageIndex implements NetworkResourceStore {
       return;
     }
     log.info("putting image in cache $image");
-    String key = "img$image";
+    String key = cacheKeyFor(image);
+    String timestampKey = cacheTimestampKeyFor(image);
     if (!_localStorage.containsKey(key)) {
-      _localStorage[key] = imageData;
-      _localStorage["t$key"] = (new DateTime.now().millisecondsSinceEpoch).toString();
+      try {
+        _localStorage[key] = imageData;
+        _localStorage[timestampKey] =
+            (new DateTime.now().millisecondsSinceEpoch).toString();
+      } catch (e) {
+        _localStorage.remove(key);
+        _localStorage.remove(timestampKey);
+        log.warning("Skipping localStorage cache for $image: $e");
+      }
     }
   }
 

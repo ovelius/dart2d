@@ -320,5 +320,65 @@ void main() {
       expect(index.playerResourcesLoaded(), isTrue);
       expect(index.finishedLoadingImages(), isFalse);
     });
+
+    test('prunes stale img and timg keys from localStorage while keeping valid and unrelated keys', () async {
+      final String nowMillis = DateTime.now().millisecondsSinceEpoch.toString();
+      localStorage[ImageIndex.cacheKeyFor('world_house_mini.png')] =
+          EMPTY_IMAGE_DATA_STRING;
+      localStorage[ImageIndex.cacheTimestampKeyFor('world_house_mini.png')] =
+          nowMillis;
+      localStorage[ImageIndex.cacheKeyFor('old_removed_asset.png')] =
+          EMPTY_IMAGE_DATA_STRING;
+      localStorage[ImageIndex.cacheKeyFor('lion88.png')] =
+          EMPTY_IMAGE_DATA_STRING;
+      localStorage[ImageIndex.cacheTimestampKeyFor('lion88.png')] = nowMillis;
+      localStorage['playerName'] = 'Tester';
+      localStorage['playerSprite'] = 'wolf98.png';
+      localStorage['sndclick.wav'] = 'data:audio/wav;base64,AAAA';
+
+      index.loadCachedImages();
+      await fakeImageFactory.completeAllImages();
+
+      expect(localStorage[ImageIndex.cacheKeyFor('world_house_mini.png')], isNull);
+      expect(
+          localStorage[ImageIndex.cacheTimestampKeyFor('world_house_mini.png')],
+          isNull);
+      expect(
+          localStorage[ImageIndex.cacheKeyFor('old_removed_asset.png')], isNull);
+      expect(localStorage[ImageIndex.cacheKeyFor('lion88.png')],
+          equals(EMPTY_IMAGE_DATA_STRING));
+      expect(localStorage[ImageIndex.cacheTimestampKeyFor('lion88.png')],
+          equals(nowMillis));
+      expect(localStorage['playerName'], equals('Tester'));
+      expect(localStorage['playerSprite'], equals('wolf98.png'));
+      expect(localStorage['sndclick.wav'], equals('data:audio/wav;base64,AAAA'));
+    });
+
+    test('gracefully skips localStorage caching when setItem throws quota error', () async {
+      expectWarningContaining('Skipping localStorage cache for lion88.png');
+      final _QuotaThrowingLocalStorage quotaStorage = _QuotaThrowingLocalStorage();
+      final ImageIndex quotaIndex = ImageIndex(
+        ConfigParams({}),
+        quotaStorage,
+        fakeCanvasFactory,
+        fakeImageFactory,
+      );
+      quotaIndex.verifyImageHashes = false;
+      quotaIndex.loadImagesFromNetwork();
+
+      final int lionId = quotaIndex.getImageIdByName('lion88.png');
+      await quotaIndex.addFromImageData(lionId, EMPTY_IMAGE_DATA_STRING, true);
+
+      expect(quotaIndex.loadedImages[lionId], isTrue);
+      expect(quotaStorage['imglion88.png'], isNull);
+      expect(quotaStorage['timglion88.png'], isNull);
+    });
   });
+}
+
+class _QuotaThrowingLocalStorage extends TestLocalStorage {
+  @override
+  void setItem(String key, String value) {
+    throw StateError('QuotaExceededError');
+  }
 }

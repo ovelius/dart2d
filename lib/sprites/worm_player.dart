@@ -92,6 +92,27 @@ class LocalPlayerSprite extends MovingSprite {
 
   double _shieldSec = -1.0;
   double _nextDamageAnimation = 0.0;
+  double _walkAnimTime = 0.0;
+  static const double DEFAULT_WALK_PREVIEW_SPEED_X = 120.0;
+
+  static double advanceWalkAnimTime(
+    double currentTime,
+    double duration, {
+    double speedX = DEFAULT_WALK_PREVIEW_SPEED_X,
+    int frameCount = 4,
+  }) {
+    final double walkFps = frameCount >= 8
+        ? 10.0 + (speedX.abs() / 20.0).clamp(0.0, 8.0)
+        : 6.0 + (speedX.abs() / 30.0).clamp(0.0, 6.0);
+    return currentTime + duration * walkFps;
+  }
+
+  static int walkFrameIndexForTime(double animTime, {int frameCount = 4}) {
+    if (frameCount <= 1) {
+      return 0;
+    }
+    return 1 + (animTime.floor() % (frameCount - 1));
+  }
   double _spawnEffectRemaining = 0.0;
   double _bingoEffectRemaining = 0.0;
   double _bingoEffectDuration = 1.6;
@@ -1093,6 +1114,31 @@ class LocalPlayerSprite extends MovingSprite {
     return true;
   }
 
+  void _updateAnimationFrame(double duration) {
+    if (frames >= 4) {
+      if (!onGround) {
+        _walkAnimTime = 0.0;
+        this.frameIndex = velocity.y < 0.0 ? min(2, frames - 1) : min(3, frames - 1);
+      } else if (velocity.x.abs() < 10.0) {
+        _walkAnimTime = 0.0;
+        this.frameIndex = 0;
+      } else {
+        _walkAnimTime = advanceWalkAnimTime(
+          _walkAnimTime,
+          duration,
+          speedX: velocity.x,
+          frameCount: frames,
+        );
+        this.frameIndex =
+            walkFrameIndexForTime(_walkAnimTime, frameCount: frames);
+      }
+      return;
+    }
+    if (velocity.x.abs() < 10.0) {
+      this.frameIndex = 0;
+    }
+  }
+
   frame(double duration, int frames, [Vec2? gravity]) {
     maybeRespawn(duration);
     final bool hasCollisionAuthority =
@@ -1176,9 +1222,7 @@ class LocalPlayerSprite extends MovingSprite {
     }
     _nextDamageAnimation -= duration;
     weaponState?.think(duration);
-    if (velocity.x.abs() < 10.0) {
-      this.frameIndex = 0;
-    }
+    _updateAnimationFrame(duration);
     if (world.network().isCommander() &&
         inGame() &&
         world.byteWorld.byteWorldReady() &&
