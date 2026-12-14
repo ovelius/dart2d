@@ -1,4 +1,4 @@
-﻿part of 'weapon_state.dart';
+part of 'weapon_state.dart';
 
   void _drawWeaponIconAt(
     CanvasRenderingContext2D context,
@@ -33,6 +33,11 @@
           context, x.toDouble(), y.toDouble(), tileSize.toDouble());
       return;
     }
+    if (index == Mod.PIGEON.iconIndex) {
+      _drawDuckWeaponIcon(
+          context, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      return;
+    }
     final HTMLImageElement sheet =
         iconImages ?? imageIndex.getImageByName("weapon_icons.png");
     if ((index + 1) * 128 <= sheet.width && sheet.height >= 128) {
@@ -49,6 +54,92 @@
       context.restore();
     }
   }
+
+void _drawDuckWeaponIcon(
+    CanvasRenderingContext2D context, double x, double y, double size) {
+  final double cx = x + size * 0.5;
+  final double cy = y + size * 0.5;
+  final double r = size * 0.44;
+  context.save();
+  final CanvasGradient bg =
+      context.createRadialGradient(cx, cy - r * 0.25, 2.0, cx, cy, r);
+  bg.addColorStop(0.0, "#7fd8ff");
+  bg.addColorStop(1.0, "#1c5a96");
+  context.fillStyle = bg;
+  context.strokeStyle = "#ffe97a".toJS;
+  context.lineWidth = max(1.5, size * 0.045);
+  context.beginPath();
+  context.arc(cx, cy, r, 0.0, pi * 2.0);
+  context.fill();
+  context.stroke();
+
+  context.translate(cx, cy);
+  final double s = size / 64.0;
+  context.scale(s, s);
+  context.lineJoin = "round";
+  context.strokeStyle = "#161a24".toJS;
+  context.lineWidth = 2.0;
+
+  // Mallard duck body.
+  context.fillStyle = "#8c6244".toJS;
+  context.beginPath();
+  context.ellipse(-3.5, 4.5, 13.0, 8.5, -0.1, 0.0, pi * 2.0);
+  context.fill();
+  context.stroke();
+
+  // Wing.
+  context.fillStyle = "#6e4b33".toJS;
+  context.beginPath();
+  context.ellipse(-5.0, 2.5, 7.5, 4.2, -0.35, 0.0, pi * 2.0);
+  context.fill();
+  context.stroke();
+
+  // Emerald-green head + white neck ring.
+  context.fillStyle = "#1f8f54".toJS;
+  context.beginPath();
+  context.arc(8.5, -7.5, 7.5, 0.0, pi * 2.0);
+  context.fill();
+  context.stroke();
+
+  context.strokeStyle = "#ffffff".toJS;
+  context.lineWidth = 2.2;
+  context.beginPath();
+  context.moveTo(2.5, -1.5);
+  context.quadraticCurveTo(8.0, 0.2, 13.2, -2.5);
+  context.stroke();
+
+  // Wide orange duck bill.
+  context.fillStyle = "#ff9a1f".toJS;
+  context.strokeStyle = "#161a24".toJS;
+  context.lineWidth = 1.9;
+  context.beginPath();
+  context.moveTo(14.5, -8.0);
+  context.quadraticCurveTo(24.5, -8.2, 23.8, -5.0);
+  context.quadraticCurveTo(23.2, -2.2, 14.2, -3.5);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  // Eye.
+  context.fillStyle = "#ffffff".toJS;
+  context.beginPath();
+  context.arc(10.5, -9.5, 2.1, 0.0, pi * 2.0);
+  context.fill();
+  context.fillStyle = "#161a24".toJS;
+  context.beginPath();
+  context.arc(11.1, -9.5, 1.0, 0.0, pi * 2.0);
+  context.fill();
+
+  // Dropping egg below the duck!
+  context.fillStyle = "#fff5db".toJS;
+  context.lineWidth = 1.8;
+  context.beginPath();
+  context.ellipse(-2.0, 18.0, 4.5, 5.8, 0.0, 0.0, pi * 2.0);
+  context.fill();
+  context.stroke();
+
+  context.restore();
+}
 
 void _drawSharkWeaponIcon(CanvasRenderingContext2D context,
       ImageIndex imgIdx, double x, double y, double size) {

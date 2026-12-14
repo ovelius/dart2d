@@ -50,6 +50,7 @@ enum SpriteConstructor {
   ANVIL_PORTAL,
   ANVIL_PROJECTILE,
   PORTAL_TNT,
+  DUCKLING_CLUSTER,
 }
 
 /**
@@ -139,6 +140,9 @@ class SpriteIndex {
     SpriteConstructor.PIGEON_BOMB:
         (WormWorld world, int spriteId, String connectionId) =>
             new PigeonDroppingBomb(world, 0.0, 0.0, 0, world.imageIndex()),
+    SpriteConstructor.DUCKLING_CLUSTER:
+        (WormWorld world, int spriteId, String connectionId) =>
+            new DucklingClusterProjectile(world, 0.0, 0.0, 0, world.imageIndex()),
     SpriteConstructor.CHICKEN:
         (WormWorld world, int spriteId, String connectionId) =>
             new ChickenProjectile(world, 0.0, 0.0, 0, world.imageIndex()),

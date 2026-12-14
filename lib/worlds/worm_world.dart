@@ -1264,11 +1264,17 @@ class WormWorld extends World {
     addSprite(new Particles.fromNetworkUpdate(data.particleEffects, this));
   }
   
-  void _spawnExplosionVisuals(Vec2 location, Vec2 velocity, double radius) {
+  void _spawnExplosionVisuals(Vec2 location, Vec2 velocity, double radius,
+      {Mod mod = Mod.UNKNOWN}) {
     if (radius <= 3) {
       return;
     }
-    playSoundAtPosition(location, Sound.EXPLOSION, multiPlay: true);
+    final Sound boomSound = (mod == Mod.BANANA && radius >= 35.0)
+        ? Sound.LARGE_EXPLOSION
+        : (WorldDamageProjectile.random.nextBool()
+            ? Sound.EXPLOSION
+            : Sound.EXPLOSION_2);
+    playSoundAtPosition(location, boomSound, multiPlay: true);
     addSprite(ExplosionEffect(location, velocity, radius,
         detailScale: effectiveDetailScale));
   }
@@ -1286,7 +1292,9 @@ class WormWorld extends World {
     clearWorldArea(location, radius, velocity, fullExplosion);
     if (addParticles) {
       checkNotNull(velocity);
-      _spawnExplosionVisuals(location, velocity == null ? Vec2.ZERO : velocity, radius);
+      _spawnExplosionVisuals(
+          location, velocity == null ? Vec2.ZERO : velocity, radius,
+          mod: mod);
     }
     if (damage > 0) {
       addVelocityFromExplosion(location, damage, radius, !fromNetwork, damagerDoer, mod);

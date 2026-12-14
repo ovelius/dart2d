@@ -20,7 +20,7 @@ import 'package:web/web.dart';
 /// splash damage.
 class BluebottleProjectile extends WorldDamageProjectile {
   static const double INITIAL_SPEED = 420.0;
-  static const double FLOAT_DRIFT_SPEED = 30.0;
+  static const double FLOAT_DRIFT_SPEED = 45.0;
   static const double DRAG_PER_SECOND = 3.2;
   static const int WATER_DAMAGE = 65;
   static const double SPLASH_RADIUS = 135.0;

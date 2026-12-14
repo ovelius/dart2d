@@ -756,6 +756,20 @@ void main() {
       expect(selector.playerSelected(), isFalse);
       joiner.frameDraw(0.05);
       expect(joiner.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+
+      // Selecting Create New Game and picking a map must mint a brand-new gameUuid
+      // so peers in the old game cannot trigger split-commander demotion.
+      final String discoveredGameUuid =
+          joiner.network().getGameState().gameStateProto.gameUuid;
+      expect(discoveredGameUuid, isNotEmpty);
+      selector.createNewGameFromPlayerSelect();
+      joiner.frameDraw(0.05);
+      expect(joiner.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+      selector.setSelectedMapIndexForTest(1);
+      selector.maybeSelectPlayerOrMap();
+      expect(joiner.network().isCommander(), isTrue);
+      expect(joiner.network().getGameState().gameStateProto.gameUuid,
+          isNot(equals(discoveredGameUuid)));
     });
 
     test('PlayerSelect_HidesStartJoinButtonsWhileImagesStillLoading_AndRevealsOnFinish',

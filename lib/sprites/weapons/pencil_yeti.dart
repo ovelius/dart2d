@@ -12,12 +12,12 @@ import 'package:dart2d/worlds/worm_world.dart';
 import 'package:web/web.dart';
 
 /// Mystery weapon projectile ("Pencil twist"):
-/// 1. For [DRAW_DURATION] (4.7s), a wooden #2 pencil closely traces out a
+/// 1. For [DRAW_DURATION] (3.7s), a wooden #2 pencil closely traces out a
 ///    SkiFree/Ski-or-Die style grey yeti (separate oval body, boxy head with
 ///    angry brows, red dot eyes, black mouth + yellow teeth, stick arms with
 ///    3-prong claws, and stick legs with 3-prong feet).
 /// 2. For [FLARE_DURATION] (0.3s), the completed sketch flares around its edges
-///    before springing to life at [RELEASE_TIME] (5.0s).
+///    before springing to life at [RELEASE_TIME] (4.0s).
 /// 3. Once alive, it walks and jumps with real gravity at player speed
 ///    ([WALK_SPEED] = 150.0), or +1/3 faster ([CROWN_CHASE_SPEED]) with a
 ///    crown-`!` speech bubble when chasing the crowned leader.
@@ -35,7 +35,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
   static const int BITE_DAMAGE = 80;
   static const int BASE_HEALTH = 300;
   static const double BITE_RANGE = 24.0;
-  static const double DRAW_DURATION = 4.7;
+  static const double DRAW_DURATION = 3.7;
   static const double FLARE_DURATION = 0.3;
   static const double RELEASE_TIME = DRAW_DURATION + FLARE_DURATION;
   static const double LIFETIME_SECONDS = 60.0;
@@ -56,6 +56,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
       HunterSharkProjectile.TARGET_LOCK_PAUSE_SECONDS;
   static const double TARGET_LOCK_FLARE_DURATION =
       HunterSharkProjectile.TARGET_LOCK_FLARE_DURATION;
+  static const double TARGET_SWITCH_DISTANCE_RATIO = 0.70;
   static const int ROGUE_OWNER_DAMAGE_THRESHOLD = 80;
 
   double _age = 0.0;
@@ -155,6 +156,23 @@ class PencilYetiProjectile extends WorldDamageProjectile {
         if (dSq < bestDistSq) {
           bestDistSq = dSq;
           best = s;
+        }
+      }
+    }
+    if (_lockedTargetId != null) {
+      final Sprite? current = world.spriteIndex[_lockedTargetId!];
+      if (current is LocalPlayerSprite &&
+          current.inGame() &&
+          current.health > 0 &&
+          (owner == null || current.networkId != owner!.networkId)) {
+        final Vec2 diff = current.centerPoint() - myCenter;
+        final double currentDistSq = diff.x * diff.x + diff.y * diff.y;
+        if (currentDistSq <= DETECT_RANGE * DETECT_RANGE) {
+          final double switchThresholdSq =
+              currentDistSq * TARGET_SWITCH_DISTANCE_RATIO * TARGET_SWITCH_DISTANCE_RATIO;
+          if (best == null || bestDistSq >= switchThresholdSq) {
+            return current;
+          }
         }
       }
     }

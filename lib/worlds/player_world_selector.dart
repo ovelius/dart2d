@@ -688,8 +688,8 @@ class PlayerWorldSelector {
         if (existingServer != null) {
           existingServer.close("Creating new game");
         }
-        _network.gameState.gameStateProto.actingCommanderId = "";
-        _network.gameState.gameStateProto.playerInfo.clear();
+        _network.gameState.reset();
+        _network.targetGameUuid = "";
         _forceCreateNewGame = false;
       }
       final WorldThemeSpec theme =

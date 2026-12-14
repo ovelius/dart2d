@@ -261,5 +261,52 @@ void main() {
       yeti.collide(null, byteWorld, MovingSprite.DIR_BELOW | MovingSprite.DIR_RIGHT);
       expect(yeti.velocity.x, equals(0.0));
     });
+
+    test('keeps existing locked target unless another player is 30% closer', () async {
+      expectWarningContaining('Duplicate handshake received');
+      expectWarningContaining('Received offer from peer that has connection');
+      final WormWorld worldA = await createTestWorld('a');
+      final WormWorld worldB = await createTestWorld('b');
+      final WormWorld worldC = await createTestWorld('c');
+      worldA.startAsServer('a');
+      worldA.frameDraw(0.05);
+      worldB.connectTo('a', 'b');
+      worldC.connectTo('a', 'c');
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      final LocalPlayerSprite enemyB = worldA.spriteIndex[playerId(1)]! as LocalPlayerSprite;
+      final LocalPlayerSprite enemyC = worldA.spriteIndex[playerId(2)]! as LocalPlayerSprite;
+      enemyB.info.inGame = true;
+      enemyB.health = 100;
+      enemyC.info.inGame = true;
+      enemyC.health = 100;
+
+      final PencilYetiProjectile yeti = PencilYetiProjectile.createWithOwner(
+        worldA,
+        worldA.playerSprite!,
+        worldA.playerSprite!.gun,
+      );
+      yeti.setCenter(Vec2(100.0, 200.0));
+      enemyB.setCenter(Vec2(200.0, 200.0)); // 100px away
+      enemyC.setCenter(Vec2(300.0, 200.0)); // 200px away
+      worldA.addSprite(yeti);
+
+      // Finish intro and lock onto enemyB (100px).
+      yeti.frame(PencilYetiProjectile.RELEASE_TIME + 0.05, 1);
+      expect(yeti.lockedTargetId, equals(enemyB.networkId));
+
+      // Move enemyC to 80px (only 20% closer than 100px) -> must keep enemyB.
+      enemyB.setCenter(Vec2(200.0, 200.0));
+      enemyC.setCenter(Vec2(180.0, 200.0));
+      expect(yeti.nearestHostileTarget()?.networkId, equals(enemyB.networkId));
+
+      // Move enemyC to 65px (>30% closer than 100px) -> switches to enemyC.
+      enemyC.setCenter(Vec2(165.0, 200.0));
+      expect(yeti.nearestHostileTarget()?.networkId, equals(enemyC.networkId));
+    });
   });
 }

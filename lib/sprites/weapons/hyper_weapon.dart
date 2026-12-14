@@ -373,7 +373,7 @@ class Hyper extends WorldDamageProjectile {
 
     // Spawn the network-transferable BFG red energy explosion visual.
     HyperExplosion explosion = HyperExplosion.create(world, blastCenter, blastRadius * 2.2);
-    explosion.spawn_sound = Sound.EXPLOSION;
+    explosion.spawn_sound = Sound.EXPLOSION_LARGE;
     world.addSprite(explosion);
 
     this.remove = true;
