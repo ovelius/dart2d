@@ -34,9 +34,10 @@ class _FrameTrigger {
     this.frames += framesPassed;
     _nextTriggerIn -= time;
     if (_nextTriggerIn < 0.0) {
-      _fps = frames / (1.0 - _nextTriggerIn);
+      final double elapsed = _period - _nextTriggerIn;
+      _fps = elapsed > 0.0 ? frames / elapsed : 0.0;
       frames = 0;
-      _nextTriggerIn += _period;
+      _nextTriggerIn = _period;
       return true;
     }
     return false;

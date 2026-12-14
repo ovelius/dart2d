@@ -206,9 +206,12 @@ void init() {
 
 Timer? _hiddenStepTimer;
 Timer? _watchdogTimer;
+int? _rafId;
 int _scheduledStepId = 0;
+bool _inStep = false;
 bool _reloadScheduledOnCrash = false;
 late final JSFunction _rafCallback = ((num _) {
+  _rafId = null;
   _runScheduledStep(_scheduledStepId);
 }).toJS;
 
@@ -228,6 +231,10 @@ void startTimer() {
 }
 
 void _cancelStepTimers() {
+  if (_rafId != null) {
+    window.cancelAnimationFrame(_rafId!);
+    _rafId = null;
+  }
   _hiddenStepTimer?.cancel();
   _hiddenStepTimer = null;
   _watchdogTimer?.cancel();
@@ -247,12 +254,16 @@ void _runScheduledStep(int scheduleId) {
 
 void _scheduleNextStep(int fallbackDelayMillis) {
   final int scheduleId = ++_scheduledStepId;
+  if (_rafId != null) {
+    window.cancelAnimationFrame(_rafId!);
+    _rafId = null;
+  }
   if (_hiddenStepTimer != null) {
     _hiddenStepTimer!.cancel();
     _hiddenStepTimer = null;
   }
   if (!document.hidden) {
-    window.requestAnimationFrame(_rafCallback);
+    _rafId = window.requestAnimationFrame(_rafCallback);
   } else {
     _hiddenStepTimer = new Timer(
         new Duration(milliseconds: max(1, fallbackDelayMillis)),
@@ -261,9 +272,10 @@ void _scheduleNextStep(int fallbackDelayMillis) {
 }
 
 void step() {
-  if (_reloadScheduledOnCrash) {
+  if (_inStep || _reloadScheduledOnCrash) {
     return;
   }
+  _inStep = true;
   try {
     DateTime startStep = new DateTime.now();
     int millis =
@@ -296,6 +308,8 @@ void step() {
         window.location.reload();
       });
     }
+  } finally {
+    _inStep = false;
   }
 }
 
