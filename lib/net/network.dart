@@ -776,11 +776,22 @@ class Network {
     if (GameState.updateContainsPlayerWithId(winningState, peer.id!)) {
       gameState.updateFromMap(winningState);
     } else {
-      gameState.gameStateProto.actingCommanderId = winnerCommanderId;
+      final int? oldLocalSpriteId = world.playerSprite?.networkId;
+      world.playerSprite = null;
+      if (oldLocalSpriteId != null) {
+        world.removeSprite(oldLocalSpriteId);
+      }
+      gameState.updateFromMap(winningState);
+      peer.connections[winnerCommanderId]?.resetHandshakeReceived();
+      world.loader.rejoinAsClientAfterSplitCommanderDemotion(winnerCommanderId);
     }
-    peer.sendSingleStateUpdate(StateUpdate()
-      ..gameState = gameState.gameStateProto
-      ..attachSingleTonUniqueDataReceipt());
+    for (final ConnectionWrapper conn in safeActiveConnections().values) {
+      if (conn.id != winnerCommanderId && conn.isValidGameConnection()) {
+        conn.sendSingleUpdate(StateUpdate()
+          ..gameState = gameState.gameStateProto
+          ..attachUniqueDataReceipt(conn));
+      }
+    }
     world.connectToAllPeersInGameState();
   }
 

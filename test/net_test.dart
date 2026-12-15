@@ -3346,6 +3346,38 @@ void main() {
           equals('a'));
     });
 
+    test('Split-commander demotion rejoins winning commander as in-game client',
+        () async {
+      var worldA = await createTestWorld('a', loadImages: true, initByteWorld: true);
+      worldA.startAsServer('nameA');
+      worldA.loader.setState(LoaderState.LOADED_AS_SERVER);
+      var worldB = await createTestWorld('b',
+          signalPeerOpen: false, loadImages: true, initByteWorld: true);
+      await signalOpen(worldB, <String>[]);
+      worldB.startAsServer('nameB');
+      worldB.loader.setState(LoaderState.LOADED_AS_SERVER);
+      final String uuid = worldA.network().gameState.gameStateProto.gameUuid;
+      worldB.network().gameState.gameStateProto.gameUuid = uuid;
+
+      expect(worldA.playerSprite?.networkId, equals(1000));
+      expect(worldB.playerSprite?.networkId, equals(1000));
+
+      worldB.network().peer.connectTo('a');
+      for (int i = 0; i < 40; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      expect(worldA.network().isCommander(), isTrue);
+      expect(worldB.network().isCommander(), isFalse);
+      expect(worldB.loader.completed(), isTrue);
+      expect(worldB.playerSprite, isNotNull);
+      expect(worldB.playerSprite!.networkId,
+          isNot(equals(worldA.playerSprite!.networkId)));
+      expect(worldA.network().gameState.isInGame('b'), isTrue);
+      expect(worldB.network().gameState.isInGame('b'), isTrue);
+    });
+
     /// Verifies that a non-participant (loader not completed / not in GameState)
     /// seeing two competing commanders for the same gameUuid does not relay
     /// GameState between them.

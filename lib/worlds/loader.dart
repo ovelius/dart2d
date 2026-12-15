@@ -578,6 +578,21 @@ class Loader {
   LoaderState currentState() => _currentState;
   String currentMessage() => _currentMessage;
 
+  /// Re-enters the client join handshake after being demoted from a
+  /// split-commander conflict before [winnerCommanderId] had us in its GameState.
+  void rejoinAsClientAfterSplitCommanderDemotion(String winnerCommanderId) {
+    if (!completed()) {
+      return;
+    }
+    _completed = false;
+    _activeJoinCommanderId = winnerCommanderId;
+    _nextClientConnectSendTime = 0.0;
+    _connectingToGameElapsed = 0.0;
+    _lastClientEnterCommanderId = null;
+    _nextClientEnterSendTime = 0.0;
+    setState(LoaderState.CONNECTING_TO_GAME);
+  }
+
   bool hasGameState() => _currentState == LoaderState.LOADING_AS_CLIENT_COMPLETED;
   bool loadedAsServer() => _currentState == LoaderState.LOADED_AS_SERVER;
 
