@@ -113,16 +113,42 @@ class Network {
         (ConnectionWrapper connection, StateUpdate stateUpdate) {
       _forwardUpdateToDisconnectedPeers(connection, stateUpdate);
     });
+    _packetListenerBindings.bindHandler(
+        StateUpdate_Update.playerUiAction,
+        (ConnectionWrapper connection, StateUpdate stateUpdate) {
+      _forwardUpdateToDisconnectedPeers(connection, stateUpdate);
+    });
     _packetListenerBindings.bindHandler(StateUpdate_Update.leaveEndedMatch,
         (ConnectionWrapper connection, _) {
       connection.resetHandshakeReceived();
+      departedEndedMatchPeerIds.add(connection.id);
       final PlayerInfoProto? removed =
           gameState.removeByConnectionId(world, connection.id);
       if (removed != null) {
         gameState.removeOwnedProjectilesForPlayer(world, removed);
       }
+      if (connection.id == gameState.gameStateProto.actingCommanderId) {
+        final Map<String, ConnectionWrapper> remaining =
+            Map.of(safeActiveConnections())..remove(connection.id);
+        for (final PlayerInfoProto p in gameState.playerInfoList()) {
+          if (p.connectionId != peer.id &&
+              !remaining.containsKey(p.connectionId)) {
+            gameState.removeByConnectionId(world, p.connectionId);
+          }
+        }
+        gameState.gameStateProto.actingCommanderId = "";
+        final String? newCommander = findNewCommander(remaining);
+        if (newCommander == peer.id) {
+          setAsActingCommander();
+        } else if (newCommander != null) {
+          gameState.gameStateProto.actingCommanderId = newCommander;
+        }
+      }
       if (isCommander()) {
         gameState.markAsUrgent();
+        if (world.winScreenActive) {
+          world.checkAllRematchVotes();
+        }
       }
       if (configParams.getString(ConfigParam.BOT_ENABLED).isNotEmpty &&
           world.winScreenActive) {
@@ -501,6 +527,7 @@ class Network {
   }
 
   void resetGameConnections() {
+    departedEndedMatchPeerIds.clear();
     _discoveredGamesByCommander.clear();
     for (ConnectionWrapper connection in safeActiveConnections().values) {
       connection.resetHandshakeReceived();
@@ -732,6 +759,8 @@ class Network {
       _pendingCommandTransfer = null;
     }
   }
+
+  final Set<String> departedEndedMatchPeerIds = <String>{};
 
   DateTime? _demotedAsSplitCommanderAt;
 

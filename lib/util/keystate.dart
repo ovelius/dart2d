@@ -1,4 +1,4 @@
-﻿library keystate;
+library keystate;
 
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/worlds/worm_world.dart';
@@ -89,6 +89,17 @@ class KeyState {
 
   void clearLatchedKeys() {
     _latchedKeysDown.clear();
+  }
+
+  /// Releases all currently held keys (e.g. on window blur / tab switch) so
+  /// modifier or movement keys never remain stuck down after a missed keyup.
+  void clearAllKeys() {
+    final bool hadKeys = keysDown.isNotEmpty;
+    keysDown.clear();
+    _latchedKeysDown.clear();
+    if (hadKeys && !remoteState) {
+      world.network().maybeSendLocalKeyStateUpdate();
+    }
   }
 
   double? keyIsDownStrength(num key) {

@@ -53,7 +53,7 @@ message StateUpdate {
     int64 pong = 12; // Reflected back in pong.
 
     // In game selection mode.
-    OtherPlayerWorldSelect other_player_world_select = 13;
+    PlayerUiAction player_ui_action = 13;
 
     // Other side tells us to become game commander.
     bool transfer_command = 14;
@@ -159,9 +159,16 @@ message ByteWorldDraw {
   optional string color = 3;
 }
 
-message OtherPlayerWorldSelect {
+message PlayerUiAction {
+  enum UiAction {
+    WORLD_SELECT = 0;
+    REMATCH_VOTE = 1;
+    REMATCH_START = 2;
+  }
   optional string name = 1;
   optional int32 world_selected_index = 2;
+  optional UiAction action = 3 [default = WORLD_SELECT];
+  optional string connection_id = 4;
 }
 
 message CommanderGameReply {

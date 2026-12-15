@@ -914,30 +914,55 @@ void drawPlayerStats(
 int _textSize = 40;
 
 const String WIN_CONTINUE_BUTTON_TEXT = "CONTINUE";
+const String WIN_REMATCH_BUTTON_TEXT = "REMATCH";
 
-Rectangle<double> winContinueButtonRect(int width, int height) {
-  final double w = min(280.0, max(160.0, width - 48.0));
-  const double h = 54.0;
-  final double x = (width - w) * 0.5;
-  final double y = min(height - h - 18.0, max(height * 0.78, height - 80.0));
-  return Rectangle<double>(x, y, w, h);
+({double width, double height, double y, double leftX, double gap})
+    _winButtonLayout(int width, int height) {
+  const double gap = 16.0;
+  const double btnH = 54.0;
+  final double btnW = min(210.0, max(120.0, (width - 64.0 - gap) * 0.5));
+  final double totalW = btnW * 2.0 + gap;
+  final double leftX = (width - totalW) * 0.5;
+  final double y = min(height - btnH - 18.0, max(height * 0.78, height - 80.0));
+  return (width: btnW, height: btnH, y: y, leftX: leftX, gap: gap);
 }
 
-void _drawWinContinueButton(
-    CanvasRenderingContext2D context, int width, int height) {
-  final Rectangle<double> r = winContinueButtonRect(width, height);
+Rectangle<double> winContinueButtonRect(int width, int height,
+    {bool showRematch = true}) {
+  if (!showRematch) {
+    final double w = min(280.0, max(160.0, width - 48.0));
+    const double h = 54.0;
+    final double x = (width - w) * 0.5;
+    final double y = min(height - h - 18.0, max(height * 0.78, height - 80.0));
+    return Rectangle<double>(x, y, w, h);
+  }
+  final layout = _winButtonLayout(width, height);
+  return Rectangle<double>(layout.leftX, layout.y, layout.width, layout.height);
+}
+
+Rectangle<double> winRematchButtonRect(int width, int height) {
+  final layout = _winButtonLayout(width, height);
+  return Rectangle<double>(
+      layout.leftX + layout.width + layout.gap, layout.y, layout.width, layout.height);
+}
+
+void _drawCartoonPillButton(
+  CanvasRenderingContext2D context,
+  Rectangle<double> r, {
+  required String label,
+  required String topColor,
+  required String bottomColor,
+}) {
   context.save();
-  // Drop shadow.
   context.fillStyle = "rgba(0, 0, 0, 0.55)".toJS;
   context.beginPath();
   context.roundRect(r.left + 3, r.top + 4, r.width, r.height, 14.0.toJS);
   context.fill();
 
-  // Bright gold/amber cartoon pill.
   final CanvasGradient grad =
       context.createLinearGradient(r.left, r.top, r.left, r.top + r.height);
-  grad.addColorStop(0.0, "#ffe46b");
-  grad.addColorStop(1.0, "#f5a623");
+  grad.addColorStop(0.0, topColor);
+  grad.addColorStop(1.0, bottomColor);
   context.fillStyle = grad;
   context.strokeStyle = "#161b24".toJS;
   context.lineWidth = 3.5;
@@ -946,12 +971,120 @@ void _drawWinContinueButton(
   context.fill();
   context.stroke();
 
-  context.font = 'bold 24px "Trebuchet MS", Arial, sans-serif';
+  context.font = 'bold 22px "Trebuchet MS", Arial, sans-serif';
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillStyle = "#161b24".toJS;
-  context.fillText(
-      WIN_CONTINUE_BUTTON_TEXT, r.left + r.width * 0.5, r.top + r.height * 0.5 + 1);
+  context.fillText(label, r.left + r.width * 0.5, r.top + r.height * 0.5 + 1);
+  context.restore();
+}
+
+void _drawWinButtons(
+  CanvasRenderingContext2D context,
+  WormWorld world,
+  int width,
+  int height,
+  SpriteIndex spriteIndex,
+  ImageIndex imageIndex,
+) {
+  final List<PlayerInfoProto> players =
+      world.network().getGameState().playerInfoList();
+  final bool showRematch = players.length >= 2;
+  _drawCartoonPillButton(
+    context,
+    winContinueButtonRect(width, height, showRematch: showRematch),
+    label: WIN_CONTINUE_BUTTON_TEXT,
+    topColor: "#ffe46b",
+    bottomColor: "#f5a623",
+  );
+  if (!showRematch) {
+    return;
+  }
+
+  final Rectangle<double> rematchRect = winRematchButtonRect(width, height);
+  final bool voted = world.localPlayerVotedRematch;
+  _drawCartoonPillButton(
+    context,
+    rematchRect,
+    label: voted ? "$WIN_REMATCH_BUTTON_TEXT \u2713" : WIN_REMATCH_BUTTON_TEXT,
+    topColor: voted ? "#a7f3d0" : "#6ee7b7",
+    bottomColor: voted ? "#059669" : "#10b981",
+  );
+
+  final Set<String> voterIds = world.rematchVoterIds;
+  final List<PlayerInfoProto> voters = players
+      .where((p) => voterIds.contains(p.connectionId))
+      .toList();
+  if (voters.isEmpty) {
+    return;
+  }
+
+  // Draw miniature player sprites for everyone who voted Rematch above the button.
+  context.save();
+  const double iconSize = 24.0;
+  const double iconGap = 8.0;
+  final double iconsW =
+      voters.length * iconSize + (voters.length - 1) * iconGap;
+  final String countLabel = "${voters.length}/${players.length}";
+  context.font = 'bold 13px "Trebuchet MS", Arial, sans-serif';
+  final double textW = context.measureText(countLabel).width;
+  final double pillW = iconsW + textW + 24.0;
+  const double pillH = 32.0;
+  final double pillX =
+      (rematchRect.left + rematchRect.width * 0.5 - pillW * 0.5)
+          .clamp(8.0, max(8.0, width - pillW - 8.0));
+  final double pillY = rematchRect.top - pillH - 8.0;
+
+  context.fillStyle = "rgba(15, 23, 42, 0.85)".toJS;
+  context.strokeStyle = "#10b981".toJS;
+  context.lineWidth = 2.0;
+  context.beginPath();
+  context.roundRect(pillX, pillY, pillW, pillH, 16.0.toJS);
+  context.fill();
+  context.stroke();
+
+  double cursorX = pillX + 10.0;
+  final double iconY = pillY + (pillH - iconSize) * 0.5;
+  for (final PlayerInfoProto voter in voters) {
+    final LocalPlayerSprite? voterSprite =
+        spriteIndex[voter.spriteId] as LocalPlayerSprite?;
+    final HTMLImageElement? voterImg = voterSprite == null
+        ? null
+        : imageIndex.getImageById(voterSprite.imageId);
+    if (voterSprite != null && voterImg != null) {
+      final double frameW = voterImg.width / max(1, voterSprite.frames);
+      context.drawImage(
+        voterImg,
+        0,
+        0,
+        frameW,
+        voterImg.height,
+        cursorX,
+        iconY,
+        iconSize,
+        iconSize,
+      );
+    } else {
+      context.fillStyle = "#34d399".toJS;
+      context.beginPath();
+      context.arc(cursorX + iconSize * 0.5, iconY + iconSize * 0.5,
+          iconSize * 0.45, 0, pi * 2.0);
+      context.fill();
+      context.fillStyle = "#0f172a".toJS;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      final String initial =
+          voter.name.isNotEmpty ? voter.name[0].toUpperCase() : "?";
+      context.fillText(
+          initial, cursorX + iconSize * 0.5, iconY + iconSize * 0.5 + 1);
+    }
+    cursorX += iconSize + iconGap;
+  }
+
+  context.fillStyle = "#a7f3d0".toJS;
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.fillText(countLabel, cursorX - iconGap + 6.0, pillY + pillH * 0.5 + 1);
   context.restore();
 }
 
@@ -980,7 +1113,7 @@ void drawWinView(CanvasRenderingContext2D context,
     final double w = context.measureText(fallback).width;
     _drawCartoonText(context, fallback, width / 2 - w / 2, height / 4,
         fill: "#ffe04d", stroke: "#2b1600", strokeWidth: 6.5);
-    _drawWinContinueButton(context, width, height);
+    _drawWinButtons(context, world, width, height, spriteIndex, imageIndex);
     context.restore();
     return;
   }
@@ -1009,7 +1142,7 @@ void drawWinView(CanvasRenderingContext2D context,
         x + metrics.width + 8,  y - killerSprite.size.y - _textSize / 2,
         killerSprite.size.x * 2, killerSprite.size.y * 2);
   }
-  _drawWinContinueButton(context, width, height);
+  _drawWinButtons(context, world, width, height, spriteIndex, imageIndex);
   context.restore();
 }
 

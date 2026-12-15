@@ -1321,5 +1321,21 @@ void main() {
       expect(bot.winScreenActive, isFalse);
       expect(bot.loader.playerWorldSelector.selectedWorldName, isNotNull);
     });
+
+    test('clearAllKeys releases stuck scoreboard modifier keys and latches',
+        () async {
+      final WormWorld world = await createTestWorld('a');
+      world.startAsServer('Tester');
+
+      world.localKeyState.onKeyDown(KeyCodeDart.ALT);
+      world.localKeyState.onKeyDown(KeyCodeDart.SHIFT);
+      expect(world.hudMessages.shouldDrawTable(), isTrue);
+      expect(world.localKeyState.keyDownOrLatched(KeyCodeDart.SHIFT), isTrue);
+
+      world.localKeyState.clearAllKeys();
+      expect(world.hudMessages.shouldDrawTable(), isFalse);
+      expect(world.localKeyState.keyIsDown(KeyCodeDart.ALT), isFalse);
+      expect(world.localKeyState.keyDownOrLatched(KeyCodeDart.SHIFT), isFalse);
+    });
   });
 }

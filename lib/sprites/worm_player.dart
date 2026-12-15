@@ -161,6 +161,9 @@ class LocalPlayerSprite extends MovingSprite {
   late StickySprite _shield;
 
   PlayerInfoProto? get killer => _killer;
+  void clearKiller() {
+    _killer = null;
+  }
   Mod? get killedByMod => _killedByMod;
   String? get killedByMessage => _killedByMessage;
   String? get deathScoreText => _deathScoreText;

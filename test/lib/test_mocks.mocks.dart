@@ -843,6 +843,15 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
   );
 
   @override
+  Set<String> get departedEndedMatchPeerIds =>
+      (super.noSuchMethod(
+            Invocation.getter(#departedEndedMatchPeerIds),
+            returnValue: <String>{},
+            returnValueForMissingStub: <String>{},
+          )
+          as Set<String>);
+
+  @override
   String get targetGameUuid =>
       (super.noSuchMethod(
             Invocation.getter(#targetGameUuid),
@@ -2488,6 +2497,24 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
           as bool);
 
   @override
+  Set<String> get rematchVoterIds =>
+      (super.noSuchMethod(
+            Invocation.getter(#rematchVoterIds),
+            returnValue: <String>{},
+            returnValueForMissingStub: <String>{},
+          )
+          as Set<String>);
+
+  @override
+  bool get localPlayerVotedRematch =>
+      (super.noSuchMethod(
+            Invocation.getter(#localPlayerVotedRematch),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   bool get isCommander =>
       (super.noSuchMethod(
             Invocation.getter(#isCommander),
@@ -2707,6 +2734,24 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
             returnValueForMissingStub: false,
           )
           as bool);
+
+  @override
+  void requestRematchFromWinScreen() => super.noSuchMethod(
+    Invocation.method(#requestRematchFromWinScreen, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void checkAllRematchVotes() => super.noSuchMethod(
+    Invocation.method(#checkAllRematchVotes, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void restartSameLevelForRematch() => super.noSuchMethod(
+    Invocation.method(#restartSameLevelForRematch, []),
+    returnValueForMissingStub: null,
+  );
 
   @override
   void continueFromWinScreen() => super.noSuchMethod(
@@ -4028,6 +4073,12 @@ class MockKeyState extends _i1.Mock implements _i5.KeyState {
   @override
   void clearLatchedKeys() => super.noSuchMethod(
     Invocation.method(#clearLatchedKeys, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void clearAllKeys() => super.noSuchMethod(
+    Invocation.method(#clearAllKeys, []),
     returnValueForMissingStub: null,
   );
 
@@ -5456,6 +5507,12 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   @override
   void showChatMessage(String? text) => super.noSuchMethod(
     Invocation.method(#showChatMessage, [text]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void clearKiller() => super.noSuchMethod(
+    Invocation.method(#clearKiller, []),
     returnValueForMissingStub: null,
   );
 

@@ -1,6 +1,6 @@
 //
 //  Generated code. Do not modify.
-//  source: dart2d/lib/net/state_updates.proto
+//  source: state_updates.proto
 //
 // @dart = 2.12
 
@@ -48,7 +48,7 @@ const StateUpdate$json = {
     {'1': 'acked_data_receipts', '3': 10, '4': 1, '5': 5, '9': 0, '10': 'ackedDataReceipts'},
     {'1': 'ping', '3': 11, '4': 1, '5': 3, '9': 0, '10': 'ping'},
     {'1': 'pong', '3': 12, '4': 1, '5': 3, '9': 0, '10': 'pong'},
-    {'1': 'other_player_world_select', '3': 13, '4': 1, '5': 11, '6': '.dart2d_proto.OtherPlayerWorldSelect', '9': 0, '10': 'otherPlayerWorldSelect'},
+    {'1': 'player_ui_action', '3': 13, '4': 1, '5': 11, '6': '.dart2d_proto.PlayerUiAction', '9': 0, '10': 'playerUiAction'},
     {'1': 'transfer_command', '3': 14, '4': 1, '5': 8, '9': 0, '10': 'transferCommand'},
     {'1': 'commander_switch_from_closed_connection', '3': 24, '4': 1, '5': 9, '9': 0, '10': 'commanderSwitchFromClosedConnection'},
     {'1': 'suggest_self_commander', '3': 25, '4': 1, '5': 11, '6': '.dart2d_proto.ClientStatusData', '9': 0, '10': 'suggestSelfCommander'},
@@ -62,6 +62,7 @@ const StateUpdate$json = {
     {'1': 'play_sound', '3': 22, '4': 1, '5': 11, '6': '.dart2d_proto.PlaySound', '9': 0, '10': 'playSound'},
     {'1': 'negotiation', '3': 23, '4': 1, '5': 11, '6': '.dart2d_proto.WebRtcNegotiationProto', '9': 0, '10': 'negotiation'},
     {'1': 'goodbye', '3': 26, '4': 1, '5': 9, '9': 0, '10': 'goodbye'},
+    {'1': 'leave_ended_match', '3': 27, '4': 1, '5': 8, '9': 0, '10': 'leaveEndedMatch'},
   ],
   '8': [
     {'1': 'update'},
@@ -82,25 +83,26 @@ final $typed_data.Uint8List stateUpdateDescriptor = $convert.base64Decode(
     'Y29tbWFuZGVyX2dhbWVfcmVwbHkYCCABKAsyIC5kYXJ0MmRfcHJvdG8uQ29tbWFuZGVyR2FtZV'
     'JlcGx5SABSEmNvbW1hbmRlckdhbWVSZXBseRIjCgxjbGllbnRfZW50ZXIYCSABKAhIAFILY2xp'
     'ZW50RW50ZXISMAoTYWNrZWRfZGF0YV9yZWNlaXB0cxgKIAEoBUgAUhFhY2tlZERhdGFSZWNlaX'
-    'B0cxIUCgRwaW5nGAsgASgDSABSBHBpbmcSFAoEcG9uZxgMIAEoA0gAUgRwb25nEmEKGW90aGVy'
-    'X3BsYXllcl93b3JsZF9zZWxlY3QYDSABKAsyJC5kYXJ0MmRfcHJvdG8uT3RoZXJQbGF5ZXJXb3'
-    'JsZFNlbGVjdEgAUhZvdGhlclBsYXllcldvcmxkU2VsZWN0EisKEHRyYW5zZmVyX2NvbW1hbmQY'
-    'DiABKAhIAFIPdHJhbnNmZXJDb21tYW5kElYKJ2NvbW1hbmRlcl9zd2l0Y2hfZnJvbV9jbG9zZW'
-    'RfY29ubmVjdGlvbhgYIAEoCUgAUiNjb21tYW5kZXJTd2l0Y2hGcm9tQ2xvc2VkQ29ubmVjdGlv'
-    'bhJWChZzdWdnZXN0X3NlbGZfY29tbWFuZGVyGBkgASgLMh4uZGFydDJkX3Byb3RvLkNsaWVudF'
-    'N0YXR1c0RhdGFIAFIUc3VnZ2VzdFNlbGZDb21tYW5kZXISWgoWYnl0ZV93b3JsZF9kZXN0cnVj'
-    'dGlvbhgPIAEoCzIiLmRhcnQyZF9wcm90by5CeXRlV29ybGREZXN0cnVjdGlvbkgAUhRieXRlV2'
-    '9ybGREZXN0cnVjdGlvbhJFCg9ieXRlX3dvcmxkX2RyYXcYECABKAsyGy5kYXJ0MmRfcHJvdG8u'
-    'Qnl0ZVdvcmxkRHJhd0gAUg1ieXRlV29ybGREcmF3EkoKEHBhcnRpY2xlX2VmZmVjdHMYESABKA'
-    'syHS5kYXJ0MmRfcHJvdG8uUGFydGljbGVFZmZlY3RzSABSD3BhcnRpY2xlRWZmZWN0cxJOChJj'
-    'bGllbnRfc3RhdHVzX2RhdGEYEiABKAsyHi5kYXJ0MmRfcHJvdG8uQ2xpZW50U3RhdHVzRGF0YU'
-    'gAUhBjbGllbnRTdGF0dXNEYXRhEkoKEHJlc291cmNlX3JlcXVlc3QYEyABKAsyHS5kYXJ0MmRf'
-    'cHJvdG8uUmVzb3VyY2VSZXF1ZXN0SABSD3Jlc291cmNlUmVxdWVzdBJNChFyZXNvdXJjZV9yZX'
-    'Nwb25zZRgUIAEoCzIeLmRhcnQyZF9wcm90by5SZXNvdXJjZVJlc3BvbnNlSABSEHJlc291cmNl'
-    'UmVzcG9uc2USNgoWY29tbWFuZGVyX21hcF9zZWxlY3RlZBgVIAEoCUgAUhRjb21tYW5kZXJNYX'
-    'BTZWxlY3RlZBI4CgpwbGF5X3NvdW5kGBYgASgLMhcuZGFydDJkX3Byb3RvLlBsYXlTb3VuZEgA'
-    'UglwbGF5U291bmQSSAoLbmVnb3RpYXRpb24YFyABKAsyJC5kYXJ0MmRfcHJvdG8uV2ViUnRjTm'
-    'Vnb3RpYXRpb25Qcm90b0gAUgtuZWdvdGlhdGlvbkIICgZ1cGRhdGVKBAgCEAM=');
+    'B0cxIUCgRwaW5nGAsgASgDSABSBHBpbmcSFAoEcG9uZxgMIAEoA0gAUgRwb25nEkgKEHBsYXll'
+    'cl91aV9hY3Rpb24YDSABKAsyHC5kYXJ0MmRfcHJvdG8uUGxheWVyVWlBY3Rpb25IAFIOcGxheW'
+    'VyVWlBY3Rpb24SKwoQdHJhbnNmZXJfY29tbWFuZBgOIAEoCEgAUg90cmFuc2ZlckNvbW1hbmQS'
+    'VgonY29tbWFuZGVyX3N3aXRjaF9mcm9tX2Nsb3NlZF9jb25uZWN0aW9uGBggASgJSABSI2NvbW'
+    '1hbmRlclN3aXRjaEZyb21DbG9zZWRDb25uZWN0aW9uElYKFnN1Z2dlc3Rfc2VsZl9jb21tYW5k'
+    'ZXIYGSABKAsyHi5kYXJ0MmRfcHJvdG8uQ2xpZW50U3RhdHVzRGF0YUgAUhRzdWdnZXN0U2VsZk'
+    'NvbW1hbmRlchJaChZieXRlX3dvcmxkX2Rlc3RydWN0aW9uGA8gASgLMiIuZGFydDJkX3Byb3Rv'
+    'LkJ5dGVXb3JsZERlc3RydWN0aW9uSABSFGJ5dGVXb3JsZERlc3RydWN0aW9uEkUKD2J5dGVfd2'
+    '9ybGRfZHJhdxgQIAEoCzIbLmRhcnQyZF9wcm90by5CeXRlV29ybGREcmF3SABSDWJ5dGVXb3Js'
+    'ZERyYXcSSgoQcGFydGljbGVfZWZmZWN0cxgRIAEoCzIdLmRhcnQyZF9wcm90by5QYXJ0aWNsZU'
+    'VmZmVjdHNIAFIPcGFydGljbGVFZmZlY3RzEk4KEmNsaWVudF9zdGF0dXNfZGF0YRgSIAEoCzIe'
+    'LmRhcnQyZF9wcm90by5DbGllbnRTdGF0dXNEYXRhSABSEGNsaWVudFN0YXR1c0RhdGESSgoQcm'
+    'Vzb3VyY2VfcmVxdWVzdBgTIAEoCzIdLmRhcnQyZF9wcm90by5SZXNvdXJjZVJlcXVlc3RIAFIP'
+    'cmVzb3VyY2VSZXF1ZXN0Ek0KEXJlc291cmNlX3Jlc3BvbnNlGBQgASgLMh4uZGFydDJkX3Byb3'
+    'RvLlJlc291cmNlUmVzcG9uc2VIAFIQcmVzb3VyY2VSZXNwb25zZRI2ChZjb21tYW5kZXJfbWFw'
+    'X3NlbGVjdGVkGBUgASgJSABSFGNvbW1hbmRlck1hcFNlbGVjdGVkEjgKCnBsYXlfc291bmQYFi'
+    'ABKAsyFy5kYXJ0MmRfcHJvdG8uUGxheVNvdW5kSABSCXBsYXlTb3VuZBJICgtuZWdvdGlhdGlv'
+    'bhgXIAEoCzIkLmRhcnQyZF9wcm90by5XZWJSdGNOZWdvdGlhdGlvblByb3RvSABSC25lZ290aW'
+    'F0aW9uEhoKB2dvb2RieWUYGiABKAlIAFIHZ29vZGJ5ZRIsChFsZWF2ZV9lbmRlZF9tYXRjaBgb'
+    'IAEoCEgAUg9sZWF2ZUVuZGVkTWF0Y2hCCAoGdXBkYXRlSgQIAhAD');
 
 @$core.Deprecated('Use webRtcNegotiationProtoDescriptor instead')
 const WebRtcNegotiationProto$json = {
@@ -122,6 +124,8 @@ const WebRtcNegotiationProto_Type$json = {
     {'1': 'OFFER', '2': 1},
     {'1': 'ANSWER', '2': 2},
     {'1': 'CANDIDATES', '2': 3},
+    {'1': 'ICE_RESTART_OFFER', '2': 4},
+    {'1': 'ICE_RESTART_ANSWER', '2': 5},
   ],
 };
 
@@ -130,8 +134,9 @@ final $typed_data.Uint8List webRtcNegotiationProtoDescriptor = $convert.base64De
     'ChZXZWJSdGNOZWdvdGlhdGlvblByb3RvEj8KC2RhbmNlX3Byb3RvGAEgASgLMh4uZGFydDJkX3'
     'Byb3RvLldlYlJ0Y0RhbmNlUHJvdG9SCmRhbmNlUHJvdG8SEAoDc3JjGAIgASgJUgNzcmMSEAoD'
     'ZHN0GAMgASgJUgNkc3QSPQoEdHlwZRgEIAEoDjIpLmRhcnQyZF9wcm90by5XZWJSdGNOZWdvdG'
-    'lhdGlvblByb3RvLlR5cGVSBHR5cGUiOAoEVHlwZRIJCgVVTlNFVBAAEgkKBU9GRkVSEAESCgoG'
-    'QU5TV0VSEAISDgoKQ0FORElEQVRFUxAD');
+    'lhdGlvblByb3RvLlR5cGVSBHR5cGUiZwoEVHlwZRIJCgVVTlNFVBAAEgkKBU9GRkVSEAESCgoG'
+    'QU5TV0VSEAISDgoKQ0FORElEQVRFUxADEhUKEUlDRV9SRVNUQVJUX09GRkVSEAQSFgoSSUNFX1'
+    'JFU1RBUlRfQU5TV0VSEAU=');
 
 @$core.Deprecated('Use playSoundDescriptor instead')
 const PlaySound$json = {
@@ -231,19 +236,35 @@ final $typed_data.Uint8List byteWorldDrawDescriptor = $convert.base64Decode(
     '90b1IIcG9zaXRpb24SKwoEc2l6ZRgCIAEoCzIXLmRhcnQyZF9wcm90by5WZWMyUHJvdG9SBHNp'
     'emUSFAoFY29sb3IYAyABKAlSBWNvbG9y');
 
-@$core.Deprecated('Use otherPlayerWorldSelectDescriptor instead')
-const OtherPlayerWorldSelect$json = {
-  '1': 'OtherPlayerWorldSelect',
+@$core.Deprecated('Use playerUiActionDescriptor instead')
+const PlayerUiAction$json = {
+  '1': 'PlayerUiAction',
   '2': [
     {'1': 'name', '3': 1, '4': 1, '5': 9, '10': 'name'},
     {'1': 'world_selected_index', '3': 2, '4': 1, '5': 5, '10': 'worldSelectedIndex'},
+    {'1': 'action', '3': 3, '4': 1, '5': 14, '6': '.dart2d_proto.PlayerUiAction.UiAction', '7': 'WORLD_SELECT', '10': 'action'},
+    {'1': 'connection_id', '3': 4, '4': 1, '5': 9, '10': 'connectionId'},
+  ],
+  '4': [PlayerUiAction_UiAction$json],
+};
+
+@$core.Deprecated('Use playerUiActionDescriptor instead')
+const PlayerUiAction_UiAction$json = {
+  '1': 'UiAction',
+  '2': [
+    {'1': 'WORLD_SELECT', '2': 0},
+    {'1': 'REMATCH_VOTE', '2': 1},
+    {'1': 'REMATCH_START', '2': 2},
   ],
 };
 
-/// Descriptor for `OtherPlayerWorldSelect`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List otherPlayerWorldSelectDescriptor = $convert.base64Decode(
-    'ChZPdGhlclBsYXllcldvcmxkU2VsZWN0EhIKBG5hbWUYASABKAlSBG5hbWUSMAoUd29ybGRfc2'
-    'VsZWN0ZWRfaW5kZXgYAiABKAVSEndvcmxkU2VsZWN0ZWRJbmRleA==');
+/// Descriptor for `PlayerUiAction`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List playerUiActionDescriptor = $convert.base64Decode(
+    'Cg5QbGF5ZXJVaUFjdGlvbhISCgRuYW1lGAEgASgJUgRuYW1lEjAKFHdvcmxkX3NlbGVjdGVkX2'
+    'luZGV4GAIgASgFUhJ3b3JsZFNlbGVjdGVkSW5kZXgSSwoGYWN0aW9uGAMgASgOMiUuZGFydDJk'
+    'X3Byb3RvLlBsYXllclVpQWN0aW9uLlVpQWN0aW9uOgxXT1JMRF9TRUxFQ1RSBmFjdGlvbhIjCg'
+    '1jb25uZWN0aW9uX2lkGAQgASgJUgxjb25uZWN0aW9uSWQiQQoIVWlBY3Rpb24SEAoMV09STERf'
+    'U0VMRUNUEAASEAoMUkVNQVRDSF9WT1RFEAESEQoNUkVNQVRDSF9TVEFSVBAC');
 
 @$core.Deprecated('Use commanderGameReplyDescriptor instead')
 const CommanderGameReply$json = {
@@ -326,6 +347,9 @@ const GameStateProto$json = {
     {'1': 'map_name', '3': 3, '4': 1, '5': 9, '10': 'mapName'},
     {'1': 'acting_commander_id', '3': 4, '4': 1, '5': 9, '10': 'actingCommanderId'},
     {'1': 'winner_player_id', '3': 5, '4': 1, '5': 9, '10': 'winnerPlayerId'},
+    {'1': 'protocol_version', '3': 6, '4': 1, '5': 5, '10': 'protocolVersion'},
+    {'1': 'game_uuid', '3': 7, '4': 1, '5': 9, '10': 'gameUuid'},
+    {'1': 'sandbox_mode', '3': 8, '4': 1, '5': 8, '10': 'sandboxMode'},
   ],
 };
 
@@ -335,7 +359,23 @@ final $typed_data.Uint8List gameStateProtoDescriptor = $convert.base64Decode(
     'RlZEF0RXBvY2hNaWxsaXMSPgoLcGxheWVyX2luZm8YAiADKAsyHS5kYXJ0MmRfcHJvdG8uUGxh'
     'eWVySW5mb1Byb3RvUgpwbGF5ZXJJbmZvEhkKCG1hcF9uYW1lGAMgASgJUgdtYXBOYW1lEi4KE2'
     'FjdGluZ19jb21tYW5kZXJfaWQYBCABKAlSEWFjdGluZ0NvbW1hbmRlcklkEigKEHdpbm5lcl9w'
-    'bGF5ZXJfaWQYBSABKAlSDndpbm5lclBsYXllcklk');
+    'bGF5ZXJfaWQYBSABKAlSDndpbm5lclBsYXllcklkEikKEHByb3RvY29sX3ZlcnNpb24YBiABKA'
+    'VSD3Byb3RvY29sVmVyc2lvbhIbCglnYW1lX3V1aWQYByABKAlSCGdhbWVVdWlkEiEKDHNhbmRi'
+    'b3hfbW9kZRgIIAEoCFILc2FuZGJveE1vZGU=');
+
+@$core.Deprecated('Use statCountProtoDescriptor instead')
+const StatCountProto$json = {
+  '1': 'StatCountProto',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 5, '10': 'key'},
+    {'1': 'count', '3': 2, '4': 1, '5': 5, '10': 'count'},
+  ],
+};
+
+/// Descriptor for `StatCountProto`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List statCountProtoDescriptor = $convert.base64Decode(
+    'Cg5TdGF0Q291bnRQcm90bxIQCgNrZXkYASABKAVSA2tleRIUCgVjb3VudBgCIAEoBVIFY291bn'
+    'Q=');
 
 @$core.Deprecated('Use playerInfoProtoDescriptor instead')
 const PlayerInfoProto$json = {
@@ -351,6 +391,11 @@ const PlayerInfoProto$json = {
     {'1': 'remote_key_state', '3': 8, '4': 1, '5': 11, '6': '.dart2d_proto.KeyStateProto', '10': 'remoteKeyState'},
     {'1': 'in_game', '3': 9, '4': 1, '5': 8, '10': 'inGame'},
     {'1': 'connection_info', '3': 10, '4': 3, '5': 11, '6': '.dart2d_proto.ConnectionInfoProto', '10': 'connectionInfo'},
+    {'1': 'powerups_picked_up', '3': 11, '4': 3, '5': 11, '6': '.dart2d_proto.StatCountProto', '10': 'powerupsPickedUp'},
+    {'1': 'total_damage_dealt', '3': 12, '4': 1, '5': 5, '10': 'totalDamageDealt'},
+    {'1': 'kills_by_mod', '3': 13, '4': 3, '5': 11, '6': '.dart2d_proto.StatCountProto', '10': 'killsByMod'},
+    {'1': 'recent_mystery_weapons', '3': 14, '4': 3, '5': 5, '10': 'recentMysteryWeapons'},
+    {'1': 'highest_death_score', '3': 15, '4': 1, '5': 5, '10': 'highestDeathScore'},
   ],
 };
 
@@ -363,7 +408,12 @@ final $typed_data.Uint8List playerInfoProtoDescriptor = $convert.base64Decode(
     'aWxsaXMSRQoQcmVtb3RlX2tleV9zdGF0ZRgIIAEoCzIbLmRhcnQyZF9wcm90by5LZXlTdGF0ZV'
     'Byb3RvUg5yZW1vdGVLZXlTdGF0ZRIXCgdpbl9nYW1lGAkgASgIUgZpbkdhbWUSSgoPY29ubmVj'
     'dGlvbl9pbmZvGAogAygLMiEuZGFydDJkX3Byb3RvLkNvbm5lY3Rpb25JbmZvUHJvdG9SDmNvbm'
-    '5lY3Rpb25JbmZv');
+    '5lY3Rpb25JbmZvEkoKEnBvd2VydXBzX3BpY2tlZF91cBgLIAMoCzIcLmRhcnQyZF9wcm90by5T'
+    'dGF0Q291bnRQcm90b1IQcG93ZXJ1cHNQaWNrZWRVcBIsChJ0b3RhbF9kYW1hZ2VfZGVhbHQYDC'
+    'ABKAVSEHRvdGFsRGFtYWdlRGVhbHQSPgoMa2lsbHNfYnlfbW9kGA0gAygLMhwuZGFydDJkX3By'
+    'b3RvLlN0YXRDb3VudFByb3RvUgpraWxsc0J5TW9kEjQKFnJlY2VudF9teXN0ZXJ5X3dlYXBvbn'
+    'MYDiADKAVSFHJlY2VudE15c3RlcnlXZWFwb25zEi4KE2hpZ2hlc3RfZGVhdGhfc2NvcmUYDyAB'
+    'KAVSEWhpZ2hlc3REZWF0aFNjb3Jl');
 
 @$core.Deprecated('Use particleEffectsDescriptor instead')
 const ParticleEffects$json = {
@@ -416,13 +466,15 @@ const ConnectionInfoProto$json = {
   '2': [
     {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
     {'1': 'latency_millis', '3': 2, '4': 1, '5': 5, '10': 'latencyMillis'},
+    {'1': 'frame_lag_millis', '3': 3, '4': 1, '5': 5, '10': 'frameLagMillis'},
   ],
 };
 
 /// Descriptor for `ConnectionInfoProto`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List connectionInfoProtoDescriptor = $convert.base64Decode(
     'ChNDb25uZWN0aW9uSW5mb1Byb3RvEg4KAmlkGAEgASgJUgJpZBIlCg5sYXRlbmN5X21pbGxpcx'
-    'gCIAEoBVINbGF0ZW5jeU1pbGxpcw==');
+    'gCIAEoBVINbGF0ZW5jeU1pbGxpcxIoChBmcmFtZV9sYWdfbWlsbGlzGAMgASgFUg5mcmFtZUxh'
+    'Z01pbGxpcw==');
 
 @$core.Deprecated('Use spriteUpdateDescriptor instead')
 const SpriteUpdate$json = {

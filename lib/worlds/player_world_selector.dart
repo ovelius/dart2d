@@ -29,10 +29,10 @@ class PlayerWorldSelector {
     "lion88.png",
     "dra98.png",
     "turtle96.png",
-    "pig98.png", // TODO: Regenerate as 8-frame walk sheet (hit image-gen quota).
+    "pig98.png",
     "gorilla98.png",
     "wolf98.png",
-    "raccoon98.png", // TODO: Regenerate as 8-frame walk sheet (hit image-gen quota).
+    "raccoon98.png",
   ];
   static final List<int> PLAYER_SPRITE_SIZES = [
     120,
@@ -146,6 +146,7 @@ class PlayerWorldSelector {
   HTMLButtonElement? _randomNameButton = null;
   List<List<String>> _otherPlayersSelections =
       List.generate(WORLD_THEMES.length, (_) => <String>[]);
+  final Map<String, String> _readyLobbyPlayers = <String, String>{};
 
   PlayerWorldSelector(
       this._packetListenerBindings,
@@ -292,15 +293,22 @@ class PlayerWorldSelector {
         }
       }
     });
-    _packetListenerBindings.bindHandler(StateUpdate_Update.otherPlayerWorldSelect,
+    _packetListenerBindings.bindHandler(StateUpdate_Update.playerUiAction,
         (ConnectionWrapper connection, StateUpdate update) {
-      String playerName = update.otherPlayerWorldSelect.name;
-      int selectedIndex = update.otherPlayerWorldSelect.worldSelectedIndex;
+      if (update.playerUiAction.action !=
+          PlayerUiAction_UiAction.WORLD_SELECT) {
+        return;
+      }
+      String playerName = update.playerUiAction.name;
+      int selectedIndex = update.playerUiAction.worldSelectedIndex;
       for (List existingSelection in _otherPlayersSelections) {
         existingSelection.remove(playerName);
       }
       if (selectedIndex >= 0 && selectedIndex < _otherPlayersSelections.length) {
         _otherPlayersSelections[selectedIndex].add(playerName);
+        _readyLobbyPlayers[connection.id] = playerName;
+      } else {
+        _readyLobbyPlayers.remove(connection.id);
       }
     });
     _packetListenerBindings.bindHandler(StateUpdate_Update.commanderMapSelected,
@@ -763,6 +771,7 @@ class PlayerWorldSelector {
     for (List s in _otherPlayersSelections) {
       s.clear();
     }
+    _readyLobbyPlayers.clear();
     startFadeIn();
   }
 
@@ -818,13 +827,13 @@ class PlayerWorldSelector {
     if (_nextSendToNetwork < 0) {
       _nextSendToNetwork = UPDATE_SELECTION_TO_NETWORK_TIME;
       if (playerSelected() && !_browsingActiveGames) {
-        OtherPlayerWorldSelect selected = OtherPlayerWorldSelect()
+        PlayerUiAction selected = PlayerUiAction()
           ..name = _localStorage['playerName']
           ..worldSelectedIndex = _selectedMap;
         _network.peer.sendDataWithKeyFramesToAll(
             GameStateUpdates()
               ..stateUpdate.add(
-                  StateUpdate()..otherPlayerWorldSelect = selected));
+                  StateUpdate()..playerUiAction = selected));
       }
     }
   }
@@ -1358,9 +1367,9 @@ class PlayerWorldSelector {
     final double fade = _easedFadeAlpha();
     final double slideY = (1.0 - fade) * 22.0;
 
-    // Responsive 4x3 grid layout centered neatly above the bottom island.
-    final double headerH = max(62.0, _height * 0.115);
-    final double bottomMargin = max(46.0, _height * 0.085);
+    // Responsive 4x3 grid layout centered neatly above the ready-players strip and bottom button.
+    final double headerH = max(58.0, _height * 0.11);
+    final double bottomMargin = max(86.0, _height * 0.155);
     final double availH = max(210.0, _height - headerH - bottomMargin);
     final double availW = max(320.0, _width * 0.88);
     final double gap = min(16.0, min(availW, availH) * 0.032);
@@ -1405,6 +1414,7 @@ class PlayerWorldSelector {
           theme, rect, selected, _otherPlayersSelections[i], fade);
     }
 
+    _drawReadyPlayersStrip(originY + gridH, fade);
     _drawConfirmActionPill("DROP IN ▶", fade);
     if (_selectedWorldName == null && _botName.isEmpty) {
       _drawBackArrowButton(fade);
@@ -1412,6 +1422,105 @@ class PlayerWorldSelector {
       _backButtonRect = null;
     }
 
+    _context.restore();
+  }
+
+  void _drawReadyPlayersStrip(double gridBottomY, double fade) {
+    final Set<String> activeConnIds =
+        _network.safeActiveConnections().keys.toSet();
+    _readyLobbyPlayers.removeWhere((id, _) => !activeConnIds.contains(id));
+
+    final String localName =
+        (_localStorage['playerName'] ?? 'Player').trim().isEmpty
+            ? 'Player'
+            : _localStorage['playerName']!.trim();
+    final List<({String name, bool isLocal})> readyPlayers = [
+      (name: localName, isLocal: true),
+      ..._readyLobbyPlayers.values
+          .where((n) => n.trim().isNotEmpty)
+          .map((n) => (name: n.trim(), isLocal: false)),
+    ];
+
+    final double stripTop = gridBottomY + 6.0;
+    final double pillAreaTop =
+        (_height - (_height * 0.105).clamp(38.0, 52.0) - max(10.0, _height * 0.03));
+    final double availH = pillAreaTop - stripTop - 4.0;
+    if (availH < 20.0) {
+      return;
+    }
+
+    const double chipH = 24.0;
+    final double y = stripTop + (availH - chipH) * 0.5;
+    _context.save();
+    _context.globalAlpha = fade;
+    _context.font = 'bold 12px "Trebuchet MS", Arial, sans-serif';
+    final String prefix = "READY (${readyPlayers.length}):";
+    final double prefixW = _context.measureText(prefix).width;
+
+    // Measure chips so the strip stays centered and fits within screen width.
+    final List<({String label, bool isLocal, double width})> chips = [];
+    double totalW = prefixW + 10.0;
+    for (final p in readyPlayers) {
+      final String label = _truncateLabelToWidth(p.name, 96.0);
+      final double iconPad = p.isLocal ? 20.0 : 12.0;
+      final double w = _context.measureText(label).width + iconPad + 14.0;
+      if (totalW + w + 8.0 > _width - 24.0 && chips.isNotEmpty) {
+        break;
+      }
+      chips.add((label: label, isLocal: p.isLocal, width: w));
+      totalW += w + 6.0;
+    }
+
+    double cursorX = (_width - totalW) * 0.5;
+    _context.fillStyle = "rgba(255, 232, 92, 0.92)".toJS;
+    _context.textAlign = "left";
+    _context.textBaseline = "middle";
+    _context.fillText(prefix, cursorX, y + chipH * 0.5);
+    cursorX += prefixW + 10.0;
+
+    final HTMLImageElement? localImg = _imageIndex
+        .getImageByName(PLAYER_SPRITES[_selectedPlayerSprite]);
+    for (final chip in chips) {
+      _context.fillStyle = chip.isLocal
+          ? "rgba(16, 185, 129, 0.25)".toJS
+          : "rgba(15, 23, 42, 0.78)".toJS;
+      _context.strokeStyle =
+          (chip.isLocal ? "#34d399" : "rgba(148, 163, 184, 0.75)").toJS;
+      _context.lineWidth = 1.6;
+      _context.beginPath();
+      _context.roundRect(cursorX, y, chip.width, chipH, 12.0.toJS);
+      _context.fill();
+      _context.stroke();
+
+      double textX = cursorX + 8.0;
+      if (chip.isLocal && localImg != null) {
+        final double frameW = localImg.width / 8.0;
+        _context.drawImage(
+          localImg,
+          0,
+          0,
+          frameW,
+          localImg.height,
+          cursorX + 5.0,
+          y + 3.0,
+          18.0,
+          18.0,
+        );
+        textX = cursorX + 26.0;
+      } else {
+        _context.fillStyle = "#34d399".toJS;
+        _context.beginPath();
+        _context.arc(cursorX + 10.0, y + chipH * 0.5, 3.2, 0, pi * 2.0);
+        _context.fill();
+        textX = cursorX + 17.0;
+      }
+
+      _context.fillStyle = "#f8fafc".toJS;
+      _context.textAlign = "left";
+      _context.textBaseline = "middle";
+      _context.fillText(chip.label, textX, y + chipH * 0.5 + 0.5);
+      cursorX += chip.width + 6.0;
+    }
     _context.restore();
   }
 

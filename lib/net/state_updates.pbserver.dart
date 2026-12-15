@@ -1,6 +1,6 @@
 //
 //  Generated code. Do not modify.
-//  source: dart2d/lib/net/state_updates.proto
+//  source: state_updates.proto
 //
 // @dart = 2.12
 

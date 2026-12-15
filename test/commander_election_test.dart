@@ -597,5 +597,78 @@ void main() {
       worldC.connectToAllPeersInGameState();
       expect(worldC.network().peer.hasConnectionTo('b'), isFalse);
     });
+
+    test(
+        'CommanderLeavesWinScreen_WithoutClientToClientConnection_ClientsIsolatedWithContinueOnly',
+        () async {
+      logConnectionData = false;
+      final WormWorld worldA = await createTestWorld("a");
+      final WormWorld worldB = await createTestWorld("b");
+      final WormWorld worldC = await createTestWorld("c");
+      worldA.startAsServer("nameA");
+
+      worldB.connectTo("a", "nameB");
+      worldC.connectTo("a", "nameC");
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Ensure B and C have no direct client-to-client connection.
+      worldB.network().peer.connections['c']?.close('no p2p');
+      worldB.network().peer.removeClosedConnection('c');
+      worldC.network().peer.connections['b']?.close('no p2p');
+      worldC.network().peer.removeClosedConnection('b');
+      expect(worldB.network().peer.hasConnectionTo('c'), isFalse);
+      expect(worldC.network().peer.hasConnectionTo('b'), isFalse);
+
+      // End the match on the win screen.
+      final gsA = worldA.network().getGameState();
+      gsA.gameStateProto.winnerPlayerId = 'a';
+      for (final PlayerInfoProto p in gsA.gameStateProto.playerInfo) {
+        p.inGame = false;
+      }
+      gsA.markAsUrgent();
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+      expect(worldA.winScreenActive, isTrue);
+      expect(worldB.winScreenActive, isTrue);
+      expect(worldC.winScreenActive, isTrue);
+
+      // Both clients vote Rematch while commander A is still present.
+      worldB.requestRematchFromWinScreen();
+      worldC.requestRematchFromWinScreen();
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Drop any direct client-to-client connection between B and C right before A leaves.
+      worldB.network().peer.connections['c']?.close('no p2p');
+      worldB.network().peer.removeClosedConnection('c');
+      worldC.network().peer.connections['b']?.close('no p2p');
+      worldC.network().peer.removeClosedConnection('b');
+      expect(worldB.network().peer.hasConnectionTo('c'), isFalse);
+      expect(worldC.network().peer.hasConnectionTo('b'), isFalse);
+
+      // Commander A leaves via Continue -> B and C are isolated with no client-to-client link.
+      worldA.continueFromWinScreen();
+      for (int i = 0; i < 8; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Each client ends up isolated (only 1 player in its GameState -> Continue-only UI, no rematch).
+      expect(worldB.network().getGameState().playerInfoList().length, equals(1));
+      expect(worldC.network().getGameState().playerInfoList().length, equals(1));
+      expect(worldB.winScreenActive, isTrue);
+      expect(worldC.winScreenActive, isTrue);
+    });
   });
 }

@@ -1,6 +1,6 @@
 //
 //  Generated code. Do not modify.
-//  source: dart2d/lib/net/state_updates.proto
+//  source: state_updates.proto
 //
 // @dart = 2.12
 
@@ -34,6 +34,23 @@ class WebRtcNegotiationProto_Type extends $pb.ProtobufEnum {
   static WebRtcNegotiationProto_Type? valueOf($core.int value) => _byValue[value];
 
   const WebRtcNegotiationProto_Type._($core.int v, $core.String n) : super(v, n);
+}
+
+class PlayerUiAction_UiAction extends $pb.ProtobufEnum {
+  static const PlayerUiAction_UiAction WORLD_SELECT = PlayerUiAction_UiAction._(0, _omitEnumNames ? '' : 'WORLD_SELECT');
+  static const PlayerUiAction_UiAction REMATCH_VOTE = PlayerUiAction_UiAction._(1, _omitEnumNames ? '' : 'REMATCH_VOTE');
+  static const PlayerUiAction_UiAction REMATCH_START = PlayerUiAction_UiAction._(2, _omitEnumNames ? '' : 'REMATCH_START');
+
+  static const $core.List<PlayerUiAction_UiAction> values = <PlayerUiAction_UiAction> [
+    WORLD_SELECT,
+    REMATCH_VOTE,
+    REMATCH_START,
+  ];
+
+  static final $core.Map<$core.int, PlayerUiAction_UiAction> _byValue = $pb.ProtobufEnum.initByValue(values);
+  static PlayerUiAction_UiAction? valueOf($core.int value) => _byValue[value];
+
+  const PlayerUiAction_UiAction._($core.int v, $core.String n) : super(v, n);
 }
 
 class CommanderGameReply_ChallengeReply extends $pb.ProtobufEnum {

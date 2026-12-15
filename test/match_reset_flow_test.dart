@@ -51,7 +51,8 @@ void main() {
     expectWarningContaining('Dropping old data');
     expectWarningContaining('Commander data update for missing sprite');
     expectWarningContaining('Received data for missing sprite');
-    expectWarningContaining('Loader: !!Loader tick took');
+    expectWarningContaining('!!Loader tick took');
+    expectWarningContaining('Not parsing gamestate from');
 
     final WormWorld worldA = await createTestWorld(
       'a',
@@ -131,7 +132,9 @@ void main() {
           reason: 'Round $round: no winner yet');
 
       // 5. Deal lethal damage twice (maxFrags = 2) until player A wins.
-      final LocalPlayerSprite playerA = _findPlayerSprite(worldA, 'a');
+      expect(worldA.loaderCompleted(), isTrue);
+    expect(worldB.loaderCompleted(), isTrue);
+    final LocalPlayerSprite playerA = _findPlayerSprite(worldA, 'a');
       final LocalPlayerSprite playerB = _findPlayerSprite(worldA, 'b');
 
       for (int frag = 1; frag <= 2; frag++) {
@@ -203,7 +206,8 @@ void main() {
     expectWarningContaining('Dropping old data');
     expectWarningContaining('Commander data update for missing sprite');
     expectWarningContaining('Received data for missing sprite');
-    expectWarningContaining('Loader: !!Loader tick took');
+    expectWarningContaining('!!Loader tick took');
+    expectWarningContaining('Not parsing gamestate from');
 
     final WormWorld worldA = await createTestWorld(
       'a',
@@ -268,6 +272,8 @@ void main() {
     expect(worldB.loader.currentState(),
         equals(LoaderState.LOADING_AS_CLIENT_COMPLETED));
 
+    expect(worldA.loaderCompleted(), isTrue);
+    expect(worldB.loaderCompleted(), isTrue);
     final LocalPlayerSprite playerA = _findPlayerSprite(worldA, 'a');
     final LocalPlayerSprite playerB = _findPlayerSprite(worldA, 'b');
     for (int frag = 1; frag <= 2; frag++) {
@@ -346,7 +352,8 @@ void main() {
     expectWarningContaining('Dropping old data');
     expectWarningContaining('Commander data update for missing sprite');
     expectWarningContaining('Received data for missing sprite');
-    expectWarningContaining('Loader: !!Loader tick took');
+    expectWarningContaining('!!Loader tick took');
+    expectWarningContaining('Not parsing gamestate from');
 
     final WormWorld worldA = await createTestWorld(
       'a',
@@ -467,5 +474,289 @@ void main() {
         equals(LoaderState.LOADING_AS_CLIENT_COMPLETED));
     expect(worldA.network().getGameState().isInGame('a'), isTrue);
     expect(worldA.network().getGameState().isInGame('b'), isTrue);
+  });
+
+  test('FullMultiplayerMatchFlow_WinScreenRematch_RestartsSameLevelForBothPeers',
+      () async {
+    expectWarningContaining('Duplicate handshake received');
+    expectWarningContaining('Got client enter before loading completed');
+    expectWarningContaining('Dropping old data');
+    expectWarningContaining('Commander data update for missing sprite');
+    expectWarningContaining('Received data for missing sprite');
+    expectWarningContaining('!!Loader tick took');
+    expectWarningContaining('Not parsing gamestate from');
+
+    final WormWorld worldA = await createTestWorld(
+      'a',
+      signalPeerOpen: true,
+      setPlayer: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactoryA =
+        getIt<ImageFactory>() as FakeImageFactory;
+
+    final WormWorld worldB = await createTestWorld(
+      'b',
+      signalPeerOpen: false,
+      setPlayer: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactoryB =
+        getIt<ImageFactory>() as FakeImageFactory;
+
+    await signalOpen(worldB, <String>['a']);
+    _pumpBoth(worldA, worldB, 5);
+
+    setPlayerName('Anna2');
+    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    _pumpBoth(worldA, worldB, 2);
+    worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
+    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    await imageFactoryA.completeAllImages();
+    for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
+      _pumpBoth(worldA, worldB, 1);
+    }
+
+    // Use identical player name to verify connectionId-based rematch voting.
+    setPlayerName('Anna2');
+    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    _pumpBoth(worldA, worldB, 4);
+    await imageFactoryB.completeAllImages();
+    for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
+      _pumpBoth(worldA, worldB, 1);
+    }
+    final String originalMapName =
+        worldA.network().getGameState().gameStateProto.mapName;
+
+    expect(worldA.loaderCompleted(), isTrue);
+    expect(worldB.loaderCompleted(), isTrue);
+    final LocalPlayerSprite playerA = _findPlayerSprite(worldA, 'a');
+    final LocalPlayerSprite playerB = _findPlayerSprite(worldA, 'b');
+    for (int frag = 1; frag <= 2; frag++) {
+      for (int i = 0; i < 150 && !playerB.inGame(); i++) {
+        _pumpBoth(worldA, worldB, 1, 0.05);
+      }
+      playerB.takeDamage(LocalPlayerSprite.MAX_HEALTH + 100, playerA, Mod.ZOOKA);
+      _pumpBoth(worldA, worldB, 5, 0.05);
+    }
+    expect(worldA.winScreenActive, isTrue);
+    expect(worldB.winScreenActive, isTrue);
+
+    // Client B taps REMATCH first -> commander A sees 1/2, no restart yet.
+    final Rectangle<double> rematchB =
+        winRematchButtonRect(worldB.width().toInt(), worldB.height().toInt());
+    worldB.mobileControls.touchDown(
+      95,
+      (rematchB.left + rematchB.width * 0.5).round(),
+      (rematchB.top + rematchB.height * 0.5).round(),
+    );
+    worldB.mobileControls.touchUp(95);
+    _pumpBoth(worldA, worldB, 6, 0.05);
+
+    expect(worldA.rematchVoterIds, contains('b'));
+    expect(worldA.winScreenActive, isTrue);
+    expect(worldB.winScreenActive, isTrue);
+
+    // Commander A taps REMATCH -> both peers restart the same level cleanly.
+    final Rectangle<double> rematchA =
+        winRematchButtonRect(worldA.width().toInt(), worldA.height().toInt());
+    worldA.mobileControls.touchDown(
+      96,
+      (rematchA.left + rematchA.width * 0.5).round(),
+      (rematchA.top + rematchA.height * 0.5).round(),
+    );
+    worldA.mobileControls.touchUp(96);
+    _pumpBoth(worldA, worldB, 8, 0.05);
+
+    expect(worldA.winScreenActive, isFalse);
+    expect(worldB.winScreenActive, isFalse);
+    expect(worldA.network().getGameState().hasWinner(), isFalse);
+    expect(worldB.network().getGameState().hasWinner(), isFalse);
+    expect(worldA.network().getGameState().gameStateProto.mapName,
+        equals(originalMapName));
+    expect(worldB.network().getGameState().gameStateProto.mapName,
+        equals(originalMapName));
+    expect(playerA.info.score, equals(0));
+    expect(playerB.info.deaths, equals(0));
+    expect(playerB.inGame(), isTrue);
+  });
+
+  test(
+      'FullMultiplayerMatchFlow_CommanderLeavesWinScreen_RemainingTwoClientsRematch',
+      () async {
+    expectWarningContaining('Duplicate handshake received');
+    expectWarningContaining('Got client enter before loading completed');
+    expectWarningContaining('Dropping old data');
+    expectWarningContaining('Commander data update for missing sprite');
+    expectWarningContaining('Received data for missing sprite');
+    expectWarningContaining('!!Loader tick took');
+    expectWarningContaining('Not parsing gamestate from');
+
+    final WormWorld worldA = await createTestWorld(
+      'a',
+      signalPeerOpen: true,
+      setPlayer: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactoryA =
+        getIt<ImageFactory>() as FakeImageFactory;
+
+    final WormWorld worldB = await createTestWorld(
+      'b',
+      signalPeerOpen: false,
+      setPlayer: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactoryB =
+        getIt<ImageFactory>() as FakeImageFactory;
+
+    final WormWorld worldC = await createTestWorld(
+      'c',
+      signalPeerOpen: false,
+      setPlayer: false,
+      setPlayerImage: false,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactoryC =
+        getIt<ImageFactory>() as FakeImageFactory;
+
+    await signalOpen(worldB, <String>['a']);
+    await signalOpen(worldC, <String>['a', 'b']);
+    for (int i = 0; i < 6; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+
+    setPlayerName('HostA');
+    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    for (int i = 0; i < 2; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+    worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
+    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    await imageFactoryA.completeAllImages();
+    for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+
+    setPlayerName('ClientB');
+    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    for (int i = 0; i < 10; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+    await imageFactoryB.completeAllImages();
+    for (int i = 0; i < 200 && !worldB.loaderCompleted(); i++) {
+      if (i % 10 == 0) {
+        await imageFactoryB.completeAllImages();
+      }
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+
+    setPlayerName('ClientC');
+    worldC.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    for (int i = 0; i < 10; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+    await imageFactoryC.completeAllImages();
+    for (int i = 0; i < 200 && !worldC.loaderCompleted(); i++) {
+      if (i % 10 == 0) {
+        await imageFactoryC.completeAllImages();
+      }
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+
+    expect(worldA.loaderCompleted(), isTrue);
+    expect(worldB.loaderCompleted(), isTrue);
+    expect(worldC.loaderCompleted(), isTrue);
+    final LocalPlayerSprite playerA = _findPlayerSprite(worldA, 'a');
+    final LocalPlayerSprite playerB = _findPlayerSprite(worldA, 'b');
+    for (int frag = 1; frag <= 2; frag++) {
+      for (int i = 0; i < 150 && !playerB.inGame(); i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+      playerB.takeDamage(LocalPlayerSprite.MAX_HEALTH + 100, playerA, Mod.ZOOKA);
+      for (int i = 0; i < 15; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+    }
+    for (int i = 0;
+        i < 60 &&
+            (!worldA.winScreenActive ||
+                !worldB.winScreenActive ||
+                !worldC.winScreenActive);
+        i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+    expect(worldA.network().getGameState().hasWinner(), isTrue);
+    expect(worldB.network().getGameState().hasWinner(), isTrue);
+    expect(worldC.network().getGameState().hasWinner(), isTrue);
+    expect(worldA.winScreenActive, isTrue);
+    expect(worldB.winScreenActive, isTrue);
+    expect(worldC.winScreenActive, isTrue);
+
+    // Both clients B and C vote for Rematch while commander A has not voted.
+    worldB.requestRematchFromWinScreen();
+    worldC.requestRematchFromWinScreen();
+    for (int i = 0; i < 6; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+    expect(worldB.winScreenActive, isTrue);
+    expect(worldC.winScreenActive, isTrue);
+
+    // Commander A leaves via Continue -> B/C elect a new commander and rematch starts!
+    worldA.continueFromWinScreen();
+    for (int i = 0; i < 10; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
+      worldC.frameDraw(0.05);
+    }
+
+    expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+    expect(worldB.network().isCommander() || worldC.network().isCommander(),
+        isTrue);
+    expect(worldB.winScreenActive, isFalse);
+    expect(worldC.winScreenActive, isFalse);
+    expect(worldB.network().getGameState().hasWinner(), isFalse);
+    expect(worldC.network().getGameState().hasWinner(), isFalse);
   });
 }

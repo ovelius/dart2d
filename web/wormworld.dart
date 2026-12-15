@@ -376,10 +376,13 @@ void setKeyListeners(WormWorld world, var canvasElement) {
     world.localKeyState.onKeyDown(e.keyCode);
   }.toJS;
   window.onkeyup = (KeyboardEvent e) {
-    if (_isTextInputFocused()) {
-      return;
-    }
+    // Always release keys even if a text input gained focus before keyup.
     world.localKeyState.onKeyUp(e.keyCode);
+  }.toJS;
+  window.onblur = (Event _) {
+    // Release any held keys (e.g. Alt/Ctrl/Shift from Alt+Tab or DevTools)
+    // when the window loses focus so keyup-less holds cannot stick.
+    world.localKeyState.clearAllKeys();
   }.toJS;
 }
 

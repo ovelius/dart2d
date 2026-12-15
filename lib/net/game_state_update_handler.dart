@@ -171,6 +171,9 @@ class GameStateUpdateHandler {
         newGameState.actingCommanderId.isNotEmpty &&
         newGameState.actingCommanderId != _network.peer.id) {
       final String remoteCommanderId = newGameState.actingCommanderId;
+      if (_network.departedEndedMatchPeerIds.contains(remoteCommanderId)) {
+        return;
+      }
       if (commanderIdOutranks(remoteCommanderId, _network.peer.id!)) {
         _network.demoteSplitCommanderTo(remoteCommanderId, newGameState);
         return;

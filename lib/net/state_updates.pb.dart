@@ -1,6 +1,6 @@
 //
 //  Generated code. Do not modify.
-//  source: dart2d/lib/net/state_updates.proto
+//  source: state_updates.proto
 //
 // @dart = 2.12
 
@@ -129,7 +129,7 @@ enum StateUpdate_Update {
   ackedDataReceipts, 
   ping, 
   pong, 
-  otherPlayerWorldSelect, 
+  playerUiAction, 
   transferCommand, 
   byteWorldDestruction, 
   byteWorldDraw, 
@@ -143,7 +143,7 @@ enum StateUpdate_Update {
   commanderSwitchFromClosedConnection, 
   suggestSelfCommander, 
   goodbye, 
-  leaveEndedMatch,
+  leaveEndedMatch, 
   notSet
 }
 
@@ -160,7 +160,7 @@ class StateUpdate extends $pb.GeneratedMessage {
     $core.int? ackedDataReceipts,
     $fixnum.Int64? ping,
     $fixnum.Int64? pong,
-    OtherPlayerWorldSelect? otherPlayerWorldSelect,
+    PlayerUiAction? playerUiAction,
     $core.bool? transferCommand,
     ByteWorldDestruction? byteWorldDestruction,
     ByteWorldDraw? byteWorldDraw,
@@ -210,8 +210,8 @@ class StateUpdate extends $pb.GeneratedMessage {
     if (pong != null) {
       $result.pong = pong;
     }
-    if (otherPlayerWorldSelect != null) {
-      $result.otherPlayerWorldSelect = otherPlayerWorldSelect;
+    if (playerUiAction != null) {
+      $result.playerUiAction = playerUiAction;
     }
     if (transferCommand != null) {
       $result.transferCommand = transferCommand;
@@ -272,7 +272,7 @@ class StateUpdate extends $pb.GeneratedMessage {
     10 : StateUpdate_Update.ackedDataReceipts,
     11 : StateUpdate_Update.ping,
     12 : StateUpdate_Update.pong,
-    13 : StateUpdate_Update.otherPlayerWorldSelect,
+    13 : StateUpdate_Update.playerUiAction,
     14 : StateUpdate_Update.transferCommand,
     15 : StateUpdate_Update.byteWorldDestruction,
     16 : StateUpdate_Update.byteWorldDraw,
@@ -302,7 +302,7 @@ class StateUpdate extends $pb.GeneratedMessage {
     ..a<$core.int>(10, _omitFieldNames ? '' : 'ackedDataReceipts', $pb.PbFieldType.O3)
     ..aInt64(11, _omitFieldNames ? '' : 'ping')
     ..aInt64(12, _omitFieldNames ? '' : 'pong')
-    ..aOM<OtherPlayerWorldSelect>(13, _omitFieldNames ? '' : 'otherPlayerWorldSelect', subBuilder: OtherPlayerWorldSelect.create)
+    ..aOM<PlayerUiAction>(13, _omitFieldNames ? '' : 'playerUiAction', subBuilder: PlayerUiAction.create)
     ..aOB(14, _omitFieldNames ? '' : 'transferCommand')
     ..aOM<ByteWorldDestruction>(15, _omitFieldNames ? '' : 'byteWorldDestruction', subBuilder: ByteWorldDestruction.create)
     ..aOM<ByteWorldDraw>(16, _omitFieldNames ? '' : 'byteWorldDraw', subBuilder: ByteWorldDraw.create)
@@ -463,15 +463,15 @@ class StateUpdate extends $pb.GeneratedMessage {
 
   /// In game selection mode.
   @$pb.TagNumber(13)
-  OtherPlayerWorldSelect get otherPlayerWorldSelect => $_getN(11);
+  PlayerUiAction get playerUiAction => $_getN(11);
   @$pb.TagNumber(13)
-  set otherPlayerWorldSelect(OtherPlayerWorldSelect v) { setField(13, v); }
+  set playerUiAction(PlayerUiAction v) { setField(13, v); }
   @$pb.TagNumber(13)
-  $core.bool hasOtherPlayerWorldSelect() => $_has(11);
+  $core.bool hasPlayerUiAction() => $_has(11);
   @$pb.TagNumber(13)
-  void clearOtherPlayerWorldSelect() => clearField(13);
+  void clearPlayerUiAction() => clearField(13);
   @$pb.TagNumber(13)
-  OtherPlayerWorldSelect ensureOtherPlayerWorldSelect() => $_ensure(11);
+  PlayerUiAction ensurePlayerUiAction() => $_ensure(11);
 
   /// Other side tells us to become game commander.
   @$pb.TagNumber(14)
@@ -613,6 +613,7 @@ class StateUpdate extends $pb.GeneratedMessage {
   @$pb.TagNumber(26)
   void clearGoodbye() => clearField(26);
 
+  /// Player clicked Continue on the win screen and returned to player select.
   @$pb.TagNumber(27)
   $core.bool get leaveEndedMatch => $_getBF(25);
   @$pb.TagNumber(27)
@@ -1234,10 +1235,12 @@ class ByteWorldDraw extends $pb.GeneratedMessage {
   void clearColor() => clearField(3);
 }
 
-class OtherPlayerWorldSelect extends $pb.GeneratedMessage {
-  factory OtherPlayerWorldSelect({
+class PlayerUiAction extends $pb.GeneratedMessage {
+  factory PlayerUiAction({
     $core.String? name,
     $core.int? worldSelectedIndex,
+    PlayerUiAction_UiAction? action,
+    $core.String? connectionId,
   }) {
     final $result = create();
     if (name != null) {
@@ -1246,15 +1249,23 @@ class OtherPlayerWorldSelect extends $pb.GeneratedMessage {
     if (worldSelectedIndex != null) {
       $result.worldSelectedIndex = worldSelectedIndex;
     }
+    if (action != null) {
+      $result.action = action;
+    }
+    if (connectionId != null) {
+      $result.connectionId = connectionId;
+    }
     return $result;
   }
-  OtherPlayerWorldSelect._() : super();
-  factory OtherPlayerWorldSelect.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory OtherPlayerWorldSelect.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+  PlayerUiAction._() : super();
+  factory PlayerUiAction.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory PlayerUiAction.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'OtherPlayerWorldSelect', package: const $pb.PackageName(_omitMessageNames ? '' : 'dart2d_proto'), createEmptyInstance: create)
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'PlayerUiAction', package: const $pb.PackageName(_omitMessageNames ? '' : 'dart2d_proto'), createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'name')
     ..a<$core.int>(2, _omitFieldNames ? '' : 'worldSelectedIndex', $pb.PbFieldType.O3)
+    ..e<PlayerUiAction_UiAction>(3, _omitFieldNames ? '' : 'action', $pb.PbFieldType.OE, defaultOrMaker: PlayerUiAction_UiAction.WORLD_SELECT, valueOf: PlayerUiAction_UiAction.valueOf, enumValues: PlayerUiAction_UiAction.values)
+    ..aOS(4, _omitFieldNames ? '' : 'connectionId')
     ..hasRequiredFields = false
   ;
 
@@ -1262,22 +1273,22 @@ class OtherPlayerWorldSelect extends $pb.GeneratedMessage {
   'Using this can add significant overhead to your binary. '
   'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
   'Will be removed in next major version')
-  OtherPlayerWorldSelect clone() => OtherPlayerWorldSelect()..mergeFromMessage(this);
+  PlayerUiAction clone() => PlayerUiAction()..mergeFromMessage(this);
   @$core.Deprecated(
   'Using this can add significant overhead to your binary. '
   'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
   'Will be removed in next major version')
-  OtherPlayerWorldSelect copyWith(void Function(OtherPlayerWorldSelect) updates) => super.copyWith((message) => updates(message as OtherPlayerWorldSelect)) as OtherPlayerWorldSelect;
+  PlayerUiAction copyWith(void Function(PlayerUiAction) updates) => super.copyWith((message) => updates(message as PlayerUiAction)) as PlayerUiAction;
 
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  static OtherPlayerWorldSelect create() => OtherPlayerWorldSelect._();
-  OtherPlayerWorldSelect createEmptyInstance() => create();
-  static $pb.PbList<OtherPlayerWorldSelect> createRepeated() => $pb.PbList<OtherPlayerWorldSelect>();
+  static PlayerUiAction create() => PlayerUiAction._();
+  PlayerUiAction createEmptyInstance() => create();
+  static $pb.PbList<PlayerUiAction> createRepeated() => $pb.PbList<PlayerUiAction>();
   @$core.pragma('dart2js:noInline')
-  static OtherPlayerWorldSelect getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<OtherPlayerWorldSelect>(create);
-  static OtherPlayerWorldSelect? _defaultInstance;
+  static PlayerUiAction getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PlayerUiAction>(create);
+  static PlayerUiAction? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.String get name => $_getSZ(0);
@@ -1296,6 +1307,24 @@ class OtherPlayerWorldSelect extends $pb.GeneratedMessage {
   $core.bool hasWorldSelectedIndex() => $_has(1);
   @$pb.TagNumber(2)
   void clearWorldSelectedIndex() => clearField(2);
+
+  @$pb.TagNumber(3)
+  PlayerUiAction_UiAction get action => $_getN(2);
+  @$pb.TagNumber(3)
+  set action(PlayerUiAction_UiAction v) { setField(3, v); }
+  @$pb.TagNumber(3)
+  $core.bool hasAction() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAction() => clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get connectionId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set connectionId($core.String v) { $_setString(3, v); }
+  @$pb.TagNumber(4)
+  $core.bool hasConnectionId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearConnectionId() => clearField(4);
 }
 
 class CommanderGameReply extends $pb.GeneratedMessage {
@@ -2207,6 +2236,7 @@ class ParticleEffects extends $pb.GeneratedMessage {
   Vec2Proto ensureFollowOffset() => $_ensure(9);
 }
 
+/// Per-peer connection health snapshot reported in ClientStatusData and GameState.
 class ConnectionInfoProto extends $pb.GeneratedMessage {
   factory ConnectionInfoProto({
     $core.String? id,
@@ -2257,6 +2287,7 @@ class ConnectionInfoProto extends $pb.GeneratedMessage {
   static ConnectionInfoProto getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ConnectionInfoProto>(create);
   static ConnectionInfoProto? _defaultInstance;
 
+  /// Remote peer's connection/Signaling ID.
   @$pb.TagNumber(1)
   $core.String get id => $_getSZ(0);
   @$pb.TagNumber(1)
@@ -2266,6 +2297,7 @@ class ConnectionInfoProto extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearId() => clearField(1);
 
+  /// Measured round-trip ping latency to this peer in milliseconds.
   @$pb.TagNumber(2)
   $core.int get latencyMillis => $_getIZ(1);
   @$pb.TagNumber(2)
@@ -2275,6 +2307,8 @@ class ConnectionInfoProto extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearLatencyMillis() => clearField(2);
 
+  /// Estimated lag behind this peer in milliseconds, computed from unacknowledged
+  /// frames: ((currentFrame - lastDeliveredFrame) * 1000 / currentFrameRate).
   @$pb.TagNumber(3)
   $core.int get frameLagMillis => $_getIZ(2);
   @$pb.TagNumber(3)

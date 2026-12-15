@@ -148,15 +148,27 @@ class WormWorld extends World {
         (playerSprite?.weaponState?.changeTime ?? 0.0) > 0.0 &&
         (playerSprite?.drawWeaponHelpers() ?? false);
     this.mobileControls.listenForTouch((int x, int y) {
-      if (_winScreenActive &&
-          winContinueButtonRect(_width, _height)
-              .containsPoint(Point<double>(x.toDouble(), y.toDouble()))) {
-        continueFromWinScreen();
+      if (_winScreenActive) {
+        final Point<double> pt = Point<double>(x.toDouble(), y.toDouble());
+        final bool showRematch =
+            _network.getGameState().playerInfoList().length >= 2;
+        if (winContinueButtonRect(_width, _height, showRematch: showRematch)
+            .containsPoint(pt)) {
+          continueFromWinScreen();
+        } else if (showRematch &&
+            winRematchButtonRect(_width, _height).containsPoint(pt)) {
+          requestRematchFromWinScreen();
+        }
       }
     });
     this._packetListenerBindings.bindHandler(StateUpdate_Update.userMessage,
         (ConnectionWrapper connection, StateUpdate stateUpdate) {
       _handleRemoteUserMessage(connection.id, stateUpdate.userMessage);
+    });
+    this._packetListenerBindings.bindHandler(
+        StateUpdate_Update.playerUiAction,
+        (ConnectionWrapper connection, StateUpdate stateUpdate) {
+      _handleRemoteUiAction(connection.id, stateUpdate.playerUiAction);
     });
     this._network.world = this;
     this._chunkHelper = chunkHelper;
@@ -234,6 +246,28 @@ class WormWorld extends World {
       }
     }
     return null;
+  }
+
+  void _handleRemoteUiAction(
+      String connectionId, PlayerUiAction uiAction) {
+    switch (uiAction.action) {
+      case PlayerUiAction_UiAction.WORLD_SELECT:
+        return;
+      case PlayerUiAction_UiAction.REMATCH_VOTE:
+        final String voterId = uiAction.connectionId.isNotEmpty
+            ? uiAction.connectionId
+            : connectionId;
+        if (voterId.isNotEmpty && _rematchVoterIds.add(voterId)) {
+          checkAllRematchVotes();
+        }
+        return;
+      case PlayerUiAction_UiAction.REMATCH_START:
+        if (_winScreenActive) {
+          hudMessages.display(REMATCH_START_MESSAGE);
+          restartSameLevelForRematch();
+        }
+        return;
+    }
   }
 
   void _handleRemoteUserMessage(String connectionId, String message) {
@@ -470,29 +504,34 @@ class WormWorld extends World {
   bool loaderCompleted() => loader.completed();
 
   static const double AUTOBOT_WIN_CONTINUE_DELAY_SECONDS = 1.5;
+  static const String REMATCH_VOTE_SUFFIX = " wants a rematch!";
+  static const String REMATCH_START_MESSAGE = "Rematch starting!";
+  static const double REMATCH_SYNC_INTERVAL_SECONDS = 0.5;
   bool _winScreenActive = false;
   double _autobotWinElapsedSeconds = 0.0;
-  bool get winScreenActive => _winScreenActive;
-  bool get _isAutobot =>
-      _configParams.getString(ConfigParam.BOT_ENABLED).isNotEmpty &&
-      _configParams.getBool(ConfigParam.AUTOBOT);
+  double _rematchSyncCooldown = 0.0;
+  final Set<String> _rematchVoterIds = <String>{};
 
-  /// Tears down match state and returns to player select when the user taps
-  /// the Continue button on the win screen.
-  void continueFromWinScreen() {
-    if (!_winScreenActive) {
-      return;
+  bool get winScreenActive => _winScreenActive;
+  Set<String> get rematchVoterIds => Set.unmodifiable(_rematchVoterIds);
+  bool get localPlayerVotedRematch {
+    final String id = _localPlayerConnectionId();
+    return id.isNotEmpty && _rematchVoterIds.contains(id);
+  }
+
+  String _localPlayerConnectionId() {
+    final String? peerId = _network.peer.id;
+    if (peerId != null && peerId.isNotEmpty) {
+      return peerId;
     }
+    return playerSprite?.info.connectionId ?? "";
+  }
+
+  void _resetMatchAndGuardianState() {
     _winScreenActive = false;
     _autobotWinElapsedSeconds = 0.0;
-    for (ConnectionWrapper connection
-        in network().safeActiveConnections().values) {
-      connection.sendSingleUpdate(StateUpdate()..leaveEndedMatch = true);
-    }
-    network().peer.clearClosedConnections();
-    spriteIndex.clear();
-    playerSprite = null;
-    byteWorld.reset();
+    _rematchSyncCooldown = 0.0;
+    _rematchVoterIds.clear();
     _powerupManager.reset();
     _deathScoreReporter.reset();
     deathClipRecorder.resetForNewMatch();
@@ -506,6 +545,143 @@ class WormWorld extends World {
     _volcanoTRexBounds = null;
     _candyCakeSpawned = false;
     _candyDentistSignBounds = null;
+  }
+
+  void _sendRematchUiAction(
+    PlayerUiAction_UiAction action, {
+    required String voterId,
+    String voterName = "",
+  }) {
+    final PlayerUiAction payload = PlayerUiAction()
+      ..action = action
+      ..connectionId = voterId;
+    if (voterName.isNotEmpty) {
+      payload.name = voterName;
+    }
+    final StateUpdate update = StateUpdate()
+      ..dataReceipt = ("${action.name}_$voterId").hashCode
+      ..playerUiAction = payload;
+    _network.peer.sendDataWithKeyFramesToAll(
+      GameStateUpdates()..stateUpdate.add(update),
+    );
+  }
+
+  /// Records the local player's rematch vote on the win screen and notifies peers.
+  void requestRematchFromWinScreen() {
+    if (!_winScreenActive ||
+        _network.getGameState().playerInfoList().length < 2) {
+      return;
+    }
+    final String myId = _localPlayerConnectionId();
+    if (myId.isEmpty || _rematchVoterIds.contains(myId)) {
+      return;
+    }
+    _rematchVoterIds.add(myId);
+    final String myName = playerSprite?.info.name ??
+        _network.getGameState().playerInfoByConnectionId(myId)?.name ??
+        "Player";
+    final String msg = "$myName$REMATCH_VOTE_SUFFIX";
+    hudMessages.display(msg);
+    _network.sendMessage(msg);
+    _sendRematchUiAction(
+      PlayerUiAction_UiAction.REMATCH_VOTE,
+      voterId: myId,
+      voterName: myName,
+    );
+    _rematchSyncCooldown = REMATCH_SYNC_INTERVAL_SECONDS;
+    checkAllRematchVotes();
+  }
+
+  /// Starts a rematch on the same level once every remaining player has voted.
+  void checkAllRematchVotes() {
+    if (!_winScreenActive || !_network.isCommander()) {
+      return;
+    }
+    final List<PlayerInfoProto> players =
+        _network.getGameState().playerInfoList();
+    if (players.length >= 2 &&
+        players.every((p) => _rematchVoterIds.contains(p.connectionId))) {
+      _sendRematchUiAction(
+        PlayerUiAction_UiAction.REMATCH_START,
+        voterId: _localPlayerConnectionId(),
+      );
+      hudMessages.display(REMATCH_START_MESSAGE);
+      restartSameLevelForRematch();
+    }
+  }
+
+  /// Resets terrain, scores, sprites, and winner state to replay the same map.
+  void restartSameLevelForRematch() {
+    _resetMatchAndGuardianState();
+    final GameState gs = _network.getGameState();
+    final String mapName = gs.gameStateProto.mapName;
+    final GeneratedWorldResult? generated =
+        WorldGenerator.generateFromMapKey(mapName);
+    final HTMLImageElement? worldImage =
+        mapName.isNotEmpty && _imageIndex.imageNameIsLoaded(mapName)
+            ? _imageIndex.getImageByName(mapName)
+            : (_imageIndex.imageIsLoaded(ImageIndex.WORLD_IMAGE_INDEX)
+                ? _imageIndex.getImageById(ImageIndex.WORLD_IMAGE_INDEX)
+                : null);
+    if (worldImage != null) {
+      byteWorld.setWorldImage(
+        worldImage,
+        bedrockCanvas: generated?.bedrockCanvas,
+        fromPngSnapshot: false,
+      );
+    }
+
+    for (final int id in spriteIndex.spriteIds()) {
+      final Sprite? s = spriteIndex[id];
+      if (s == null) {
+        continue;
+      }
+      if (s is LocalPlayerSprite) {
+        s.info.deaths = 0;
+        s.info.score = 0;
+        s.clearKiller();
+        s.spawnIn = 0.0;
+        s.velocity = Vec2.ZERO;
+        s.health = LocalPlayerSprite.MAX_HEALTH;
+        s.collision = true;
+        s.info.inGame = true;
+        s.joinScoreScreenRemaining = 0.0;
+        if (identical(s, playerSprite)) {
+          s.position = findPlayerSpawnPoint(this, s.size, s.info);
+        }
+      } else {
+        s.remove = true;
+      }
+    }
+
+    gs.gameStateProto.winnerPlayerId = "";
+    for (final PlayerInfoProto pInfo in gs.gameStateProto.playerInfo) {
+      pInfo.deaths = 0;
+      pInfo.score = 0;
+    }
+    if (_network.isCommander()) {
+      gs.markAsUrgent();
+    }
+  }
+  bool get _isAutobot =>
+      _configParams.getString(ConfigParam.BOT_ENABLED).isNotEmpty &&
+      _configParams.getBool(ConfigParam.AUTOBOT);
+
+  /// Tears down match state and returns to player select when the user taps
+  /// the Continue button on the win screen.
+  void continueFromWinScreen() {
+    if (!_winScreenActive) {
+      return;
+    }
+    _resetMatchAndGuardianState();
+    for (ConnectionWrapper connection
+        in network().safeActiveConnections().values) {
+      connection.sendSingleUpdate(StateUpdate()..leaveEndedMatch = true);
+    }
+    network().peer.clearClosedConnections();
+    spriteIndex.clear();
+    playerSprite = null;
+    byteWorld.reset();
     network().getGameState().reset();
     network().resetGameConnections();
     _imageIndex.clearImageLoader(ImageIndex.WORLD_IMAGE_INDEX);
@@ -527,12 +703,28 @@ class WormWorld extends World {
     // Only hijack the screen if a winner exists and we are actively playing or joining
     // (avoid pulling idle lobby peers in WAITING_FOR_NAME/PLAYER_SELECT into a win screen).
     if (!network().getGameState().hasWinner() || !inActiveOrJoiningFlow) {
+      if (_winScreenActive &&
+          !_network.isCommander() &&
+          inActiveOrJoiningFlow &&
+          !network().getGameState().hasWinner()) {
+        restartSameLevelForRematch();
+      }
       _winScreenActive = false;
       _autobotWinElapsedSeconds = 0.0;
       return false;
     }
 
     _winScreenActive = true;
+    if (localPlayerVotedRematch) {
+      _rematchSyncCooldown -= duration;
+      if (_rematchSyncCooldown <= 0.0) {
+        _rematchSyncCooldown = REMATCH_SYNC_INTERVAL_SECONDS;
+        _sendRematchUiAction(
+          PlayerUiAction_UiAction.REMATCH_VOTE,
+          voterId: _localPlayerConnectionId(),
+        );
+      }
+    }
     drawWinView(
         _canvas,
         this,
@@ -1037,6 +1229,7 @@ class WormWorld extends World {
           s.weaponState?.cancelMysteryRoulette();
         }
       }
+      _network.getGameState().markAsUrgent();
       _gaReporter.reportEvent("game_over");
     }
   }
