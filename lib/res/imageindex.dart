@@ -458,8 +458,8 @@ class ImageIndex implements NetworkResourceStore {
   }
 
   bool imageNameIsLoaded(String name) {
-    int id = imageByName[name]!;
-    return imageIsLoaded(id);
+    final int? id = imageByName[name];
+    return id != null && imageIsLoaded(id);
   }
 
   static const String CACHE_KEY_PREFIX = 'img';

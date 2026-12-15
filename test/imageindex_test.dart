@@ -373,6 +373,17 @@ void main() {
       expect(quotaStorage['imglion88.png'], isNull);
       expect(quotaStorage['timglion88.png'], isNull);
     });
+
+    test('imageNameIsLoaded returns false without throwing for unknown map names', () {
+      final ImageIndex index = ImageIndex(
+        ConfigParams({}),
+        TestLocalStorage(),
+        fakeCanvasFactory,
+        fakeImageFactory,
+      );
+      expect(index.imageNameIsLoaded('gen:lunar:12345'), isFalse);
+      expect(index.imageNameIsLoaded(''), isFalse);
+    });
   });
 }
 
