@@ -5,10 +5,11 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _i18;
 import 'dart:math' as _i7;
-import 'dart:typed_data' as _i19;
+import 'dart:typed_data' as _i20;
 
 import 'package:dart2d/bindings/annotations.dart' as _i3;
 import 'package:dart2d/net/connection.dart' as _i9;
+import 'package:dart2d/net/game_discovery.dart' as _i19;
 import 'package:dart2d/net/helpers.dart' as _i11;
 import 'package:dart2d/net/negotiator.dart' as _i15;
 import 'package:dart2d/net/net.dart' as _i13;
@@ -16,10 +17,10 @@ import 'package:dart2d/net/peer.dart' as _i6;
 import 'package:dart2d/net/state_updates.pb.dart' as _i12;
 import 'package:dart2d/phys/vec2.dart' as _i8;
 import 'package:dart2d/res/imageindex.dart' as _i14;
-import 'package:dart2d/res/sounds.dart' as _i20;
+import 'package:dart2d/res/sounds.dart' as _i21;
 import 'package:dart2d/sprites/sprites.dart' as _i10;
 import 'package:dart2d/util/util.dart' as _i5;
-import 'package:dart2d/weapons/weapon_state.dart' as _i21;
+import 'package:dart2d/weapons/weapon_state.dart' as _i22;
 import 'package:dart2d/worlds/worlds.dart' as _i4;
 import 'package:logging/logging.dart' as _i2;
 import 'package:mockito/mockito.dart' as _i1;
@@ -852,6 +853,21 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
           as Set<String>);
 
   @override
+  _i3.ConnectionFactory get connectionFactory =>
+      (super.noSuchMethod(
+            Invocation.getter(#connectionFactory),
+            returnValue: _FakeConnectionFactory_5(
+              this,
+              Invocation.getter(#connectionFactory),
+            ),
+            returnValueForMissingStub: _FakeConnectionFactory_5(
+              this,
+              Invocation.getter(#connectionFactory),
+            ),
+          )
+          as _i3.ConnectionFactory);
+
+  @override
   String get targetGameUuid =>
       (super.noSuchMethod(
             Invocation.getter(#targetGameUuid),
@@ -867,32 +883,16 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
           as String);
 
   @override
-  set targetGameUuid(String? _targetGameUuid) => super.noSuchMethod(
-    Invocation.setter(#targetGameUuid, _targetGameUuid),
+  set targetGameUuid(String? value) => super.noSuchMethod(
+    Invocation.setter(#targetGameUuid, value),
     returnValueForMissingStub: null,
   );
 
   @override
-  set onGameHashChanged(void Function(String)? _onGameHashChanged) =>
-      super.noSuchMethod(
-        Invocation.setter(#onGameHashChanged, _onGameHashChanged),
-        returnValueForMissingStub: null,
-      );
-
-  @override
-  _i3.ConnectionFactory get connectionFactory =>
-      (super.noSuchMethod(
-            Invocation.getter(#connectionFactory),
-            returnValue: _FakeConnectionFactory_5(
-              this,
-              Invocation.getter(#connectionFactory),
-            ),
-            returnValueForMissingStub: _FakeConnectionFactory_5(
-              this,
-              Invocation.getter(#connectionFactory),
-            ),
-          )
-          as _i3.ConnectionFactory);
+  set onGameHashChanged(void Function(String)? value) => super.noSuchMethod(
+    Invocation.setter(#onGameHashChanged, value),
+    returnValueForMissingStub: null,
+  );
 
   @override
   double getCurrentFps() =>
@@ -1167,13 +1167,13 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
   );
 
   @override
-  List<_i13.DiscoveredGame> joinableGames() =>
+  List<_i19.DiscoveredGame> joinableGames() =>
       (super.noSuchMethod(
             Invocation.method(#joinableGames, []),
-            returnValue: <_i13.DiscoveredGame>[],
-            returnValueForMissingStub: <_i13.DiscoveredGame>[],
+            returnValue: <_i19.DiscoveredGame>[],
+            returnValueForMissingStub: <_i19.DiscoveredGame>[],
           )
-          as List<_i13.DiscoveredGame>);
+          as List<_i19.DiscoveredGame>);
 
   @override
   bool selectJoinableGame(
@@ -1740,34 +1740,34 @@ class MockByteWorld extends _i1.Mock implements _i4.ByteWorld {
           as double);
 
   @override
-  _i19.Uint8ClampedList getImageData(_i8.Vec2? pos, _i8.Vec2? size) =>
+  _i20.Uint8ClampedList getImageData(_i8.Vec2? pos, _i8.Vec2? size) =>
       (super.noSuchMethod(
             Invocation.method(#getImageData, [pos, size]),
-            returnValue: _i17.dummyValue<_i19.Uint8ClampedList>(
+            returnValue: _i17.dummyValue<_i20.Uint8ClampedList>(
               this,
               Invocation.method(#getImageData, [pos, size]),
             ),
-            returnValueForMissingStub: _i17.dummyValue<_i19.Uint8ClampedList>(
+            returnValueForMissingStub: _i17.dummyValue<_i20.Uint8ClampedList>(
               this,
               Invocation.method(#getImageData, [pos, size]),
             ),
           )
-          as _i19.Uint8ClampedList);
+          as _i20.Uint8ClampedList);
 
   @override
-  _i19.Uint8ClampedList getImageDataFor(int? x, int? y, int? w, int? h) =>
+  _i20.Uint8ClampedList getImageDataFor(int? x, int? y, int? w, int? h) =>
       (super.noSuchMethod(
             Invocation.method(#getImageDataFor, [x, y, w, h]),
-            returnValue: _i17.dummyValue<_i19.Uint8ClampedList>(
+            returnValue: _i17.dummyValue<_i20.Uint8ClampedList>(
               this,
               Invocation.method(#getImageDataFor, [x, y, w, h]),
             ),
-            returnValueForMissingStub: _i17.dummyValue<_i19.Uint8ClampedList>(
+            returnValueForMissingStub: _i17.dummyValue<_i20.Uint8ClampedList>(
               this,
               Invocation.method(#getImageDataFor, [x, y, w, h]),
             ),
           )
-          as _i19.Uint8ClampedList);
+          as _i20.Uint8ClampedList);
 
   @override
   bool matchesCpuTerrainRgb(
@@ -2783,7 +2783,7 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
 
   @override
   void playSound(
-    _i20.Sound? sound, {
+    _i21.Sound? sound, {
     double? volume = 1.0,
     bool? multiPlay = false,
     String? playId = null,
@@ -2799,7 +2799,7 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   @override
   void playSoundAtSprite(
     _i10.Sprite? sprite,
-    _i20.Sound? sound, {
+    _i21.Sound? sound, {
     dynamic multiPlay = false,
     dynamic playSpriteId = false,
   }) => super.noSuchMethod(
@@ -2823,7 +2823,7 @@ class MockWormWorld extends _i1.Mock implements _i4.WormWorld {
   @override
   void playSoundAtPosition(
     _i8.Vec2? location,
-    _i20.Sound? sound, {
+    _i21.Sound? sound, {
     bool? multiPlay = false,
     String? playId = null,
   }) => super.noSuchMethod(
@@ -4853,7 +4853,7 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   );
 
   @override
-  set weaponState(_i21.WeaponState? _weaponState) => super.noSuchMethod(
+  set weaponState(_i22.WeaponState? _weaponState) => super.noSuchMethod(
     Invocation.setter(#weaponState, _weaponState),
     returnValueForMissingStub: null,
   );
@@ -5282,7 +5282,7 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   );
 
   @override
-  set spawn_sound(_i20.Sound? _spawn_sound) => super.noSuchMethod(
+  set spawn_sound(_i21.Sound? _spawn_sound) => super.noSuchMethod(
     Invocation.setter(#spawn_sound, _spawn_sound),
     returnValueForMissingStub: null,
   );

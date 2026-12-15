@@ -331,6 +331,14 @@ void main() {
       stateA.onKeyUp(KeyCodeDart.SPACE);
       stateB.onKeyUp(KeyCodeDart.SPACE);
 
+      // Ensure both peers in WORLD_SELECT agree on the same map vote (2/2).
+      loaderA.playerWorldSelector.setSelectedMapIndexForTest(0);
+      loaderB.playerWorldSelector.setSelectedMapIndexForTest(0);
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT);
+        worldB.frameDraw(KEY_FRAME_DEFAULT);
+      }
+
       stateA.onKeyDown(KeyCodeDart.SPACE);
       worldA.frameDraw(KEY_FRAME_DEFAULT);
 

@@ -12,23 +12,14 @@ import 'package:logging/logging.dart' show Logger;
 import 'package:web/web.dart' as web;
 
 import 'helpers.dart';
+import 'game_discovery.dart';
 import 'game_state_update_handler.dart';
+import 'network_fps_governor.dart';
+
+export 'game_discovery.dart' show DiscoveredGame;
 
 // Network has 2 keyframes per second.
 const KEY_FRAME_DEFAULT = 1.0 / 2;
-
-/// Snapshot of an active game discovered from a connected commander in the lobby.
-class DiscoveredGame {
-  final String commanderId;
-  final GameStateProto gameState;
-  final ConnectionWrapper connection;
-
-  const DiscoveredGame({
-    required this.commanderId,
-    required this.gameState,
-    required this.connection,
-  });
-}
 
 @Singleton(scope: 'world')
 class Network {
@@ -47,17 +38,12 @@ class Network {
   double getCurrentFps() => _drawFps.fps();
   // Threshold (half server rate) and hold duration for backgrounded-timer commander handoff.
   static const double LOW_TIMER_FPS_THRESHOLD =
-      TARGET_SERVER_FRAMES_PER_SECOND / 2;
-  static const double LOW_TIMER_TRANSFER_DURATION_SECONDS = 5.0;
+      NetworkFpsGovernor.LOW_TIMER_FPS_THRESHOLD;
+  static const double LOW_TIMER_TRANSFER_DURATION_SECONDS =
+      NetworkFpsGovernor.LOW_TIMER_TRANSFER_DURATION_SECONDS;
   static const double STABLE_COMMANDER_SERVER_DISCONNECT_SECONDS = 10.0;
-  // Rolling 0.5s wall-clock window to measure actual browser timer rate before delta clamping.
-  double _timerWindowSeconds = 0.0;
-  int _timerWindowFrames = 0;
-  double _timerFpsValue = 0.0;
-  double _slowTimerDurationSeconds = 0.0;
   String? _stableCommanderId;
   double _stableCommanderDurationSeconds = 0.0;
-  String _lastPublishedCommanderGameKey = "";
   double _signalingReconnectWaitSeconds = 0.0;
   static const double SIGNALING_RECONNECT_TIMEOUT_SECONDS = 5.0;
   String _lastObservedCommanderId = "";
@@ -65,9 +51,6 @@ class Network {
   // If we are client, this indicates that the commander
   // is unable to ack our data.
   int commanderFramesBehind = 0;
-  // How many times we trigger a frame while being very slow at doing so.
-  // We may choose to give up our commanding role if this happens too much.
-  int _slowCommandingFrames = 0;
   String? _pendingCommandTransfer = null;
   String? formerCommanderId;
   // Disables automatic command role transfer when the commander's FPS is low.
@@ -528,7 +511,7 @@ class Network {
 
   void resetGameConnections() {
     departedEndedMatchPeerIds.clear();
-    _discoveredGamesByCommander.clear();
+    clearDiscoveredGames();
     for (ConnectionWrapper connection in safeActiveConnections().values) {
       connection.resetHandshakeReceived();
       connection.resetInitialPingForCommanderSearch();
@@ -725,6 +708,9 @@ class Network {
 
   late final GameStateUpdateHandler _gameStateUpdateHandler =
       GameStateUpdateHandler(this);
+  late final GameDiscoveryAndUrlSync _gameDiscovery =
+      GameDiscoveryAndUrlSync(this);
+  late final NetworkFpsGovernor _fpsGovernor = NetworkFpsGovernor(this);
 
   bool isRejectedFullCommander(String commanderId) =>
       _rejectedFullCommanders.contains(commanderId);
@@ -796,120 +782,11 @@ class Network {
   }
 
   /// True when connected to an active, non-full game commander.
-  bool hasJoinableGame() {
-    final ConnectionWrapper? serverConn = getServerConnection();
-    if (serverConn == null || !serverConn.isActiveConnection()) {
-      return false;
-    }
-    // Once a winner is declared the match is over and cannot be joined.
-    if (gameState.hasWinner()) {
-      return false;
-    }
-    if (gameState.isAtMaxPlayers() &&
-        (peer.id == null || !gameState.isInGame(peer.id!))) {
-      return false;
-    }
-    return true;
-  }
+  bool hasJoinableGame() => _gameDiscovery.hasJoinableGame();
 
-  /**
-   * Try and find a connection to another peer with an active game.
-   * Returns true if we got one.
-   */
-  bool findActiveGameConnection() {
-    if (peer.id == null || !peer.hasReceivedActiveIds()) {
-      return false;
-    }
-    peer.setListenForNewPeers(peer.connectedToServer() && !isPartOfGame());
-    Map<String, ConnectionWrapper> connections = safeActiveConnections();
-    List<String> closeAbleNotServer = [];
-    // Active connection to the acting commander found; reject if the game is already full.
-    final String currentCommanderId = gameState.gameStateProto.actingCommanderId;
-    if (connections.containsKey(currentCommanderId)) {
-      if (gameState.isAtMaxPlayers() && !gameState.isInGame(peer.id!)) {
-        removeDiscoveredGame(currentCommanderId);
-        connections[currentCommanderId]!.close("Full game connection!");
-        final DiscoveredGame? best = _bestJoinableGame(joinableGames());
-        if (best != null &&
-            selectJoinableGame(best.commanderId, clearTargetFilter: false)) {
-          return true;
-        }
-        return false;
-      }
-      return true;
-    } else if (!safeLoaderCompleted()) {
-      if (currentCommanderId.isNotEmpty) {
-        removeDiscoveredGame(currentCommanderId);
-      }
-      final DiscoveredGame? best = _bestJoinableGame(joinableGames());
-      if (best != null &&
-          (targetGameUuid.isEmpty ||
-              best.gameState.gameUuid == targetGameUuid) &&
-          selectJoinableGame(best.commanderId, clearTargetFilter: false)) {
-        return true;
-      }
-    }
-    // Probe non-commander peers with pings so silent non-servers can be rotated out.
-    int activityMillis = new DateTime.now().millisecondsSinceEpoch - 3000;
-    for (ConnectionWrapper connection in List.of(connections.values)) {
-      if (connection.initialPongReceived()) {
-        closeAbleNotServer.add(connection.id);
-      }
-      if (!connection.initialPingSent()) {
-        connection.sendPing(true);
-      } else if (connection.lastReceiveActivityOlderThan(activityMillis) &&
-          connection.lastSendActivityOlderThan(activityMillis)) {
-        connection.sendPing();
-      }
-    }
-    // We examined all connections and found no server. Time to take action.
-    if (new Set.from(closeAbleNotServer).containsAll(connections.keys)) {
-      // Only drop non-server peers to free slots when there are unprobed peers
-      // left to try; otherwise keep existing lobby connections alive so peers
-      // still in WORLD_SELECT aren't blacklisted before starting a game.
-      if (peer.hasMaxAutoConnections() && peer.hasUnprobedPeers()) {
-        for (int i = 0; i < closeAbleNotServer.length; i++) {
-          // TODO close by some heuristic here?
-          if (i > 1) break;
-          ConnectionWrapper connection = connections[closeAbleNotServer[i]]!;
-          log.info("Closing connection $connection in search for game.");
-          connection.close("No game found");
-
-          // Remove right away, so autoConnectToPeers doesn't count this connection.
-          // TODO: Should we instead clean connections in autoConnectToPeers?
-          peer.removeClosedConnection(connection.id);
-
-          if (!peer.autoConnectToPeers()) {
-            // We didn't add any new peers. Bail.
-            log.warning(
-                "didn't find any commanders, and not able to connect to any more peers. Giving up.");
-            return true;
-          }
-        }
-      } else if (peer.noMoreConnectionsAvailable() &&
-          // Don't conclude "no game found" while a peer DataChannel is still
-          // opening; otherwise PLAYER_SELECT briefly flashes "CREATE NEW GAME".
-          !peer.connections.values
-              .any((c) => !c.isClosedConnection() && !c.isActiveConnection())) {
-        return true;
-      } else {
-        peer.autoConnectToPeers();
-      }
-    }
-    // Wait on in-flight handshakes before concluding no peers are reachable.
-    if (connections.isEmpty) {
-      final bool hasOpeningConnection = peer.connections.values
-          .any((c) => !c.isClosedConnection() && !c.isActiveConnection());
-      if (hasOpeningConnection) {
-        return false;
-      }
-      if (!peer.autoConnectToPeers()) {
-        // We didn't add any new peers. Bail.
-        return true;
-      }
-    }
-    return false;
-  }
+  /// Try and find a connection to another peer with an active game.
+  /// Returns true if we got one.
+  bool findActiveGameConnection() => _gameDiscovery.findActiveGameConnection();
 
   /**
    * Returns true if the network is in such a problematic state we should notify the user.
@@ -1005,28 +882,8 @@ class Network {
     }
   }
 
-  void _syncCommanderGameMetadata() {
-    if (!peer.connectedToServer() ||
-        gameState.hasWinner() ||
-        gameState.isAtMaxPlayers()) {
-      _clearCommanderGameMetadata();
-      return;
-    }
-    final String gameId = gameState.gameStateProto.gameUuid;
-    final String mapName = gameState.gameStateProto.mapName;
-    if (gameId.isEmpty) {
-      return;
-    }
-    final String key = "$gameId|$mapName|${GameState.PROTOCOL_VERSION}";
-    if (_lastPublishedCommanderGameKey != key) {
-      _lastPublishedCommanderGameKey = key;
-      peer.serverChannel.updateGameInfo(PeerGameInfo(
-        gameId: gameId,
-        mapName: mapName,
-        protocolVersion: GameState.PROTOCOL_VERSION,
-      ));
-    }
-  }
+  void _syncCommanderGameMetadata() =>
+      _gameDiscovery.syncCommanderGameMetadata();
 
   void _fallbackToSoloOnNetworkFailure() {
     _hudMessages.display("Network failure");
@@ -1040,12 +897,8 @@ class Network {
     }
   }
 
-  void _clearCommanderGameMetadata() {
-    if (_lastPublishedCommanderGameKey.isNotEmpty) {
-      _lastPublishedCommanderGameKey = "";
-      peer.serverChannel.updateGameInfo(null);
-    }
-  }
+  void _clearCommanderGameMetadata() =>
+      _gameDiscovery.clearCommanderGameMetadata();
 
   void sendMessage(String message, [String? dontSendTo]) {
     StateUpdate update = new StateUpdate()
@@ -1126,6 +979,20 @@ class Network {
   }
 
   void frame(double duration, List<int> removals) {
+    _syncCommanderObservation();
+    if (!hasReadyConnection()) {
+      commanderFramesBehind = 0;
+      return;
+    }
+    _monitorCommanderFps();
+    peer.tickConnections(duration, removals);
+    _broadcastClientStatusOnProblematicThreshold();
+    _tickClientCommanderRecovery(duration);
+    _updateSignalingServerConnection(duration);
+    _maybeTransferSlowCommander();
+  }
+
+  void _syncCommanderObservation() {
     final String currentCommanderId = gameState.gameStateProto.actingCommanderId;
     if (_lastObservedCommanderId.isNotEmpty &&
         currentCommanderId.isNotEmpty &&
@@ -1143,94 +1010,96 @@ class Network {
     } else {
       _clearCommanderGameMetadata();
     }
-    if (!hasReadyConnection()) {
-      commanderFramesBehind = 0;
+  }
+
+  void _monitorCommanderFps() {
+    if (!isCommander()) {
       return;
     }
-    if (isCommander()) {
-      if (_drawFps.fps() > 0.0 &&
-          _drawFps.fps() < (TARGET_SERVER_FRAMES_PER_SECOND / 2)) {
-        // We are running at a very low server framerate. Are we really suitable
-        // as commander?
-        log.fine(
-            "Commander ${peer.id} below FPS threshold! Is ${_drawFps.fps()}");
-        _slowCommandingFrames++;
-      } else {
-        _slowCommandingFrames = 0;
-      }
+    if (_drawFps.fps() > 0.0 &&
+        _drawFps.fps() < (TARGET_SERVER_FRAMES_PER_SECOND / 2)) {
+      log.fine(
+          "Commander ${peer.id} below FPS threshold! Is ${_drawFps.fps()}");
     }
-    peer.tickConnections(duration, removals);
-    _broadcastClientStatusOnProblematicThreshold();
+    _fpsGovernor.updateSlowCommandingFrames(_drawFps.fps());
+  }
 
-    if (!isCommander()) {
-      ConnectionWrapper? serverConnection = getServerConnection();
-      if (serverConnection != null) {
-        commanderFramesBehind = serverConnection.recipientFramesBehind();
-        final Map<String, ConnectionWrapper> active = safeActiveConnections();
-        final bool allConnectionsStalled = active.isNotEmpty &&
-            active.values
-                .every((ConnectionWrapper c) => c.isProblematicFramesBehind());
-        final bool commanderStalledForAllPeers =
-            allPeersReportCommanderLagging(serverConnection.id, active);
-        // Single-initiator ICE restart rule (clients only, never commander):
-        // Trigger against serverConnection once we are >= 2x lag (3.0s) AND
-        // either:
-        //   1) allConnectionsStalled: every link on this peer stalled (this
-        //      peer likely changed/lost its own network), or
-        //   2) commanderStalledForAllPeers: we still have healthy peers, and
-        //      every healthy peer also reports frameLagMillis >= 1500ms for the
-        //      commander via urgent ClientStatusData (commander changed network).
-        // If another peer still reaches the commander cleanly, skip ICE
-        // restart so that healthy peer can continue relaying.
-        if ((allConnectionsStalled || commanderStalledForAllPeers) &&
+  void _tickClientCommanderRecovery(double duration) {
+    if (isCommander()) {
+      return;
+    }
+    final ConnectionWrapper? serverConnection = getServerConnection();
+    if (serverConnection == null) {
+      return;
+    }
+    commanderFramesBehind = serverConnection.recipientFramesBehind();
+    final Map<String, ConnectionWrapper> active = safeActiveConnections();
+    final bool allConnectionsStalled = active.isNotEmpty &&
+        active.values
+            .every((ConnectionWrapper c) => c.isProblematicFramesBehind());
+    final bool commanderStalledForAllPeers =
+        allPeersReportCommanderLagging(serverConnection.id, active);
+    // Single-initiator ICE restart rule (clients only, never commander):
+    // Trigger against serverConnection once we are >= 2x lag (3.0s) AND
+    // either:
+    //   1) allConnectionsStalled: every link on this peer stalled (this
+    //      peer likely changed/lost its own network), or
+    //   2) commanderStalledForAllPeers: we still have healthy peers, and
+    //      every healthy peer also reports frameLagMillis >= 1500ms for the
+    //      commander via urgent ClientStatusData (commander changed network).
+    // If another peer still reaches the commander cleanly, skip ICE
+    // restart so that healthy peer can continue relaying.
+    final bool shouldAttemptRecovery =
+        (allConnectionsStalled || commanderStalledForAllPeers) &&
             serverConnection.isValidGameConnection() &&
             commanderFramesBehind >=
-                serverConnection.twoPeerIceRestartThreshold()) {
-          if (!peer.connectedToServer()) {
-            if (peer.getLastError() != null ||
-                _signalingReconnectWaitSeconds >=
-                    SIGNALING_RECONNECT_TIMEOUT_SECONDS) {
-              // Only fall back to solo "Network failure" if all connections
-              // stalled; if healthy peers remain, let commander time out and
-              // elect a new commander among surviving peers instead.
-              if (allConnectionsStalled) {
-                _fallbackToSoloOnNetworkFailure();
-              }
-            } else {
-              if (_signalingReconnectWaitSeconds == 0.0) {
-                peer.reconnect();
-              }
-              _signalingReconnectWaitSeconds += duration;
-              // Wait for signaling to reconnect before starting ICE restart so
-              // ICE_RESTART_OFFER isn't dropped while disconnected.
-              serverConnection.markSignalingActivity();
-            }
-          } else {
-            _signalingReconnectWaitSeconds = 0.0;
-            if (!serverConnection.twoPeerIceRestartAttempted) {
-              serverConnection.markTwoPeerIceRestartAttempted();
-              serverConnection.restartIceWithTurn();
-            }
-          }
-        } else {
-          _signalingReconnectWaitSeconds = 0.0;
+                serverConnection.twoPeerIceRestartThreshold();
+    if (!shouldAttemptRecovery) {
+      _signalingReconnectWaitSeconds = 0.0;
+      return;
+    }
+    if (!peer.connectedToServer()) {
+      if (peer.getLastError() != null ||
+          _signalingReconnectWaitSeconds >=
+              SIGNALING_RECONNECT_TIMEOUT_SECONDS) {
+        // Only fall back to solo "Network failure" if all connections
+        // stalled; if healthy peers remain, let commander time out and
+        // elect a new commander among surviving peers instead.
+        if (allConnectionsStalled) {
+          _fallbackToSoloOnNetworkFailure();
         }
+        return;
       }
+      if (_signalingReconnectWaitSeconds == 0.0) {
+        peer.reconnect();
+      }
+      _signalingReconnectWaitSeconds += duration;
+      // Wait for signaling to reconnect before starting ICE restart so
+      // ICE_RESTART_OFFER isn't dropped while disconnected.
+      serverConnection.markSignalingActivity();
+      return;
     }
-    _updateSignalingServerConnection(duration);
+    _signalingReconnectWaitSeconds = 0.0;
+    if (!serverConnection.twoPeerIceRestartAttempted) {
+      serverConnection.markTwoPeerIceRestartAttempted();
+      serverConnection.restartIceWithTurn();
+    }
+  }
 
+  void _maybeTransferSlowCommander() {
     // Transfer our commanding role if either render FPS or wall-clock timer rate is too low.
-    if (!disableCommandTransferHeuristicForTest &&
-        isCommander() &&
-        (isTooSlowForCommanding() || isTimerRateTooLowForCommanding())) {
-      final String reason = isTimerRateTooLowForCommanding()
-          ? "low timer framerate"
-          : "slow self framerate";
-      log.info(
-          "Self framerate is too low (frames=$_slowCommandingFrames, slowTimer=${_slowTimerDurationSeconds.toStringAsFixed(2)}s, timerFps=${_timerFpsValue.toStringAsFixed(2)}) attempting to transfer command role");
-      // Retries automatically on subsequent frames until a ready peer enters GameState.
-      transferCommander(reason);
+    if (disableCommandTransferHeuristicForTest ||
+        !isCommander() ||
+        (!isTooSlowForCommanding() && !isTimerRateTooLowForCommanding())) {
+      return;
     }
+    final String reason = isTimerRateTooLowForCommanding()
+        ? "low timer framerate"
+        : "slow self framerate";
+    log.info(
+        "Self framerate is too low (frames=${slowCommandingFrames()}, slowTimer=${slowTimerDurationSeconds().toStringAsFixed(2)}s, timerFps=${getTimerFps().toStringAsFixed(2)}) attempting to transfer command role");
+    // Retries automatically on subsequent frames until a ready peer enters GameState.
+    transferCommander(reason);
   }
 
   /**
@@ -1297,41 +1166,15 @@ class Network {
         other.sendSingleUpdate(StateUpdate()..gameState = handoffState);
       }
     }
-    _slowCommandingFrames = 0;
-    _slowTimerDurationSeconds = 0.0;
+    _fpsGovernor.resetSlowState();
     log.info("Attempting to transfer command rule due to $reason");
     _pendingCommandTransfer = connection.id;
   }
 
   /// Records an actual wall-clock timer step interval (before any gameplay
   /// delta clamping) so throttled background tabs are detected reliably.
-  void recordTimerStep(double elapsedSeconds) {
-    if (elapsedSeconds <= 0.0) {
-      return;
-    }
-    // Keep the rolling timer FPS fresh even while non-commander.
-    _timerWindowSeconds += elapsedSeconds;
-    _timerWindowFrames++;
-    if (_timerWindowSeconds >= 0.5) {
-      _timerFpsValue = _timerWindowFrames / _timerWindowSeconds;
-      _timerWindowSeconds = 0.0;
-      _timerWindowFrames = 0;
-    }
-    if (!isCommander()) {
-      _slowTimerDurationSeconds = 0.0;
-      return;
-    }
-    final bool stepIsSlow =
-        elapsedSeconds > (1.0 / LOW_TIMER_FPS_THRESHOLD);
-    final bool windowIsSlow =
-        _timerFpsValue > 0.0 && _timerFpsValue < LOW_TIMER_FPS_THRESHOLD;
-    // Accumulate only on slow ticks; hold steady during the 0.5s recovery window.
-    if (stepIsSlow) {
-      _slowTimerDurationSeconds += elapsedSeconds;
-    } else if (!windowIsSlow) {
-      _slowTimerDurationSeconds = 0.0;
-    }
-  }
+  void recordTimerStep(double elapsedSeconds) =>
+      _fpsGovernor.recordTimerStep(elapsedSeconds);
 
   String? pendingCommandTransfer() => _pendingCommandTransfer;
   void setPendingCommandTransferForTest(String pendingCommandTransfer) {
@@ -1342,188 +1185,50 @@ class Network {
     return gameState.gameStateProto.actingCommanderId == this.peer.id;
   }
 
-  String targetGameUuid = "";
-  String _lastSyncedGameHash = "";
-  final Map<String, GameStateProto> _discoveredGamesByCommander = {};
+  String get targetGameUuid => _gameDiscovery.targetGameUuid;
+  set targetGameUuid(String value) => _gameDiscovery.targetGameUuid = value;
 
-  void recordDiscoveredGame(String commanderId, GameStateProto proto) {
-    if (commanderId.isEmpty || proto.actingCommanderId != commanderId) {
-      return;
-    }
-    _discoveredGamesByCommander[commanderId] =
-        GameStateProto()..mergeFromMessage(proto);
-  }
+  void recordDiscoveredGame(String commanderId, GameStateProto proto) =>
+      _gameDiscovery.recordDiscoveredGame(commanderId, proto);
 
-  void removeDiscoveredGame(String commanderId) {
-    _discoveredGamesByCommander.remove(commanderId);
-  }
+  void removeDiscoveredGame(String commanderId) =>
+      _gameDiscovery.removeDiscoveredGame(commanderId);
 
-  void clearDiscoveredGames() {
-    _discoveredGamesByCommander.clear();
-  }
+  void clearDiscoveredGames() => _gameDiscovery.clearDiscoveredGames();
 
   /// Live list of joinable games whose commander connections are still active.
-  List<DiscoveredGame> joinableGames() {
-    final Map<String, ConnectionWrapper> active = safeActiveConnections();
-    final String? selfId = peer.id;
-    final List<DiscoveredGame> result = <DiscoveredGame>[];
-    final List<String> staleIds = <String>[];
-
-    final String currentCommanderId = gameState.gameStateProto.actingCommanderId;
-    if (currentCommanderId.isNotEmpty &&
-        currentCommanderId != selfId &&
-        !_discoveredGamesByCommander.containsKey(currentCommanderId) &&
-        active.containsKey(currentCommanderId)) {
-      _discoveredGamesByCommander[currentCommanderId] =
-          GameStateProto()..mergeFromMessage(gameState.gameStateProto);
-    }
-
-    _discoveredGamesByCommander.forEach((String commanderId, GameStateProto proto) {
-      final ConnectionWrapper? conn = active[commanderId];
-      if (conn == null || !conn.isActiveConnection() || conn.isClosedConnection()) {
-        staleIds.add(commanderId);
-        return;
-      }
-      final bool hasWinner = proto.winnerPlayerId.isNotEmpty;
-      final bool selfInGame =
-          selfId != null && GameState.updateContainsPlayerWithId(proto, selfId);
-      final bool isFull =
-          proto.playerInfo.length >= GameState.maxPlayers && !selfInGame;
-      if (hasWinner || isFull) {
-        staleIds.add(commanderId);
-        return;
-      }
-      result.add(DiscoveredGame(
-        commanderId: commanderId,
-        gameState: proto,
-        connection: conn,
-      ));
-    });
-
-    for (final String id in staleIds) {
-      _discoveredGamesByCommander.remove(id);
-    }
-
-    // Keep a stable order (alphabetical by commanderId) so games never flip-flop
-    // in the Active Games list as latency samples fluctuate.
-    result.sort((DiscoveredGame a, DiscoveredGame b) =>
-        a.commanderId.compareTo(b.commanderId));
-    return result;
-  }
-
-  DiscoveredGame? _bestJoinableGame(List<DiscoveredGame> games) {
-    if (games.isEmpty) {
-      return null;
-    }
-    DiscoveredGame best = games.first;
-    for (int i = 1; i < games.length; i++) {
-      final DiscoveredGame candidate = games[i];
-      if (targetGameUuid.isNotEmpty) {
-        final bool candMatch = candidate.gameState.gameUuid == targetGameUuid;
-        final bool bestMatch = best.gameState.gameUuid == targetGameUuid;
-        if (candMatch != bestMatch) {
-          if (candMatch) best = candidate;
-          continue;
-        }
-      }
-      if (candidate.connection.hasLatencySample !=
-          best.connection.hasLatencySample) {
-        if (candidate.connection.hasLatencySample) best = candidate;
-        continue;
-      }
-      if (candidate.connection.expectedLatency() <
-          best.connection.expectedLatency()) {
-        best = candidate;
-      }
-    }
-    return best;
-  }
+  List<DiscoveredGame> joinableGames() => _gameDiscovery.joinableGames();
 
   /// Switches the active target game to [commanderId] from [joinableGames].
-  bool selectJoinableGame(String commanderId, {bool clearTargetFilter = true}) {
-    final ConnectionWrapper? conn = safeActiveConnections()[commanderId];
-    final GameStateProto? proto = _discoveredGamesByCommander[commanderId];
-    if (conn == null ||
-        !conn.isActiveConnection() ||
-        conn.isClosedConnection() ||
-        proto == null) {
-      _discoveredGamesByCommander.remove(commanderId);
-      return false;
-    }
-    if (clearTargetFilter &&
-        targetGameUuid.isNotEmpty &&
-        proto.gameUuid != targetGameUuid) {
-      clearTargetGameFilter();
-    }
-    gameState.updateFromMap(proto);
-    syncGameUrl();
-    world.connectToAllPeersInGameState();
-    return true;
-  }
+  bool selectJoinableGame(String commanderId,
+          {bool clearTargetFilter = true}) =>
+      _gameDiscovery.selectJoinableGame(commanderId,
+          clearTargetFilter: clearTargetFilter);
 
   /// Optional hook invoked whenever the `#!game=<uuid>&peer=<commanderId>` URL
   /// hash is updated (also exposed for unit tests).
-  void Function(String hash)? onGameHashChanged;
+  void Function(String hash)? get onGameHashChanged =>
+      _gameDiscovery.onGameHashChanged;
+  set onGameHashChanged(void Function(String hash)? value) =>
+      _gameDiscovery.onGameHashChanged = value;
 
-  bool matchesTargetGameUuid(String incomingUuid) {
-    if (targetGameUuid.isEmpty || isCommander() || isPartOfGame()) {
-      return true;
-    }
-    return incomingUuid == targetGameUuid;
-  }
+  bool matchesTargetGameUuid(String incomingUuid) =>
+      _gameDiscovery.matchesTargetGameUuid(incomingUuid);
 
-  void clearTargetGameFilter() {
-    targetGameUuid = "";
-    peer.preferredPeerId = null;
-    clearGameUrlHash();
-  }
+  void clearTargetGameFilter() => _gameDiscovery.clearTargetGameFilter();
 
   /// Clears `#!game=...&peer=...` from the browser URL hash.
-  void clearGameUrlHash() {
-    _lastSyncedGameHash = "";
-    onGameHashChanged?.call("");
-    // Temporarily disabled browser URL hashbang override for game link.
-    // if (web.window.location.hash.isNotEmpty) {
-    //   web.window.history.replaceState(null, '',
-    //       '${web.window.location.pathname}${web.window.location.search}');
-    // }
-  }
+  void clearGameUrlHash() => _gameDiscovery.clearGameUrlHash();
 
   /// Called when [targetGameUuid] search finishes without finding a matching
   /// game. Clears the filter/URL and closed-peer history so the client can
   /// discover and offer the best ongoing game instead.
-  bool fallbackFromMissingTargetGame() {
-    if ((targetGameUuid.isEmpty && peer.preferredPeerId == null) ||
-        hasJoinableGame()) {
-      return false;
-    }
-    log.info(
-        "Target game $targetGameUuid not found; falling back to ongoing games.");
-    clearTargetGameFilter();
-    peer.clearClosedConnections();
-    return true;
-  }
+  bool fallbackFromMissingTargetGame() =>
+      _gameDiscovery.fallbackFromMissingTargetGame();
 
   /// Keeps the browser address bar synced with `#!game=<uuid>&peer=<commanderId>`
   /// for both host and joiners, updating automatically when command transfers.
-  void syncGameUrl() {
-    final String uuid = gameState.gameStateProto.gameUuid;
-    final String commanderId = gameState.gameStateProto.actingCommanderId;
-    if (uuid.isEmpty || commanderId.isEmpty) {
-      return;
-    }
-    final String nextHash =
-        '#!game=${Uri.encodeQueryComponent(uuid)}&peer=${Uri.encodeQueryComponent(commanderId)}';
-    if (_lastSyncedGameHash == nextHash) {
-      return;
-    }
-    _lastSyncedGameHash = nextHash;
-    onGameHashChanged?.call(nextHash);
-    // Temporarily disabled browser URL hashbang override for game link.
-    // if (web.window.location.hash != nextHash) {
-    //   web.window.history.replaceState(null, '', nextHash);
-    // }
-  }
+  void syncGameUrl() => _gameDiscovery.syncGameUrl();
 
   void setAsActingCommander() {
     log.info("Setting ${peer.id} as acting commander.");
@@ -1538,12 +1243,12 @@ class Network {
     }
   }
 
-  int slowCommandingFrames() => _slowCommandingFrames;
-  bool isTooSlowForCommanding() => _slowCommandingFrames > 5;
-  double slowTimerDurationSeconds() => _slowTimerDurationSeconds;
-  double getTimerFps() => _timerFpsValue;
+  int slowCommandingFrames() => _fpsGovernor.slowCommandingFrames();
+  bool isTooSlowForCommanding() => _fpsGovernor.isTooSlowForCommanding();
+  double slowTimerDurationSeconds() => _fpsGovernor.slowTimerDurationSeconds();
+  double getTimerFps() => _fpsGovernor.getTimerFps();
   bool isTimerRateTooLowForCommanding() =>
-      _slowTimerDurationSeconds >= LOW_TIMER_TRANSFER_DURATION_SECONDS;
+      _fpsGovernor.isTimerRateTooLowForCommanding();
 
   bool hasReadyConnection() {
     if (peer.connections.length > 0) {
@@ -1801,49 +1506,22 @@ class Network {
     }
   }
 
-  final Map<String, PerformanceGovernor> _remotePeerGovernors =
-      <String, PerformanceGovernor>{};
-
   /// Bridges [WormWorld.performanceGovernor] (and per-peer governors) into
   /// [ConnectionFrameHandler] so visual detail is lowered first and network FPS
   /// is only reduced once visual quality has already stepped down.
-  double governedSelfFpsForNetwork() {
-    try {
-      return world.performanceGovernor.equivalentDrawFpsForNetwork(
-        minRate: ConnectionFrameHandler.MIN_FRAMERATE,
-        maxRate: ConnectionFrameHandler.MAX_FRAMERATE,
-      );
-    } catch (_) {
-      final double raw = getCurrentFps();
-      return raw > 0.0 ? raw : 60.0;
-    }
-  }
+  double governedSelfFpsForNetwork() =>
+      _fpsGovernor.governedSelfFpsForNetwork();
 
   double governedRemoteFpsForNetwork(
     String peerId,
     double reportedPeerFps,
     double keyFrameStepSeconds,
-  ) {
-    // Before a peer has reported its first 1s FPS sample (`<= 0.0`), keep full
-    // network framerate rather than prematurely throttling to 6 Hz.
-    if (reportedPeerFps <= 0.0) {
-      return 60.0;
-    }
-    final PerformanceGovernor peerGov =
-        _remotePeerGovernors.putIfAbsent(peerId, () => PerformanceGovernor());
-    final bool peerIsCommander =
-        getGameState().gameStateProto.actingCommanderId == peerId;
-    peerGov.update(
-      keyFrameStepSeconds.clamp(0.05, 1.30),
-      reportedPeerFps,
-      isCommander: peerIsCommander,
-      maxDt: 1.50,
-    );
-    return peerGov.equivalentDrawFpsForNetwork(
-      minRate: ConnectionFrameHandler.MIN_FRAMERATE,
-      maxRate: ConnectionFrameHandler.MAX_FRAMERATE,
-    );
-  }
+  ) =>
+      _fpsGovernor.governedRemoteFpsForNetwork(
+        peerId,
+        reportedPeerFps,
+        keyFrameStepSeconds,
+      );
 
   bool safeLoaderCompleted() {
     try {
