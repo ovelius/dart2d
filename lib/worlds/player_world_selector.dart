@@ -144,9 +144,11 @@ class PlayerWorldSelector {
   HTMLDivElement? _nameOverlay = null;
   HTMLInputElement? _nameInput = null;
   HTMLButtonElement? _randomNameButton = null;
-  List<List<String>> _otherPlayersSelections =
-      List.generate(WORLD_THEMES.length, (_) => <String>[]);
-  final Map<String, String> _readyLobbyPlayers = <String, String>{};
+  final Map<
+      String,
+      ({String name, int worldIndex, int spriteIndex, DateTime lastSeen})>
+      _otherLobbySelections = <String,
+          ({String name, int worldIndex, int spriteIndex, DateTime lastSeen})>{};
 
   PlayerWorldSelector(
       this._packetListenerBindings,
@@ -299,16 +301,25 @@ class PlayerWorldSelector {
           PlayerUiAction_UiAction.WORLD_SELECT) {
         return;
       }
-      String playerName = update.playerUiAction.name;
-      int selectedIndex = update.playerUiAction.worldSelectedIndex;
-      for (List existingSelection in _otherPlayersSelections) {
-        existingSelection.remove(playerName);
-      }
-      if (selectedIndex >= 0 && selectedIndex < _otherPlayersSelections.length) {
-        _otherPlayersSelections[selectedIndex].add(playerName);
-        _readyLobbyPlayers[connection.id] = playerName;
+      final String peerId = update.playerUiAction.connectionId.isNotEmpty
+          ? update.playerUiAction.connectionId
+          : connection.id;
+      final String playerName = update.playerUiAction.name;
+      final int selectedIndex = update.playerUiAction.worldSelectedIndex;
+      final int spriteIndex = update.playerUiAction.hasPlayerSpriteIndex() &&
+              update.playerUiAction.playerSpriteIndex >= 0 &&
+              update.playerUiAction.playerSpriteIndex < PLAYER_SPRITES.length
+          ? update.playerUiAction.playerSpriteIndex
+          : -1;
+      if (selectedIndex >= 0 && selectedIndex < WORLD_THEMES.length) {
+        _otherLobbySelections[peerId] = (
+          name: playerName,
+          worldIndex: selectedIndex,
+          spriteIndex: spriteIndex,
+          lastSeen: clock.now(),
+        );
       } else {
-        _readyLobbyPlayers.remove(connection.id);
+        _otherLobbySelections.remove(peerId);
       }
     });
     _packetListenerBindings.bindHandler(StateUpdate_Update.commanderMapSelected,
@@ -623,6 +634,7 @@ class PlayerWorldSelector {
     if (!playerSelected() || _selectedWorldName != null) {
       return;
     }
+    _sendWorldSelectUiAction(-1);
     final bool hadHistoryEntry = _pushedWorldSelectHistory;
     _pushedWorldSelectHistory = false;
     reset();
@@ -681,6 +693,33 @@ class PlayerWorldSelector {
     }
   }
 
+  void _pruneLobbySelections() {
+    final Set<String> activeConnIds =
+        _network.safeActiveConnections().keys.toSet();
+    final DateTime now = clock.now();
+    _otherLobbySelections.removeWhere((id, entry) =>
+        !activeConnIds.contains(id) ||
+        now.difference(entry.lastSeen).inMilliseconds > 1500);
+  }
+
+  /// Computes current lobby vote counts and strict majority status for [_selectedMap].
+  ({int votes, int needed, int total, bool hasMajority})
+      selectedWorldVoteStatus() {
+    _pruneLobbySelections();
+    final int total = 1 + _otherLobbySelections.length;
+    final int votes = 1 +
+        _otherLobbySelections.values
+            .where((p) => p.worldIndex == _selectedMap)
+            .length;
+    final int needed = (total ~/ 2) + 1;
+    return (
+      votes: votes,
+      needed: needed,
+      total: total,
+      hasMajority: votes >= needed,
+    );
+  }
+
   void maybeSelectPlayerOrMap() {
     if (!playerSelected()) {
       if (_canJoinGameFromPlayerSelect()) {
@@ -691,6 +730,11 @@ class PlayerWorldSelector {
         createNewGameFromPlayerSelect();
       }
     } else if (_selectedWorldName == null) {
+      if (!_isAutobot &&
+          _botName.isEmpty &&
+          !selectedWorldVoteStatus().hasMajority) {
+        return;
+      }
       if (_forceCreateNewGame) {
         final ConnectionWrapper? existingServer = _network.getServerConnection();
         if (existingServer != null) {
@@ -768,10 +812,7 @@ class PlayerWorldSelector {
     _localSelectionTickSeconds = 0.0;
     _remoteSelectionWallTime = null;
     _remoteSelectionTickSeconds = 0.0;
-    for (List s in _otherPlayersSelections) {
-      s.clear();
-    }
-    _readyLobbyPlayers.clear();
+    _otherLobbySelections.clear();
     startFadeIn();
   }
 
@@ -823,17 +864,30 @@ class PlayerWorldSelector {
         maybeSelectPlayerOrMap();
       }
     }
+    _tickSendSelectionToNetwork(duration);
+  }
+
+  void _sendWorldSelectUiAction(int worldIndex) {
+    final PlayerUiAction selected = PlayerUiAction()
+      ..name = _localStorage['playerName']
+      ..worldSelectedIndex = worldIndex
+      ..playerSpriteIndex = _selectedPlayerSprite;
+    final String? peerId = _network.peer.getId();
+    if (peerId != null && peerId.isNotEmpty) {
+      selected.connectionId = peerId;
+    }
+    _network.peer.sendDataWithKeyFramesToAll(
+      GameStateUpdates()
+        ..stateUpdate.add(StateUpdate()..playerUiAction = selected),
+    );
+  }
+
+  void _tickSendSelectionToNetwork(double duration) {
     _nextSendToNetwork -= duration;
     if (_nextSendToNetwork < 0) {
       _nextSendToNetwork = UPDATE_SELECTION_TO_NETWORK_TIME;
       if (playerSelected() && !_browsingActiveGames) {
-        PlayerUiAction selected = PlayerUiAction()
-          ..name = _localStorage['playerName']
-          ..worldSelectedIndex = _selectedMap;
-        _network.peer.sendDataWithKeyFramesToAll(
-            GameStateUpdates()
-              ..stateUpdate.add(
-                  StateUpdate()..playerUiAction = selected));
+        _sendWorldSelectUiAction(_selectedMap);
       }
     }
   }
@@ -1405,17 +1459,29 @@ class PlayerWorldSelector {
     final int titleSize = (min(_width, _height) * 0.052).round().clamp(24, 44);
     drawCenteredText(message, (headerH * 0.58).round(), titleSize);
 
+    // Prune disconnected or stale lobby peers before drawing tiles.
+    _pruneLobbySelections();
+
     // Draw all 12 world theme tiles in the 4x3 grid.
     for (int i = 0; i < WORLD_THEMES.length; i++) {
       final WorldThemeSpec theme = WORLD_THEMES[i];
       final Rectangle<double> rect = _mapTileRects![i];
       final bool selected = i == _selectedMap;
-      _drawWorldThemeTile(
-          theme, rect, selected, _otherPlayersSelections[i], fade);
+      final List<({String name, int spriteIndex})> tilePeers =
+          _otherLobbySelections.values
+              .where((p) => p.worldIndex == i)
+              .map((p) => (name: p.name, spriteIndex: p.spriteIndex))
+              .toList();
+      _drawWorldThemeTile(theme, rect, selected, tilePeers, fade);
     }
 
-    _drawReadyPlayersStrip(originY + gridH, fade);
-    _drawConfirmActionPill("DROP IN ▶", fade);
+    final voteStatus = selectedWorldVoteStatus();
+    _drawVoteStatusStrip(originY + gridH, fade, voteStatus);
+    _drawConfirmActionPill(
+      "DROP IN ▶",
+      fade,
+      enabled: voteStatus.hasMajority,
+    );
     if (_selectedWorldName == null && _botName.isEmpty) {
       _drawBackArrowButton(fade);
     } else {
@@ -1425,21 +1491,14 @@ class PlayerWorldSelector {
     _context.restore();
   }
 
-  void _drawReadyPlayersStrip(double gridBottomY, double fade) {
-    final Set<String> activeConnIds =
-        _network.safeActiveConnections().keys.toSet();
-    _readyLobbyPlayers.removeWhere((id, _) => !activeConnIds.contains(id));
-
-    final String localName =
-        (_localStorage['playerName'] ?? 'Player').trim().isEmpty
-            ? 'Player'
-            : _localStorage['playerName']!.trim();
-    final List<({String name, bool isLocal})> readyPlayers = [
-      (name: localName, isLocal: true),
-      ..._readyLobbyPlayers.values
-          .where((n) => n.trim().isNotEmpty)
-          .map((n) => (name: n.trim(), isLocal: false)),
-    ];
+  void _drawVoteStatusStrip(
+    double gridBottomY,
+    double fade,
+    ({int votes, int needed, int total, bool hasMajority}) voteStatus,
+  ) {
+    if (voteStatus.hasMajority) {
+      return;
+    }
 
     final double stripTop = gridBottomY + 6.0;
     final double pillAreaTop =
@@ -1451,76 +1510,33 @@ class PlayerWorldSelector {
 
     const double chipH = 24.0;
     final double y = stripTop + (availH - chipH) * 0.5;
+    final String worldName = WORLD_THEMES[_selectedMap].name;
+    final String text =
+        "Not enough votes for $worldName (${voteStatus.votes}/${voteStatus.needed})";
+
     _context.save();
     _context.globalAlpha = fade;
     _context.font = 'bold 12px "Trebuchet MS", Arial, sans-serif';
-    final String prefix = "READY (${readyPlayers.length}):";
-    final double prefixW = _context.measureText(prefix).width;
+    final double chipW =
+        min(_width - 24.0, _context.measureText(text).width + 26.0);
+    final double chipX = (_width - chipW) * 0.5;
 
-    // Measure chips so the strip stays centered and fits within screen width.
-    final List<({String label, bool isLocal, double width})> chips = [];
-    double totalW = prefixW + 10.0;
-    for (final p in readyPlayers) {
-      final String label = _truncateLabelToWidth(p.name, 96.0);
-      final double iconPad = p.isLocal ? 20.0 : 12.0;
-      final double w = _context.measureText(label).width + iconPad + 14.0;
-      if (totalW + w + 8.0 > _width - 24.0 && chips.isNotEmpty) {
-        break;
-      }
-      chips.add((label: label, isLocal: p.isLocal, width: w));
-      totalW += w + 6.0;
-    }
+    _context.fillStyle = "rgba(15, 23, 42, 0.82)".toJS;
+    _context.strokeStyle = "rgba(251, 191, 36, 0.85)".toJS;
+    _context.lineWidth = 1.6;
+    _context.beginPath();
+    _context.roundRect(chipX, y, chipW, chipH, 12.0.toJS);
+    _context.fill();
+    _context.stroke();
 
-    double cursorX = (_width - totalW) * 0.5;
-    _context.fillStyle = "rgba(255, 232, 92, 0.92)".toJS;
-    _context.textAlign = "left";
+    _context.fillStyle = "#fde68a".toJS;
+    _context.textAlign = "center";
     _context.textBaseline = "middle";
-    _context.fillText(prefix, cursorX, y + chipH * 0.5);
-    cursorX += prefixW + 10.0;
-
-    final HTMLImageElement? localImg = _imageIndex
-        .getImageByName(PLAYER_SPRITES[_selectedPlayerSprite]);
-    for (final chip in chips) {
-      _context.fillStyle = chip.isLocal
-          ? "rgba(16, 185, 129, 0.25)".toJS
-          : "rgba(15, 23, 42, 0.78)".toJS;
-      _context.strokeStyle =
-          (chip.isLocal ? "#34d399" : "rgba(148, 163, 184, 0.75)").toJS;
-      _context.lineWidth = 1.6;
-      _context.beginPath();
-      _context.roundRect(cursorX, y, chip.width, chipH, 12.0.toJS);
-      _context.fill();
-      _context.stroke();
-
-      double textX = cursorX + 8.0;
-      if (chip.isLocal && localImg != null) {
-        final double frameW = localImg.width / 8.0;
-        _context.drawImage(
-          localImg,
-          0,
-          0,
-          frameW,
-          localImg.height,
-          cursorX + 5.0,
-          y + 3.0,
-          18.0,
-          18.0,
-        );
-        textX = cursorX + 26.0;
-      } else {
-        _context.fillStyle = "#34d399".toJS;
-        _context.beginPath();
-        _context.arc(cursorX + 10.0, y + chipH * 0.5, 3.2, 0, pi * 2.0);
-        _context.fill();
-        textX = cursorX + 17.0;
-      }
-
-      _context.fillStyle = "#f8fafc".toJS;
-      _context.textAlign = "left";
-      _context.textBaseline = "middle";
-      _context.fillText(chip.label, textX, y + chipH * 0.5 + 0.5);
-      cursorX += chip.width + 6.0;
-    }
+    _context.fillText(
+      _truncateLabelToWidth(text, chipW - 16.0),
+      _width * 0.5,
+      y + chipH * 0.5 + 0.5,
+    );
     _context.restore();
   }
 
@@ -1566,7 +1582,7 @@ class PlayerWorldSelector {
     WorldThemeSpec theme,
     Rectangle<double> rect,
     bool selected,
-    List<String> otherPlayers,
+    List<({String name, int spriteIndex})> otherPlayers,
     double fade,
   ) {
     final double pulse = sin(_animTime * 7.5) * 0.5 + 0.5;
@@ -1689,24 +1705,102 @@ class PlayerWorldSelector {
       _context.stroke();
     }
 
-    // Other multiplayer peers hovering this world tile.
-    if (otherPlayers.isNotEmpty) {
-      _context.font = "800 11px 'Trebuchet MS', Arial, sans-serif";
-      _context.textAlign = "center";
-      _context.textBaseline = "middle";
-      for (int j = 0; j < otherPlayers.length; j++) {
-        final String name = otherPlayers[j];
-        final double tw = _context.measureText(name).width.toDouble() + 12.0;
-        final double py = -12.0 - j * 18.0;
-        _context.fillStyle = "rgba(18, 36, 68, 0.90)".toJS;
-        _context.strokeStyle = "#5ce6ff".toJS;
-        _context.lineWidth = 1.6;
+    // Draw avatars on top of the world tile for the local player and any peers
+    // currently selecting this world.
+    final List<({String name, int spriteIdx, bool isLocal})> tilePlayers = [];
+    if (selected) {
+      final String localName =
+          (_localStorage['playerName'] ?? 'Player').trim().isEmpty
+              ? 'Player'
+              : _localStorage['playerName']!.trim();
+      tilePlayers.add((
+        name: localName,
+        spriteIdx: _selectedPlayerSprite,
+        isLocal: true,
+      ));
+    }
+    for (final peer in otherPlayers) {
+      tilePlayers.add((
+        name: peer.name,
+        spriteIdx: peer.spriteIndex,
+        isLocal: false,
+      ));
+    }
+
+    if (tilePlayers.isNotEmpty) {
+      final double avatarSize = (min(w, h) * 0.34).clamp(26.0, 42.0);
+      final double gap = 6.0;
+      final double totalAvW = tilePlayers.length * avatarSize +
+          (tilePlayers.length - 1) * gap;
+      double ax = w * 0.5 - totalAvW * 0.5;
+      final double ay = h - max(22.0, h * 0.24) - avatarSize - 4.0;
+      final int animFrame =
+          LocalPlayerSprite.walkFrameIndexForTime(_animTime, frameCount: 8);
+
+      for (final p in tilePlayers) {
+        final double acx = ax + avatarSize * 0.5;
+        final double acy = ay + avatarSize * 0.5;
+        // Glowing circular backdrop behind the character avatar on the tile.
+        _context.fillStyle = (p.isLocal
+                ? "rgba(16, 185, 129, 0.85)"
+                : "rgba(18, 36, 68, 0.88)")
+            .toJS;
+        _context.strokeStyle = (p.isLocal ? "#ffe44d" : "#5ce6ff").toJS;
+        _context.lineWidth = p.isLocal ? 2.4 : 1.8;
         _context.beginPath();
-        _context.roundRect(w * 0.5 - tw * 0.5, py - 8, tw, 16, 7.0.toJS);
+        _context.arc(acx, acy, avatarSize * 0.54, 0, pi * 2.0);
         _context.fill();
         _context.stroke();
-        _context.fillStyle = "#ffffff".toJS;
-        _context.fillText(name, w * 0.5, py);
+
+        if (p.spriteIdx >= 0 && p.spriteIdx < PLAYER_SPRITES.length) {
+          final HTMLImageElement? spriteImg =
+              _imageIndex.getImageByName(PLAYER_SPRITES[p.spriteIdx]);
+          if (spriteImg != null && spriteImg.width > 0) {
+            final int frame = p.isLocal ? animFrame : 0;
+            final double frameW = spriteImg.width / 8.0;
+            _context.drawImage(
+              spriteImg,
+              frame * frameW,
+              0,
+              frameW,
+              spriteImg.height,
+              ax + 2.0,
+              ay + 2.0,
+              avatarSize - 4.0,
+              avatarSize - 4.0,
+            );
+          }
+        } else {
+          _context.font = "900 12px 'Trebuchet MS', Arial, sans-serif";
+          _context.textAlign = "center";
+          _context.textBaseline = "middle";
+          _context.fillStyle = "#ffffff".toJS;
+          final String initial =
+              p.name.isNotEmpty ? p.name[0].toUpperCase() : "?";
+          _context.fillText(initial, acx, acy + 1.0);
+        }
+
+        // Compact name tag above the avatar.
+        if (!p.isLocal) {
+          _context.font = "800 10px 'Trebuchet MS', Arial, sans-serif";
+          _context.textAlign = "center";
+          _context.textBaseline = "middle";
+          final String shortName = _truncateLabelToWidth(p.name, 64.0);
+          final double tw =
+              _context.measureText(shortName).width.toDouble() + 10.0;
+          final double py = ay - 10.0;
+          _context.fillStyle = "rgba(18, 36, 68, 0.90)".toJS;
+          _context.strokeStyle = "#5ce6ff".toJS;
+          _context.lineWidth = 1.4;
+          _context.beginPath();
+          _context.roundRect(acx - tw * 0.5, py - 7, tw, 14, 6.0.toJS);
+          _context.fill();
+          _context.stroke();
+          _context.fillStyle = "#ffffff".toJS;
+          _context.fillText(shortName, acx, py);
+        }
+
+        ax += avatarSize + gap;
       }
     }
 

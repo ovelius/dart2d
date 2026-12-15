@@ -244,6 +244,7 @@ const PlayerUiAction$json = {
     {'1': 'world_selected_index', '3': 2, '4': 1, '5': 5, '10': 'worldSelectedIndex'},
     {'1': 'action', '3': 3, '4': 1, '5': 14, '6': '.dart2d_proto.PlayerUiAction.UiAction', '7': 'WORLD_SELECT', '10': 'action'},
     {'1': 'connection_id', '3': 4, '4': 1, '5': 9, '10': 'connectionId'},
+    {'1': 'player_sprite_index', '3': 5, '4': 1, '5': 5, '7': '-1', '10': 'playerSpriteIndex'},
   ],
   '4': [PlayerUiAction_UiAction$json],
 };
@@ -263,8 +264,9 @@ final $typed_data.Uint8List playerUiActionDescriptor = $convert.base64Decode(
     'Cg5QbGF5ZXJVaUFjdGlvbhISCgRuYW1lGAEgASgJUgRuYW1lEjAKFHdvcmxkX3NlbGVjdGVkX2'
     'luZGV4GAIgASgFUhJ3b3JsZFNlbGVjdGVkSW5kZXgSSwoGYWN0aW9uGAMgASgOMiUuZGFydDJk'
     'X3Byb3RvLlBsYXllclVpQWN0aW9uLlVpQWN0aW9uOgxXT1JMRF9TRUxFQ1RSBmFjdGlvbhIjCg'
-    '1jb25uZWN0aW9uX2lkGAQgASgJUgxjb25uZWN0aW9uSWQiQQoIVWlBY3Rpb24SEAoMV09STERf'
-    'U0VMRUNUEAASEAoMUkVNQVRDSF9WT1RFEAESEQoNUkVNQVRDSF9TVEFSVBAC');
+    '1jb25uZWN0aW9uX2lkGAQgASgJUgxjb25uZWN0aW9uSWQSMgoTcGxheWVyX3Nwcml0ZV9pbmRl'
+    'eBgFIAEoBToCLTFSEXBsYXllclNwcml0ZUluZGV4IkEKCFVpQWN0aW9uEhAKDFdPUkxEX1NFTE'
+    'VDVBAAEhAKDFJFTUFUQ0hfVk9URRABEhEKDVJFTUFUQ0hfU1RBUlQQAg==');
 
 @$core.Deprecated('Use commanderGameReplyDescriptor instead')
 const CommanderGameReply$json = {

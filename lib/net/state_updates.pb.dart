@@ -1241,6 +1241,7 @@ class PlayerUiAction extends $pb.GeneratedMessage {
     $core.int? worldSelectedIndex,
     PlayerUiAction_UiAction? action,
     $core.String? connectionId,
+    $core.int? playerSpriteIndex,
   }) {
     final $result = create();
     if (name != null) {
@@ -1255,6 +1256,9 @@ class PlayerUiAction extends $pb.GeneratedMessage {
     if (connectionId != null) {
       $result.connectionId = connectionId;
     }
+    if (playerSpriteIndex != null) {
+      $result.playerSpriteIndex = playerSpriteIndex;
+    }
     return $result;
   }
   PlayerUiAction._() : super();
@@ -1266,6 +1270,7 @@ class PlayerUiAction extends $pb.GeneratedMessage {
     ..a<$core.int>(2, _omitFieldNames ? '' : 'worldSelectedIndex', $pb.PbFieldType.O3)
     ..e<PlayerUiAction_UiAction>(3, _omitFieldNames ? '' : 'action', $pb.PbFieldType.OE, defaultOrMaker: PlayerUiAction_UiAction.WORLD_SELECT, valueOf: PlayerUiAction_UiAction.valueOf, enumValues: PlayerUiAction_UiAction.values)
     ..aOS(4, _omitFieldNames ? '' : 'connectionId')
+    ..a<$core.int>(5, _omitFieldNames ? '' : 'playerSpriteIndex', $pb.PbFieldType.O3, defaultOrMaker: -1)
     ..hasRequiredFields = false
   ;
 
@@ -1325,6 +1330,15 @@ class PlayerUiAction extends $pb.GeneratedMessage {
   $core.bool hasConnectionId() => $_has(3);
   @$pb.TagNumber(4)
   void clearConnectionId() => clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get playerSpriteIndex => $_getI(4, -1);
+  @$pb.TagNumber(5)
+  set playerSpriteIndex($core.int v) { $_setSignedInt32(4, v); }
+  @$pb.TagNumber(5)
+  $core.bool hasPlayerSpriteIndex() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPlayerSpriteIndex() => clearField(5);
 }
 
 class CommanderGameReply extends $pb.GeneratedMessage {

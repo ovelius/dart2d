@@ -6116,6 +6116,21 @@ class MockPlayerWorldSelector extends _i1.Mock
   );
 
   @override
+  ({bool hasMajority, int needed, int total, int votes})
+  selectedWorldVoteStatus() =>
+      (super.noSuchMethod(
+            Invocation.method(#selectedWorldVoteStatus, []),
+            returnValue: (hasMajority: false, needed: 0, total: 0, votes: 0),
+            returnValueForMissingStub: (
+              hasMajority: false,
+              needed: 0,
+              total: 0,
+              votes: 0,
+            ),
+          )
+          as ({bool hasMajority, int needed, int total, int votes}));
+
+  @override
   void maybeSelectPlayerOrMap() => super.noSuchMethod(
     Invocation.method(#maybeSelectPlayerOrMap, []),
     returnValueForMissingStub: null,

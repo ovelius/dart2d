@@ -169,6 +169,7 @@ message PlayerUiAction {
   optional int32 world_selected_index = 2;
   optional UiAction action = 3 [default = WORLD_SELECT];
   optional string connection_id = 4;
+  optional int32 player_sprite_index = 5 [default = -1];
 }
 
 message CommanderGameReply {

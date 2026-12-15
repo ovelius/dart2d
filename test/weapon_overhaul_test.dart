@@ -1056,7 +1056,7 @@ void main() {
       final int initialHealthA = playerAOnA.health;
 
       final int pigeonIdx = playerBOnA.weaponState!.weapons
-          .indexWhere((Weapon w) => w.name == 'Pigeon Strike');
+          .indexWhere((Weapon w) => w.mod == Mod.PIGEON);
       playerBOnA.weaponState!.triggerMysteryRoulette(
         forcedWeaponIndex: pigeonIdx,
         forcedBingoTier: BingoTier.none,

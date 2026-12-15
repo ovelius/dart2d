@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
@@ -1336,6 +1337,322 @@ void main() {
       expect(world.hudMessages.shouldDrawTable(), isFalse);
       expect(world.localKeyState.keyIsDown(KeyCodeDart.ALT), isFalse);
       expect(world.localKeyState.keyDownOrLatched(KeyCodeDart.SHIFT), isFalse);
+    });
+
+    test('WorldSelect majority voting blocks drop-in until majority agrees',
+        () async {
+      final WormWorld worldA = await createTestWorld(
+        'a',
+        signalPeerOpen: true,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldB = await createTestWorld(
+        'b',
+        signalPeerOpen: false,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      await signalOpen(worldB, <String>['a']);
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      // Only A is in WORLD_SELECT while B is still in PLAYER_SELECT -> B does not count.
+      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+      expect(worldA.loader.playerWorldSelector.selectedWorldVoteStatus().total,
+          equals(1));
+      expect(
+          worldA.loader.playerWorldSelector
+              .selectedWorldVoteStatus()
+              .hasMajority,
+          isTrue);
+
+      // Now B also enters WORLD_SELECT and picks a different map.
+      worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
+      worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
+      for (int i = 0; i < 10; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      final statusSplit =
+          worldA.loader.playerWorldSelector.selectedWorldVoteStatus();
+      expect(statusSplit.total, equals(2));
+      expect(statusSplit.votes, equals(1));
+      expect(statusSplit.needed, equals(2));
+      expect(statusSplit.hasMajority, isFalse);
+
+      // Clicking Drop In without majority must not select/start the world.
+      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      expect(worldA.loader.playerWorldSelector.selectedWorldName, isNull);
+
+      // Peer B switches to map 0 -> 2/2 majority reached -> Drop In succeeds.
+      worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
+      for (int i = 0; i < 10; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      final statusAgreed =
+          worldA.loader.playerWorldSelector.selectedWorldVoteStatus();
+      expect(statusAgreed.votes, equals(2));
+      expect(statusAgreed.hasMajority, isTrue);
+
+      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      expect(worldA.loader.playerWorldSelector.selectedWorldName, isNotNull);
+    });
+
+    test('WorldSelect keeps separate votes for peers with the same playerName',
+        () async {
+      final storage = getIt<LocalStorage>();
+      storage['playerName'] = 'Anna2';
+
+      final WormWorld worldA = await createTestWorld(
+        'a',
+        signalPeerOpen: true,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldB = await createTestWorld(
+        'b',
+        signalPeerOpen: false,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldC = await createTestWorld(
+        'c',
+        signalPeerOpen: false,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      await signalOpen(worldB, <String>['a']);
+      await signalOpen(worldC, <String>['a', 'b']);
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      // All three enter WORLD_SELECT with the exact same playerName ('Anna2').
+      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldC.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
+      worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
+      worldC.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
+      for (int i = 0; i < 10; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      final statusMap0 =
+          worldA.loader.playerWorldSelector.selectedWorldVoteStatus();
+      expect(statusMap0.total, equals(3));
+      expect(statusMap0.votes, equals(2));
+      expect(statusMap0.needed, equals(2));
+      expect(statusMap0.hasMajority, isTrue);
+
+      // Switching A to map 2 leaves B on 0 and C on 1 without colliding.
+      worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(2);
+      final statusMap2 =
+          worldA.loader.playerWorldSelector.selectedWorldVoteStatus();
+      expect(statusMap2.total, equals(3));
+      expect(statusMap2.votes, equals(1));
+      expect(statusMap2.hasMajority, isFalse);
+    });
+
+    test('WorldSelect drops peer vote on Back and after 1500ms stale timeout',
+        () async {
+      DateTime fakeNow = DateTime(2026, 1, 1, 12, 0, 0);
+      await withClock(Clock(() => fakeNow), () async {
+        final WormWorld worldA = await createTestWorld(
+          'a',
+          signalPeerOpen: true,
+          setPlayer: false,
+          setPlayerImage: false,
+          selectMap: false,
+          completeLoader: false,
+          loadImages: true,
+          initByteWorld: false,
+        );
+        final WormWorld worldB = await createTestWorld(
+          'b',
+          signalPeerOpen: false,
+          setPlayer: false,
+          setPlayerImage: false,
+          selectMap: false,
+          completeLoader: false,
+          loadImages: true,
+          initByteWorld: false,
+        );
+        await signalOpen(worldB, <String>['a']);
+        for (int i = 0; i < 4; i++) {
+          fakeNow = fakeNow.add(const Duration(milliseconds: 50));
+          worldA.frameDraw(0.05);
+          worldB.frameDraw(0.05);
+        }
+
+        worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+        worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+        worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
+        worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
+        for (int i = 0; i < 10; i++) {
+          fakeNow = fakeNow.add(const Duration(milliseconds: 50));
+          worldA.frameDraw(0.05);
+          worldB.frameDraw(0.05);
+        }
+        expect(worldA.loader.playerWorldSelector.selectedWorldVoteStatus().total,
+            equals(2));
+        expect(
+            worldA.loader.playerWorldSelector
+                .selectedWorldVoteStatus()
+                .hasMajority,
+            isFalse);
+
+        // Peer B presses Back -> immediately removed from world-select votes.
+        worldB.loader.playerWorldSelector.goBackToPlayerSelect();
+        for (int i = 0; i < 6; i++) {
+          fakeNow = fakeNow.add(const Duration(milliseconds: 50));
+          worldB.frameDraw(0.05);
+          worldA.frameDraw(0.05);
+        }
+        expect(worldA.loader.playerWorldSelector.selectedWorldVoteStatus().total,
+            equals(1));
+        expect(
+            worldA.loader.playerWorldSelector
+                .selectedWorldVoteStatus()
+                .hasMajority,
+            isTrue);
+
+        // Peer B re-enters WORLD_SELECT on map 1, then stops heartbeating.
+        worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+        worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
+        for (int i = 0; i < 6; i++) {
+          fakeNow = fakeNow.add(const Duration(milliseconds: 50));
+          worldB.frameDraw(0.05);
+          worldA.frameDraw(0.05);
+        }
+        expect(worldA.loader.playerWorldSelector.selectedWorldVoteStatus().total,
+            equals(2));
+
+        fakeNow = fakeNow.add(const Duration(milliseconds: 1600));
+        expect(worldA.loader.playerWorldSelector.selectedWorldVoteStatus().total,
+            equals(1));
+        expect(
+            worldA.loader.playerWorldSelector
+                .selectedWorldVoteStatus()
+                .hasMajority,
+            isTrue);
+      });
+    });
+
+    test('WorldSelect 3-player majority blocks at 1/3 and allows drop-in at 2/3',
+        () async {
+      final WormWorld worldA = await createTestWorld(
+        'a',
+        signalPeerOpen: true,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldB = await createTestWorld(
+        'b',
+        signalPeerOpen: false,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldC = await createTestWorld(
+        'c',
+        signalPeerOpen: false,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      await signalOpen(worldB, <String>['a']);
+      await signalOpen(worldC, <String>['a', 'b']);
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldC.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
+      worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
+      worldC.loader.playerWorldSelector.setSelectedMapIndexForTest(2);
+      for (int i = 0; i < 10; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      final status1of3 =
+          worldA.loader.playerWorldSelector.selectedWorldVoteStatus();
+      expect(status1of3.total, equals(3));
+      expect(status1of3.votes, equals(1));
+      expect(status1of3.needed, equals(2));
+      expect(status1of3.hasMajority, isFalse);
+
+      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      expect(worldA.loader.playerWorldSelector.selectedWorldName, isNull);
+
+      // B agrees on map 0 -> 2/3 majority reached -> Drop In succeeds.
+      worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
+      for (int i = 0; i < 10; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      final status2of3 =
+          worldA.loader.playerWorldSelector.selectedWorldVoteStatus();
+      expect(status2of3.total, equals(3));
+      expect(status2of3.votes, equals(2));
+      expect(status2of3.needed, equals(2));
+      expect(status2of3.hasMajority, isTrue);
+
+      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      expect(worldA.loader.playerWorldSelector.selectedWorldName, isNotNull);
     });
   });
 }

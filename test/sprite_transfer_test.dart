@@ -2288,7 +2288,7 @@ void main() {
       playerBOnB.setCenter(Vec2(232.0, 238.0));
 
       final int idx = playerA.weaponState!.weapons
-          .indexWhere((w) => w.name == "Pigeon Strike");
+          .indexWhere((w) => w.mod == Mod.PIGEON);
       expect(idx, greaterThanOrEqualTo(0));
       playerA.weaponState!.selectedWeaponIndex = idx;
       playerA.gun.angle = -0.3;
