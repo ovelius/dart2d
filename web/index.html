@@ -640,7 +640,22 @@
       const W = 848, H = 480, FPS = 24, KEY_INTERVAL = 24, MAX_QUEUE = 3;
       let supported = false, initStarted = false, activeConfig = null;
       let encoder = null, onChunkCb = null;
-      let frameCount = 0, timestampUs = 0, pendingBitmap = false, generation = 0;
+      let frameCount = 0, timestampUs = 0;
+      let resizeCanvas = null, resizeCtx = null;
+
+      function ensureResizeCanvas() {
+        if (!resizeCanvas) {
+          resizeCanvas = document.createElement('canvas');
+          resizeCanvas.width = W;
+          resizeCanvas.height = H;
+          resizeCtx = resizeCanvas.getContext('2d', { alpha: false });
+          if (resizeCtx) {
+            resizeCtx.imageSmoothingEnabled = true;
+            resizeCtx.imageSmoothingQuality = 'low';
+          }
+        }
+        return resizeCanvas && resizeCtx;
+      }
 
       function ensureEncoder() {
         if (!supported || (encoder && encoder.state === 'configured')) return true;
@@ -672,7 +687,7 @@
         onChunkCb = cb || null;
         if (initStarted) return supported;
         initStarted = true;
-        if (typeof VideoEncoder !== 'function' || typeof VideoFrame !== 'function' || typeof createImageBitmap !== 'function') return false;
+        if (typeof VideoEncoder !== 'function' || typeof VideoFrame !== 'function') return false;
         for (const codec of ['avc1.42001E', 'avc1.42E01E', 'avc1.4D001E']) {
           const cfg = { codec: codec, width: W, height: H, bitrate: 1200000, framerate: FPS, hardwareAcceleration: 'prefer-hardware', avc: { format: 'avc' } };
           try {
@@ -686,43 +701,26 @@
       }
 
       function captureFrame(mainCanvas) {
-        if (!supported || !mainCanvas || pendingBitmap || !ensureEncoder()) return;
+        if (!supported || !mainCanvas || !ensureEncoder()) return;
         if (encoder.encodeQueueSize >= MAX_QUEUE) return;
-        if (mainCanvas.width === W && mainCanvas.height === H) {
-          let frame = null;
-          try {
-            const durUs = Math.round(1000000 / FPS), tsUs = timestampUs;
-            timestampUs += durUs;
-            frame = new VideoFrame(mainCanvas, { timestamp: tsUs, duration: durUs });
-            encoder.encode(frame, { keyFrame: (frameCount++ % KEY_INTERVAL) === 0 });
-          } catch (_) {} finally {
-            if (frame) frame.close();
-          }
-          return;
+        let source = mainCanvas;
+        if (mainCanvas.width !== W || mainCanvas.height !== H) {
+          if (!ensureResizeCanvas()) return;
+          resizeCtx.drawImage(mainCanvas, 0, 0, W, H);
+          source = resizeCanvas;
         }
-        pendingBitmap = true;
-        const captureGen = generation;
-        createImageBitmap(mainCanvas, { resizeWidth: W, resizeHeight: H, resizeQuality: 'low' }).then(function (bitmap) {
-          pendingBitmap = false;
-          let frame = null;
-          try {
-            if (!supported || captureGen !== generation || !ensureEncoder() || encoder.encodeQueueSize >= MAX_QUEUE) return;
-            const durUs = Math.round(1000000 / FPS), tsUs = timestampUs;
-            timestampUs += durUs;
-            frame = new VideoFrame(bitmap, { timestamp: tsUs, duration: durUs });
-            encoder.encode(frame, { keyFrame: (frameCount++ % KEY_INTERVAL) === 0 });
-          } catch (_) {} finally {
-            if (frame) frame.close();
-            if (bitmap) bitmap.close();
-          }
-        }, function () {
-          pendingBitmap = false;
-        });
+        let frame = null;
+        try {
+          const durUs = Math.round(1000000 / FPS), tsUs = timestampUs;
+          timestampUs += durUs;
+          frame = new VideoFrame(source, { timestamp: tsUs, duration: durUs });
+          encoder.encode(frame, { keyFrame: (frameCount++ % KEY_INTERVAL) === 0 });
+        } catch (_) {} finally {
+          if (frame) frame.close();
+        }
       }
 
       function reset() {
-        generation++;
-        pendingBitmap = false;
         frameCount = 0; timestampUs = 0;
         if (encoder) { try { encoder.close(); } catch (_) {} encoder = null; }
         if (supported) ensureEncoder();
@@ -731,7 +729,7 @@
       return { init: init, isSupported: function () { return supported; }, captureFrame: captureFrame, reset: reset };
     })();
   </script>
-  <script defer src="wormworld.dart.js?v=16"></script>
+  <script defer src="wormworld.dart.js?v=17"></script>
 </body>
 
 </html>

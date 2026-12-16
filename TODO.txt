@@ -21,6 +21,7 @@ safeActiveConnections().length == 1).
 29: Partition large lobbies (e.g. 100 simultaneous players) into consistent WORLD_SELECT groups of max 6 players so everyone in a group sees the same voters without O(N^2) WebRTC connections or thundering-herd REJECT_FULL storms:
     - Option A: Deterministic power-of-2 UUID-prefix bucketing in PeerWrapper._orderPeersForAutoConnect (with overflow into adjacent <6 buckets).
     - Option B: Lobby Commander (first peer in WORLD_SELECT recruits up to 5 others) + advertise playerCount/acceptingLobby in Firebase PeerGameInfo so other peers skip full lobbies before dialing WebRTC.
+30: Optimize Network.stateBundle / Protobuf encoding (~8.4% CPU in trace7): cache and serialize the shared LOCAL spriteUpdates + gameState/keyState GameStateUpdates base once per (tickConnections pass, keyFrame) and concatenate per-connection header/forward bytes instead of rebuilding & re-serializing N times.
 
 
 Enable identity platformÖ https://console.cloud.google.com/marketplace/details/google-cloud-platform/customer-identity?project=dart2d-73e64
