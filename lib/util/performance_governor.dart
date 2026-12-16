@@ -41,6 +41,14 @@ class PerformanceGovernor {
   static const double STEP_UP_STABLE_WINDOW_SECONDS = 10.0;
   static const double MAX_STEP_UP_HOLD_SECONDS = 60.0;
   static const int MAX_STEP_UP_BACKOFF_LEVEL = 4;
+  // Safari / macOS Low Power Mode on battery caps requestAnimationFrame() at
+  // 30 FPS (~33.3ms per frame); treat a steady 30 FPS lock as vsync, not load.
+  static const double STEADY_30_MIN_FPS = 29.0;
+  static const double STEADY_30_MAX_FPS = 31.0;
+  static const double STEADY_30_MIN_DT = 0.029;
+  static const double STEADY_30_MAX_DT = 0.038;
+  static const double STEADY_30_HOLD_SECONDS = 1.5;
+  static const double STEADY_30_EXIT_HOLD_SECONDS = 0.5;
 
   QualityTier _tier = QualityTier.high;
   QualityTier _maxTier = QualityTier.high;
@@ -51,11 +59,15 @@ class PerformanceGovernor {
   int _slowFrames = 0;
   int _stepUpBackoffLevel = 0;
   double? _sinceStepUpSeconds;
+  double _steady30HoldSeconds = 0.0;
+  double _steady30ExitSeconds = 0.0;
+  bool _steady30FpsCapDetected = false;
 
   QualityTier get tier => _tier;
   double get smoothedFps => _smoothedFps;
   int get slowFrames => _slowFrames;
   int get stepUpBackoffLevel => _stepUpBackoffLevel;
+  bool get isSteady30FpsCapDetected => _steady30FpsCapDetected;
 
   /// Caps the highest visual quality tier allowed (used on iOS WebKit to skip
   /// heavy CanvasGradient / additive blending passes while keeping 15Hz net FPS).
@@ -94,7 +106,7 @@ class PerformanceGovernor {
     bool isCommander = false,
   }) {
     final double governed = detailScaleForRole(isCommander: isCommander);
-    if (currentMeasuredFps <= 0.0) {
+    if (_steady30FpsCapDetected || currentMeasuredFps <= 0.0) {
       return governed;
     }
     double instantCap = 1.0;
@@ -193,6 +205,13 @@ class PerformanceGovernor {
       _smoothedFps += (measuredFps - _smoothedFps) * alpha;
     }
 
+    if (_updateSteady30FpsCap(dt, measuredFps)) {
+      _tier = _maxTier;
+      _lowHoldSeconds = 0.0;
+      _highHoldSeconds = 0.0;
+      return;
+    }
+
     final double medThreshold = isCommander
         ? COMMANDER_STEP_DOWN_MEDIUM_FPS
         : CLIENT_STEP_DOWN_MEDIUM_FPS;
@@ -262,6 +281,46 @@ class PerformanceGovernor {
     }
   }
 
+  bool _updateSteady30FpsCap(double dt, double measuredFps) {
+    final bool frameLockedNear30 = dt >= STEADY_30_MIN_DT &&
+        dt <= STEADY_30_MAX_DT &&
+        measuredFps >= STEADY_30_MIN_FPS &&
+        measuredFps <= STEADY_30_MAX_FPS &&
+        _smoothedFps >= STEADY_30_MIN_FPS &&
+        _smoothedFps <= STEADY_30_MAX_FPS;
+    if (frameLockedNear30) {
+      _steady30ExitSeconds = 0.0;
+      _steady30HoldSeconds += dt;
+      if (_steady30HoldSeconds >= STEADY_30_HOLD_SECONDS) {
+        _steady30FpsCapDetected = true;
+      }
+      return _steady30FpsCapDetected;
+    }
+
+    _steady30HoldSeconds = max(0.0, _steady30HoldSeconds - dt);
+    if (!_steady30FpsCapDetected) {
+      return false;
+    }
+
+    // Clear the 30 FPS cap lock if FPS rises (e.g. plugged in) or drops below
+    // 28 FPS / spikes slowly due to real load.
+    if (measuredFps >= 34.0 && _smoothedFps >= 34.0) {
+      _steady30FpsCapDetected = false;
+      _steady30ExitSeconds = 0.0;
+      return false;
+    }
+    if (dt >= SLOW_FRAME_DURATION_SECONDS || _smoothedFps < 28.0) {
+      _steady30ExitSeconds += dt;
+      if (_steady30ExitSeconds >= STEADY_30_EXIT_HOLD_SECONDS) {
+        _steady30FpsCapDetected = false;
+        _steady30ExitSeconds = 0.0;
+      }
+    } else {
+      _steady30ExitSeconds = max(0.0, _steady30ExitSeconds - dt * 0.5);
+    }
+    return _steady30FpsCapDetected;
+  }
+
   void setTierForTest(QualityTier newTier, {double? smoothedFps}) {
     _tier = newTier;
     if (smoothedFps != null) {
@@ -272,6 +331,9 @@ class PerformanceGovernor {
     _highHoldSeconds = 0.0;
     _stepUpBackoffLevel = 0;
     _sinceStepUpSeconds = null;
+    _steady30HoldSeconds = 0.0;
+    _steady30ExitSeconds = 0.0;
+    _steady30FpsCapDetected = false;
   }
 
   void reset() {
@@ -282,5 +344,8 @@ class PerformanceGovernor {
     _highHoldSeconds = 0.0;
     _stepUpBackoffLevel = 0;
     _sinceStepUpSeconds = null;
+    _steady30HoldSeconds = 0.0;
+    _steady30ExitSeconds = 0.0;
+    _steady30FpsCapDetected = false;
   }
 }

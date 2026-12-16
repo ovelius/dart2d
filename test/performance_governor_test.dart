@@ -118,6 +118,27 @@ void main() {
       expect(gov.stepUpBackoffLevel, equals(0));
     });
 
+    test('PerformanceGovernor detects steady 30 FPS battery cap and keeps HIGH quality + 15Hz network FPS', () {
+      final PerformanceGovernor gov = PerformanceGovernor();
+
+      // Simulate Safari/macOS Low Power Mode: steady ~33.3ms frames at 30.0 FPS for 2.0s.
+      for (int i = 0; i < 60; i++) {
+        gov.update(1.0 / 30.0, 30.0, isCommander: true);
+      }
+      expect(gov.isSteady30FpsCapDetected, isTrue);
+      expect(gov.tier, equals(QualityTier.high));
+      expect(gov.effectiveDetailScale(30.0, isCommander: true), equals(1.0));
+      expect(gov.targetNetworkFrameRate(), equals(15));
+
+      // If real overload later drops FPS to 22 with slow >41ms frames, cap lock clears and throttles.
+      for (int i = 0; i < 30; i++) {
+        gov.update(0.05, 22.0, isCommander: true);
+      }
+      expect(gov.isSteady30FpsCapDetected, isFalse);
+      expect(gov.tier, equals(QualityTier.low));
+      expect(gov.targetNetworkFrameRate(), lessThan(15));
+    });
+
     test('ByteWorld isCanvasCollide and clearAt update collision buffer without afterData GPU readback', () async {
       final WormWorld worldA = await createTestWorld('a');
       final ByteWorld bw = worldA.byteWorld;
