@@ -12,6 +12,7 @@ import 'package:web/web.dart';
 
 import '../net/state_updates.pb.dart';
 import '../res/sounds.dart';
+import '../util/canvas_text_cache.dart';
 import '../util/config_params.dart';
 import '../util/mobile_controls.dart';
 

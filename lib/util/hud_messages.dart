@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/worlds/worm_world.dart';
 import 'package:dart2d/worlds/world_util.dart';
+import 'package:dart2d/util/canvas_text_cache.dart';
 import 'package:dart2d/util/emojis.dart';
 import 'package:dart2d/util/keystate.dart';
 import 'package:dart2d/net/net.dart';
@@ -699,7 +700,7 @@ class HudMessages {
     context.save();
     context.resetTransform();
     context.font = 'bold 12px Arial, sans-serif';
-    final double textW = context.measureText(label).width.toDouble();
+    final double textW = measureTextWidth(context, label);
     final double badgeW = isCommander ? 18.0 : 0.0;
     const double barsW = 22.0;
     final double cloudW = showCloudOff ? 20.0 : 0.0;
@@ -856,7 +857,7 @@ class HudMessages {
     context.font = '600 12px Consolas, "Courier New", monospace';
     double maxTextW = 180.0;
     for (final row in rows) {
-      final double w = context.measureText(row.text).width.toDouble();
+      final double w = measureTextWidth(context, row.text);
       if (w > maxTextW) {
         maxTextW = w;
       }

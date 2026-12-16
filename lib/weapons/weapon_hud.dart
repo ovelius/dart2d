@@ -71,9 +71,10 @@ extension WeaponStateHud on WeaponState {
       // Draw the currently selected weapon's name cleanly below the grid.
       context.font = 'bold 16px "Trebuchet MS", Arial, sans-serif';
       final String selectedWeaponName = weapons[selectedWeaponIndex].name;
-      final TextMetrics metrics = context.measureText(selectedWeaponName);
+      final double selectedWeaponW =
+          measureTextWidth(context, selectedWeaponName);
       final double textX =
-          layout.left + (layout.width - metrics.width) * 0.5;
+          layout.left + (layout.width - selectedWeaponW) * 0.5;
       final double rawTextY = layout.top + layout.height + 18.0;
       final double textY = rawTextY > _viewportHeight() - 4.0
           ? max(16.0, layout.top - 8.0)
@@ -117,7 +118,7 @@ extension WeaponStateHud on WeaponState {
     context.save();
     context.globalAlpha = isSelected ? 1.0 : 0.86;
     context.font = 'bold 10px "Trebuchet MS", Arial, sans-serif';
-    final double textW = context.measureText(label).width;
+    final double textW = measureTextWidth(context, label);
     final double pillW = max(32.0, min(tileSize - 4.0, textW + 12.0));
     const double pillH = 17.0;
     final double pillX = tileX + (tileSize - pillW) * 0.5;
@@ -831,7 +832,7 @@ extension WeaponStateHud on WeaponState {
     context.save();
     context.globalAlpha = alpha * 0.94;
     context.font = 'bold 12px "Trebuchet MS", Arial, sans-serif';
-    final double textW = context.measureText(weapon.name).width;
+    final double textW = measureTextWidth(context, weapon.name);
     final double pillW = padX * 2 + iconSize + gap + textW;
     final double pillX = center.x - pillW * 0.5;
     final double pillY = owner.position.y + owner.size.y + 28.0;

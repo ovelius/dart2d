@@ -496,6 +496,7 @@ class TerrainDebrisEffect extends MovingSprite {
     context.save();
 
     // 1. Terrain-tinted dust puffs billowing off the crater rim.
+    final bool useDustGradient = world.effectiveDetailScale >= 0.6;
     for (_DebrisDust d in _dust) {
       if (d.life <= 0) continue;
       double frac = (d.life / d.maxLife).clamp(0.0, 1.0);
@@ -503,41 +504,51 @@ class TerrainDebrisEffect extends MovingSprite {
       double r = d.maxRadius * (0.45 + 0.75 * ageFrac);
       double alpha = (ageFrac < 0.2 ? ageFrac / 0.2 : frac / 0.8) * 0.36;
       if (alpha <= 0.01) continue;
-      CanvasGradient grad = context.createRadialGradient(d.x, d.y, 0, d.x, d.y, r);
-      grad.addColorStop(0.0, "rgba(${d.colorRgb}, ${alpha.toStringAsFixed(2)})");
-      grad.addColorStop(1.0, "rgba(${d.colorRgb}, 0)");
-      context.fillStyle = grad;
+      if (useDustGradient) {
+        context.globalAlpha = 1.0;
+        CanvasGradient grad =
+            context.createRadialGradient(d.x, d.y, 0, d.x, d.y, r);
+        grad.addColorStop(
+            0.0, "rgba(${d.colorRgb}, ${alpha.toStringAsFixed(2)})");
+        grad.addColorStop(1.0, "rgba(${d.colorRgb}, 0)");
+        context.fillStyle = grad;
+      } else {
+        context.globalAlpha = alpha * 0.55;
+        context.fillStyle = "rgb(${d.colorRgb})".toJS;
+      }
       context.beginPath();
       context.arc(d.x, d.y, r, 0, pi * 2.0);
       context.fill();
     }
 
     // 2. Tumbling angular rocky terrain chunks sampled from the blasted ground.
+    context.strokeStyle = "rgba(20, 14, 10, 0.75)".toJS;
+    context.lineWidth = 0.9;
     for (_DebrisChunk c in _chunks) {
       if (c.life <= 0) continue;
       double frac = (c.life / c.maxLife).clamp(0.0, 1.0);
       double alpha = frac < 0.3 ? (frac / 0.3) : 1.0;
-      context.save();
-      context.translate(c.x, c.y);
-      context.rotate(c.angle);
+      double ca = cos(c.angle);
+      double sa = sin(c.angle);
       context.globalAlpha = alpha;
 
       context.beginPath();
       for (int i = 0; i < c.vxOffsets.length; i++) {
+        final double ox = c.vxOffsets[i];
+        final double oy = c.vyOffsets[i];
+        final double px = c.x + ox * ca - oy * sa;
+        final double py = c.y + ox * sa + oy * ca;
         if (i == 0) {
-          context.moveTo(c.vxOffsets[i], c.vyOffsets[i]);
+          context.moveTo(px, py);
         } else {
-          context.lineTo(c.vxOffsets[i], c.vyOffsets[i]);
+          context.lineTo(px, py);
         }
       }
       context.closePath();
 
       context.fillStyle = c.fillColor.toJS;
       context.fill();
-      context.strokeStyle = "rgba(20, 14, 10, 0.75)".toJS;
-      context.lineWidth = 0.9;
       context.stroke();
-      context.restore();
     }
 
     context.restore();

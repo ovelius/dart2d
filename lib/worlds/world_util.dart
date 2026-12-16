@@ -73,8 +73,8 @@ void _drawKeyCap(
   context.font = 'bold 15px "Trebuchet MS", Arial, sans-serif';
   context.fillStyle =
       (active ? "#ffffff" : "rgba(165, 175, 190, 0.42)").toJS;
-  final TextMetrics m = context.measureText(label);
-  context.fillText(label, x + (size - m.width) * 0.5, y + size * 0.65);
+  final double labelW = measureTextWidth(context, label);
+  context.fillText(label, x + (size - labelW) * 0.5, y + size * 0.65);
   context.restore();
 }
 
@@ -1122,9 +1122,9 @@ void drawWinView(CanvasRenderingContext2D context,
       killerSprite == null ? null : imageIndex.getImageById(killerSprite.imageId);
   context.font = 'bold ${_textSize}px "Trebuchet MS", Arial, sans-serif';
   String text = "${winner.name} you're winner!";
-  var metrics = context.measureText(text);
+  final double textW = measureTextWidth(context, text);
 
-  double messageLength = metrics.width + (killerSprite?.size.x ?? 0.0);
+  double messageLength = textW + (killerSprite?.size.x ?? 0.0);
   if (messageLength > width) {
     // OOps we are larger than screen. Reduce text size for next frame.
     _textSize -= 2;
@@ -1139,7 +1139,7 @@ void drawWinView(CanvasRenderingContext2D context,
         img,
         0, 0,
         frameWidth, img.height,
-        x + metrics.width + 8,  y - killerSprite.size.y - _textSize / 2,
+        x + textW + 8,  y - killerSprite.size.y - _textSize / 2,
         killerSprite.size.x * 2, killerSprite.size.y * 2);
   }
   _drawWinButtons(context, world, width, height, spriteIndex, imageIndex);

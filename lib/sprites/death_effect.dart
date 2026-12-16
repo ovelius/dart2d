@@ -698,17 +698,21 @@ class PlayerDeathEffect extends MovingSprite {
         double endR = 36.0 + 96.0 * (1.0 - pow(1.0 - rt, 2).toDouble());
         context.lineCap = "round";
         context.lineWidth = 2.8 * rAlpha + 0.6;
-        for (int i = 0; i < 10; i++) {
-          double a = (2.0 * pi * i / 10.0) + 0.25;
-          context.strokeStyle = (i.isEven
+        for (int parity = 0; parity < 2; parity++) {
+          context.strokeStyle = (parity == 0
                   ? "rgba(255, 255, 240, ${(rAlpha * 0.9).toStringAsFixed(2)})"
                   : (bloodEnabled
                       ? "rgba(255, 70, 80, ${(rAlpha * 0.85).toStringAsFixed(2)})"
                       : "rgba(255, 180, 70, ${(rAlpha * 0.85).toStringAsFixed(2)})"))
               .toJS;
           context.beginPath();
-          context.moveTo(pop.x + cos(a) * startR, pop.y + sin(a) * startR);
-          context.lineTo(pop.x + cos(a) * endR, pop.y + sin(a) * endR);
+          for (int i = parity; i < 10; i += 2) {
+            final double a = (2.0 * pi * i / 10.0) + 0.25;
+            final double ca = cos(a);
+            final double sa = sin(a);
+            context.moveTo(pop.x + ca * startR, pop.y + sa * startR);
+            context.lineTo(pop.x + ca * endR, pop.y + sa * endR);
+          }
           context.stroke();
         }
       }

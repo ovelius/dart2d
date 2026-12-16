@@ -4,6 +4,7 @@ import 'package:dart2d/net/helpers.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'dart:math';
 import 'package:dart2d/sprites/sprites.dart';
+import 'package:dart2d/util/canvas_text_cache.dart';
 import 'package:dart2d/util/config_params.dart';
 import 'package:dart2d/util/death_clip_recorder.dart';
 import 'package:dart2d/util/death_score_reporter.dart';
@@ -726,7 +727,7 @@ class LocalPlayerSprite extends MovingSprite {
       chatLines = _wrapSpeechBubbleText(context, chatText, maxLineWidth: 168.0);
       double widest = 0.0;
       for (final String line in chatLines) {
-        final double w = context.measureText(line).width.toDouble();
+        final double w = measureTextWidth(context, line);
         if (w > widest) widest = w;
       }
       bubbleW = max(68.0, widest + 24.0);
@@ -810,7 +811,7 @@ class LocalPlayerSprite extends MovingSprite {
     for (final String word in words) {
       if (word.isEmpty) continue;
       final String candidate = current.isEmpty ? word : '$current $word';
-      if (context.measureText(candidate).width <= maxLineWidth) {
+      if (measureTextWidth(context, candidate) <= maxLineWidth) {
         current = candidate;
       } else {
         if (current.isNotEmpty) {
@@ -821,7 +822,7 @@ class LocalPlayerSprite extends MovingSprite {
           String chunk = '';
           for (int i = 0; i < word.length; i++) {
             final String next = chunk + word[i];
-            if (context.measureText(next).width > maxLineWidth && chunk.isNotEmpty) {
+            if (measureTextWidth(context, next) > maxLineWidth && chunk.isNotEmpty) {
               lines.add(chunk);
               chunk = word[i];
             } else {
