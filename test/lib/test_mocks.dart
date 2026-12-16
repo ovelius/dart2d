@@ -1,4 +1,4 @@
-import 'package:dart2d/worlds/player_world_selector.dart';
+import 'package:dart2d/worlds/lobby_navigator.dart';
 import 'package:mockito/mockito.dart';
 import 'package:mockito/annotations.dart';
 import 'package:dart2d/util/util.dart';
@@ -25,7 +25,7 @@ import 'package:dart2d/sprites/sprites.dart';
 @GenerateNiceMocks([MockSpec<SpriteIndex>()])
 @GenerateNiceMocks([MockSpec<ChunkHelper>()])
 @GenerateNiceMocks([MockSpec<LocalPlayerSprite>()])
-@GenerateNiceMocks([MockSpec<PlayerWorldSelector>()])
+@GenerateNiceMocks([MockSpec<LobbyNavigator>()])
 
 
 // class MockImageIndex extends Mock implements ImageIndex {}

@@ -104,7 +104,7 @@ class Loader {
   late LocalStorage _localStorage;
   late ChunkHelper _chunkHelper;
   late ByteWorld _byteWorld;
-  late PlayerWorldSelector _playerWorldSelector;
+  late LobbyNavigator _lobbyNavigator;
   late CanvasRenderingContext2D _context;
   late int _width;
   late int _height;
@@ -131,7 +131,7 @@ class Loader {
   String? _lastClientEnterCommanderId = null;
   double _nextClientEnterSendTime = 0.0;
 
-  PlayerWorldSelector get playerWorldSelector => _playerWorldSelector;
+  LobbyNavigator get lobbyNavigator => _lobbyNavigator;
 
   int _byteWorldComputeSteps = 15;
   // How long until we can adjust _byteWorldComputeSteps again.
@@ -144,7 +144,7 @@ class Loader {
   Loader(
          this._localStorage,
          WorldCanvas canvasElement,
-         this._playerWorldSelector,
+         this._lobbyNavigator,
          this._imageIndex,
          this._network,
          this._chunkHelper,
@@ -229,7 +229,7 @@ class Loader {
       final bool entering = _currentState != LoaderState.PLAYER_SELECT;
       if (entering) {
         _selectorCenterpieceFade = 1.0;
-        _playerWorldSelector.startFadeIn();
+        _lobbyNavigator.startFadeIn();
         _backgroundLoadState = _currentState;
       }
       String? bgMessage;
@@ -245,7 +245,7 @@ class Loader {
         bgMessage = _currentMessage;
         bgProgress = _computeLoadingProgress();
         bgError = _currentState == LoaderState.ERROR;
-        _playerWorldSelector.stillFindingGame = !bgError;
+        _lobbyNavigator.stillFindingGame = !bgError;
       } else {
         _backgroundLoadState = null;
         // Tick connections in PLAYER_SELECT too so half-open peers time out and get pruned.
@@ -254,11 +254,11 @@ class Loader {
         if (_peerWrapper.getLastError() != null) {
           bgMessage = "ERROR: ${_peerWrapper.getLastError()}";
           bgError = true;
-          _playerWorldSelector.stillFindingGame = false;
+          _lobbyNavigator.stillFindingGame = false;
         } else if (!foundGame && !_createGameShown) {
           // Keep showing the bottom loader banner while probing peers for a game
           // instead of briefly flashing "CREATE NEW GAME".
-          _playerWorldSelector.stillFindingGame = true;
+          _lobbyNavigator.stillFindingGame = true;
           if (!_peerWrapper.connectedToServer()) {
             bgMessage = "Connecting to signaling server...";
           } else if (!_peerWrapper.hasReceivedActiveIds()) {
@@ -270,10 +270,10 @@ class Loader {
           }
         } else if (foundGame && _network.fallbackFromMissingTargetGame()) {
           _missingGameNoticeRemaining = 1.5;
-          _playerWorldSelector.stillFindingGame = true;
+          _lobbyNavigator.stillFindingGame = true;
           bgMessage = "Game not found â€” checking ongoing games...";
         } else {
-          _playerWorldSelector.stillFindingGame = false;
+          _lobbyNavigator.stillFindingGame = false;
           // Once "Create New Game" has appeared, never lock the player back in "Finding game...".
           if (_network.getServerConnection() == null) {
             _createGameShown = true;
@@ -331,15 +331,15 @@ class Loader {
       centerpieceAlpha: _selectorCenterpieceFade,
       showProwlingFin: shark == null,
     );
-    _playerWorldSelector.clearBackground = false;
-    _playerWorldSelector.frame(duration);
+    _lobbyNavigator.clearBackground = false;
+    _lobbyNavigator.frame(duration);
   }
 
   /// Clears any pending map selection or partial world download from a full
   /// commander and returns the peer to [LoaderState.WORLD_SELECT] so it can
   /// stay in the lobby and start or join another game.
   void resetToWorldSelectOnFullGame() {
-    _playerWorldSelector.clearSelectedWorldForRejection();
+    _lobbyNavigator.clearSelectedWorldForRejection();
     if (!completed()) {
       bufferedByteWorldOps.clear();
       _pendingSeedLogOps = null;
@@ -358,7 +358,7 @@ class Loader {
 
   void resetToPlayerSelect() {
     _currentState = LoaderState.PLAYER_SELECT;
-    _playerWorldSelector.reset();
+    _lobbyNavigator.reset();
     _network.gameState.reset();
     _network.clearDiscoveredGames();
     _completed = false;
@@ -411,8 +411,8 @@ class Loader {
 
   void _stepByteWorld(double duration) {
     if (!_byteWorld.worldImageSet()) {
-      _initByteWorld(_playerWorldSelector.selectedWorldName == null ?
-          "" : _playerWorldSelector.selectedWorldName!);
+      _initByteWorld(_lobbyNavigator.selectedWorldName == null ?
+          "" : _lobbyNavigator.selectedWorldName!);
     }
     for (int i = 0; i < _byteWorldComputeSteps && !_byteWorld.bedrockComputed(); i++) {
       _byteWorld.bedrockStep();
@@ -624,12 +624,12 @@ class Loader {
   }
 
   void _loaderGameStateTick([double duration = 0.01]) {
-    if (_playerWorldSelector.browsingActiveGames) {
+    if (_lobbyNavigator.browsingActiveGames) {
       _network.peer.tickConnections(duration, []);
       _tickWorldSelect(duration);
       return;
     }
-    if (_playerWorldSelector.forceCreateNewGame) {
+    if (_lobbyNavigator.forceCreateNewGame) {
       _activeJoinCommanderId = null;
       _lastClientEnterCommanderId = null;
       _tickWorldSelect(duration);
@@ -662,7 +662,7 @@ class Loader {
       _lastClientEnterCommanderId = null;
       _nextClientEnterSendTime = 0.0;
       if (!_imageIndex.imageIsLoaded(ImageIndex.WORLD_IMAGE_INDEX) &&
-          !_playerWorldSelector.worldSelectedAndLoaded()) {
+          !_lobbyNavigator.worldSelectedAndLoaded()) {
         // Restart world image download from the new commander, whose ByteWorld
         // already includes prior mutations.
         _chunkHelper.resetTransferForIndex(ImageIndex.WORLD_IMAGE_INDEX);
@@ -675,14 +675,14 @@ class Loader {
     serverConnection.tick(duration, []);
 
 
-    String? selectedWorldName = _playerWorldSelector.selectedWorldName;
+    String? selectedWorldName = _lobbyNavigator.selectedWorldName;
     // A world image has been selected and is currently loading.
     if (selectedWorldName != null
       && !_imageIndex.imageNameIsLoaded(selectedWorldName)) {
       setState(LoaderState.WORLD_LOADING);
       return;
     }
-    if (_playerWorldSelector.worldSelectedAndLoaded()) {
+    if (_lobbyNavigator.worldSelectedAndLoaded()) {
       if (!_byteWorld.byteWorldReady()) {
         _stepByteWorld(duration);
         return;
@@ -705,21 +705,21 @@ class Loader {
   }
 
   void _tickWorldSelect(double duration) {
-    if (_playerWorldSelector.worldSelectedAndLoaded()) {
+    if (_lobbyNavigator.worldSelectedAndLoaded()) {
       if (_byteWorld.byteWorldReady()) {
         setState(LoaderState.LOADED_AS_SERVER);
       } else {
         // World loaded compute bedrock data.
         _stepByteWorld(duration);
       }
-    } else if (_playerWorldSelector.selectedWorldName != null) {
+    } else if (_lobbyNavigator.selectedWorldName != null) {
       setState(LoaderState.WORLD_LOADING);
     } else {
       final bool entering = _currentState != LoaderState.WORLD_SELECT;
       if (entering) {
         _selectorCenterpieceFade =
             _currentState == LoaderState.PLAYER_SELECT ? 0.0 : 1.0;
-        _playerWorldSelector.startFadeIn();
+        _lobbyNavigator.startFadeIn();
       }
       _drawSelectorWithBackdrop(duration);
       setState(LoaderState.WORLD_SELECT);
@@ -878,7 +878,7 @@ class Loader {
     }
   }
 
-  String? selectedWorldName() => _playerWorldSelector.selectedWorldName;
+  String? selectedWorldName() => _lobbyNavigator.selectedWorldName;
 }
 
 Map<LoaderState, String> _STATE_DESCRIPTIONS = {

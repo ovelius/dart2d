@@ -29,7 +29,7 @@ import 'package:dart2d/util/mobile_controls.dart' as _i31;
 import 'package:dart2d/util/util.dart' as _i559;
 import 'package:dart2d/worlds/byteworld.dart' as _i401;
 import 'package:dart2d/worlds/loader.dart' as _i537;
-import 'package:dart2d/worlds/player_world_selector.dart' as _i394;
+import 'package:dart2d/worlds/lobby_navigator.dart' as _i1067;
 import 'package:dart2d/worlds/powerup_manager.dart' as _i745;
 import 'package:dart2d/worlds/world_listener.dart' as _i241;
 import 'package:dart2d/worlds/worlds.dart' as _i114;
@@ -180,7 +180,7 @@ extension GetItInjectableX on _i174.GetIt {
               gh<bool>(instanceName: 'touch_supported'),
               gh<_i988.WorldCanvas>(),
             ));
-        gh.singleton<_i394.PlayerWorldSelector>(() => _i394.PlayerWorldSelector(
+        gh.singleton<_i1067.LobbyNavigator>(() => _i1067.LobbyNavigator(
               gh<_i835.PacketListenerBindings>(),
               gh<_i835.Network>(),
               gh<_i559.MobileControls>(),
@@ -194,7 +194,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh.singleton<_i537.Loader>(() => _i537.Loader(
               gh<_i988.LocalStorage>(),
               gh<_i988.WorldCanvas>(),
-              gh<_i114.PlayerWorldSelector>(),
+              gh<_i114.LobbyNavigator>(),
               gh<_i883.ImageIndex>(),
               gh<_i835.Network>(),
               gh<_i835.ChunkHelper>(),

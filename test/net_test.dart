@@ -1544,7 +1544,7 @@ void main() {
       expect(joiner.network().peer.connections.containsKey("b"), isFalse);
 
       // Choosing PLAY NOW! commits to joining and immediately connects to 'b'.
-      joiner.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      joiner.loader.lobbyNavigator.maybeSelectPlayerOrMap();
       expect(joiner.network().peer.connections.containsKey("b"), isTrue);
     });
 

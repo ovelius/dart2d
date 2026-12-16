@@ -4,7 +4,7 @@ import 'package:dart2d/net/network.dart';
 import 'package:dart2d/net/state_updates.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/util/gamestate.dart';
-import 'package:dart2d/worlds/player_world_selector.dart';
+import 'package:dart2d/worlds/lobby_navigator.dart';
 import 'package:logging/logging.dart' show Logger;
 
 /// Handles incoming [StateUpdate_Update.gameState] packets for [Network].
@@ -146,7 +146,7 @@ class GameStateUpdateHandler {
   bool _ignoreAfterLocalMapTieBreakWin(
       ConnectionWrapper connection, GameStateProto newGameState) {
     final CommanderTieBreakOutcome tieBreakOutcome =
-        _network.world.loader.playerWorldSelector
+        _network.world.loader.lobbyNavigator
             .resolveIncomingCommanderGameState(connection, newGameState);
     if (tieBreakOutcome == CommanderTieBreakOutcome.localWinsIgnoreRemote) {
       log.info(

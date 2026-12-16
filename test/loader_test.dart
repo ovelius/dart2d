@@ -22,7 +22,7 @@ void main() {
   late MockPeerWrapper mockPeerWrapper;
   late MockChunkHelper mockChunkHelper;
   late MockGameState mockGameState;
-  late MockPlayerWorldSelector selector;
+  late MockLobbyNavigator selector;
   late MockByteWorld byteWorld;
   late LocalStorage localStorage;
   late StreamController<int> streamController;
@@ -40,7 +40,7 @@ void main() {
     mockPeerWrapper = new MockPeerWrapper();
     mockChunkHelper = new MockChunkHelper();
     mockGameState = new MockGameState();
-    selector = new MockPlayerWorldSelector();
+    selector = new MockLobbyNavigator();
     byteWorld = new MockByteWorld();
     when(mockNetwork.getPeer()).thenReturn(mockPeerWrapper);
     when(mockNetwork.peer).thenReturn(mockPeerWrapper);

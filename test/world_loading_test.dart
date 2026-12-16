@@ -1,4 +1,4 @@
-﻿library dart2d;
+library dart2d;
 
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -40,7 +40,7 @@ void main() {
     frameDraws(w);
     Loader loader = getIt<Loader>();
 
-    // Predefined random player name is set automatically by PlayerWorldSelector.
+    // Predefined random player name is set automatically by LobbyNavigator.
     expect(loader.currentState(), LoaderState.WEB_RTC_INIT);
     setPlayerName("fake");
     frameDraws(w);
@@ -110,8 +110,8 @@ void main() {
 
     expect(loader2.currentState(), LoaderState.WORLD_SELECT);
 
-    loader.playerWorldSelector.setSelectedMapIndexForTest(0);
-    loader2.playerWorldSelector.setSelectedMapIndexForTest(0);
+    loader.lobbyNavigator.setSelectedMapIndexForTest(0);
+    loader2.lobbyNavigator.setSelectedMapIndexForTest(0);
     frameDraws(w, 2);
     frameDraws(w2, 2);
     w.localKeyState.onKeyDown(KeyCodeDart.ENTER);
@@ -191,7 +191,7 @@ void main() {
         loadImages: true,
         initByteWorld: false);
     FakeImageFactory imageFactoryA = getIt<ImageFactory>() as FakeImageFactory;
-    PlayerWorldSelector selectorA = worldA.loader.playerWorldSelector;
+    LobbyNavigator selectorA = worldA.loader.lobbyNavigator;
 
     WormWorld worldB = await createTestWorld("b",
         signalPeerOpen: false,
@@ -222,7 +222,7 @@ void main() {
         loadImages: true,
         initByteWorld: false);
     FakeImageFactory imageFactoryD = getIt<ImageFactory>() as FakeImageFactory;
-    PlayerWorldSelector selectorD = worldD.loader.playerWorldSelector;
+    LobbyNavigator selectorD = worldD.loader.lobbyNavigator;
 
     WormWorld worldE = await createTestWorld("e",
         signalPeerOpen: false,
@@ -258,9 +258,9 @@ void main() {
 
     // 'a', 'b', and 'c' agree on map 0 (3/5 majority) so 'a' can start.
     selectorA.setSelectedMapIndexForTest(0);
-    worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
-    worldC.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
-    for (int i = 0; i < 4; i++) {
+    worldB.loader.lobbyNavigator.setSelectedMapIndexForTest(0);
+    worldC.loader.lobbyNavigator.setSelectedMapIndexForTest(0);
+    for (int i = 0; i < 16; i++) {
       worldA.frameDraw(0.05);
       worldB.frameDraw(0.05);
       worldC.frameDraw(0.05);
@@ -303,7 +303,7 @@ void main() {
 
     // Now 'd' and 'e' agree on map 5 (2/2) and start their own 2-player game together!
     selectorD.setSelectedMapIndexForTest(5);
-    worldE.loader.playerWorldSelector.setSelectedMapIndexForTest(5);
+    worldE.loader.lobbyNavigator.setSelectedMapIndexForTest(5);
     for (int i = 0; i < 4; i++) {
       worldD.frameDraw(KEY_FRAME_DEFAULT / 5);
       worldE.frameDraw(KEY_FRAME_DEFAULT / 5);
@@ -428,18 +428,18 @@ void main() {
     WormWorld worldA = await createTestWorld("a",
         signalPeerOpen: true,
         setPlayer: true,
-        setPlayerImage: true,
+        setPlayerImage: false,
         selectMap: false,
         completeLoader: false,
         loadImages: true,
         initByteWorld: false);
     FakeImageFactory imageFactoryA = getIt<ImageFactory>() as FakeImageFactory;
-    PlayerWorldSelector selectorA = worldA.loader.playerWorldSelector;
+    LobbyNavigator selectorA = worldA.loader.lobbyNavigator;
 
     WormWorld worldB = await createTestWorld("b",
         signalPeerOpen: false,
         setPlayer: true,
-        setPlayerImage: true,
+        setPlayerImage: false,
         selectMap: false,
         completeLoader: false,
         loadImages: true,
@@ -455,15 +455,20 @@ void main() {
         loadImages: true,
         initByteWorld: false);
     FakeImageFactory imageFactoryC = getIt<ImageFactory>() as FakeImageFactory;
-    PlayerWorldSelector selectorC = worldC.loader.playerWorldSelector;
+    LobbyNavigator selectorC = worldC.loader.lobbyNavigator;
 
     await signalOpen(worldB, ["a"]);
     await signalOpen(worldC, ["a", "b"]);
 
-    // Let 'c' enter WORLD_SELECT before 'a' and 'b' send their WORLD_SELECT votes.
-    for (int i = 0; i < 4; i++) {
+    // Let all peers finish initial ping/pong while 'a' & 'b' are still in
+    // PLAYER_SELECT and 'c' reaches WORLD_SELECT (1/1 vote).
+    for (int i = 0; i < 8; i++) {
+      worldA.frameDraw(0.05);
+      worldB.frameDraw(0.05);
       worldC.frameDraw(0.05);
     }
+    expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+    expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
     expect(worldC.loader.currentState(), equals(LoaderState.WORLD_SELECT));
 
     // Buffer 'c' so 'c' (1/1 on Lunar) and 'a'+'b' (2/2 on Villa) can start
@@ -472,18 +477,18 @@ void main() {
       conn.buffer = true;
     }
 
-    for (int i = 0; i < 4; i++) {
-      worldA.frameDraw(0.05);
-      worldB.frameDraw(0.05);
-    }
+    // Now 'a' and 'b' enter WORLD_SELECT and pick Villa (0); 'c' picks Lunar (5).
+    selectorA.maybeSelectPlayerOrMap();
+    worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
+    worldA.frameDraw(0.05);
+    worldB.frameDraw(0.05);
     expect(worldA.loader.currentState(), equals(LoaderState.WORLD_SELECT));
     expect(worldB.loader.currentState(), equals(LoaderState.WORLD_SELECT));
 
-    // Ensure 'a' and 'b' pick index 0 (Villa) and 'c' picks index 5 (Lunar).
     selectorA.setSelectedMapIndexForTest(0);
-    worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
+    worldB.loader.lobbyNavigator.setSelectedMapIndexForTest(0);
     selectorC.setSelectedMapIndexForTest(5);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 12; i++) {
       worldA.frameDraw(0.05);
       worldB.frameDraw(0.05);
     }
@@ -562,7 +567,7 @@ void main() {
         loadImages: true,
         initByteWorld: false);
     FakeImageFactory imageFactoryA = getIt<ImageFactory>() as FakeImageFactory;
-    PlayerWorldSelector selectorA = worldA.loader.playerWorldSelector;
+    LobbyNavigator selectorA = worldA.loader.lobbyNavigator;
 
     WormWorld worldZ = await createTestWorld("z",
         signalPeerOpen: false,
@@ -812,7 +817,7 @@ void main() {
       worldB.frameDraw(0.05);
     }
 
-    final PlayerWorldSelector selectorB = worldB.loader.playerWorldSelector;
+    final LobbyNavigator selectorB = worldB.loader.lobbyNavigator;
     expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
     expect(worldB.network().hasJoinableGame(), isTrue);
     expect(selectorB.playButtonRectForTest, isNotNull);

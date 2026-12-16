@@ -137,7 +137,7 @@ setPlayerImageId() {
 }
 
 setMap() {
-  PlayerWorldSelector selector = getIt<PlayerWorldSelector>();
+  LobbyNavigator selector = getIt<LobbyNavigator>();
   selector.setMapForTest("lion88.png");
 }
 

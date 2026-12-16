@@ -94,14 +94,14 @@ void main() {
 
       // 2. Host (worldA) selects player -> WORLD_SELECT.
       setPlayerName('HostA');
-      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
       _pumpBoth(worldA, worldB, 2);
       expect(worldA.loader.currentState(), equals(LoaderState.WORLD_SELECT),
           reason: 'Round $round: worldA should enter WORLD_SELECT');
 
       // 3. Host selects world/map -> WORLD_LOADING -> LOADED_AS_SERVER.
-      worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(round % 2);
-      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldA.loader.lobbyNavigator.setSelectedMapIndexForTest(round % 2);
+      worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
       await imageFactoryA.completeAllImages();
       for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
         _pumpBoth(worldA, worldB, 1);
@@ -113,7 +113,7 @@ void main() {
 
       // 4. Client (worldB) selects player -> joins worldA's active game.
       setPlayerName('ClientB');
-      worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
       _pumpBoth(worldA, worldB, 4);
       await imageFactoryB.completeAllImages();
       for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
@@ -252,10 +252,10 @@ void main() {
 
     // Round 1: worldA hosts, worldB joins, worldA wins.
     setPlayerName('HostA');
-    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     _pumpBoth(worldA, worldB, 2);
-    worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
-    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldA.loader.lobbyNavigator.setSelectedMapIndexForTest(0);
+    worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     await imageFactoryA.completeAllImages();
     for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
       _pumpBoth(worldA, worldB, 1);
@@ -263,7 +263,7 @@ void main() {
     expect(worldA.loader.currentState(), equals(LoaderState.LOADED_AS_SERVER));
 
     setPlayerName('ClientB');
-    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     _pumpBoth(worldA, worldB, 4);
     await imageFactoryB.completeAllImages();
     for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
@@ -303,15 +303,15 @@ void main() {
     // worldB must NOT get stuck in "Finding game to join..." due to ghostPeer.
     expect(worldB.network().peer.noMoreConnectionsAvailable(), isTrue);
     expect(worldB.network().findActiveGameConnection(), isTrue);
-    expect(worldB.loader.playerWorldSelector.stillFindingGame, isFalse);
+    expect(worldB.loader.lobbyNavigator.stillFindingGame, isFalse);
 
     // worldB starts hosting Match 2 while worldA is still on Game Over.
     setPlayerName('ClientB');
-    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     _pumpBoth(worldA, worldB, 2);
     expect(worldB.loader.currentState(), equals(LoaderState.WORLD_SELECT));
-    worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
-    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldB.loader.lobbyNavigator.setSelectedMapIndexForTest(1);
+    worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     await imageFactoryB.completeAllImages();
     for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
       _pumpBoth(worldA, worldB, 1);
@@ -333,7 +333,7 @@ void main() {
     expect(worldA.network().hasJoinableGame(), isTrue);
 
     setPlayerName('HostA');
-    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     _pumpBoth(worldA, worldB, 4);
     await imageFactoryA.completeAllImages();
     for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
@@ -386,10 +386,10 @@ void main() {
 
     // Round 1: worldB (higher natural ID 'b') hosts, worldA ('a') joins, worldB wins.
     setPlayerName('HostB');
-    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     _pumpBoth(worldA, worldB, 2);
-    worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
-    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldB.loader.lobbyNavigator.setSelectedMapIndexForTest(0);
+    worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     await imageFactoryB.completeAllImages();
     for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
       _pumpBoth(worldA, worldB, 1);
@@ -397,7 +397,7 @@ void main() {
     expect(worldB.loader.currentState(), equals(LoaderState.LOADED_AS_SERVER));
 
     setPlayerName('ClientA');
-    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     _pumpBoth(worldA, worldB, 4);
     await imageFactoryA.completeAllImages();
     for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
@@ -434,11 +434,11 @@ void main() {
     expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
 
     setPlayerName('HostA');
-    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     _pumpBoth(worldA, worldB, 2);
     expect(worldA.loader.currentState(), equals(LoaderState.WORLD_SELECT));
-    worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
-    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldA.loader.lobbyNavigator.setSelectedMapIndexForTest(1);
+    worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     await imageFactoryA.completeAllImages();
     for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
       _pumpBoth(worldA, worldB, 1);
@@ -464,7 +464,7 @@ void main() {
     expect(worldB.network().hasJoinableGame(), isTrue);
 
     setPlayerName('ClientB');
-    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     _pumpBoth(worldA, worldB, 4);
     await imageFactoryB.completeAllImages();
     for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
@@ -516,10 +516,10 @@ void main() {
     _pumpBoth(worldA, worldB, 5);
 
     setPlayerName('Anna2');
-    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     _pumpBoth(worldA, worldB, 2);
-    worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
-    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldA.loader.lobbyNavigator.setSelectedMapIndexForTest(1);
+    worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     await imageFactoryA.completeAllImages();
     for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
       _pumpBoth(worldA, worldB, 1);
@@ -527,7 +527,7 @@ void main() {
 
     // Use identical player name to verify connectionId-based rematch voting.
     setPlayerName('Anna2');
-    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     _pumpBoth(worldA, worldB, 4);
     await imageFactoryB.completeAllImages();
     for (int i = 0; i < 40 && !worldB.loaderCompleted(); i++) {
@@ -648,14 +648,14 @@ void main() {
     }
 
     setPlayerName('HostA');
-    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     for (int i = 0; i < 2; i++) {
       worldA.frameDraw(0.05);
       worldB.frameDraw(0.05);
       worldC.frameDraw(0.05);
     }
-    worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(1);
-    worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldA.loader.lobbyNavigator.setSelectedMapIndexForTest(1);
+    worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     await imageFactoryA.completeAllImages();
     for (int i = 0; i < 40 && !worldA.loaderCompleted(); i++) {
       worldA.frameDraw(0.05);
@@ -664,7 +664,7 @@ void main() {
     }
 
     setPlayerName('ClientB');
-    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     for (int i = 0; i < 10; i++) {
       worldA.frameDraw(0.05);
       worldB.frameDraw(0.05);
@@ -681,7 +681,7 @@ void main() {
     }
 
     setPlayerName('ClientC');
-    worldC.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+    worldC.loader.lobbyNavigator.maybeSelectPlayerOrMap();
     for (int i = 0; i < 10; i++) {
       worldA.frameDraw(0.05);
       worldB.frameDraw(0.05);

@@ -26,7 +26,7 @@ import 'world_generator.dart';
 import 'world_themes.dart';
 import 'world_util.dart';
 import 'dart:math';
-import 'player_world_selector.dart';
+import 'lobby_navigator.dart';
 
 @Singleton(scope: 'world')
 class WormWorld extends World {
@@ -178,7 +178,7 @@ class WormWorld extends World {
     syncSandboxModeFromGameState();
     worldListener.setWorld(this);
     this._spatialGrid = new SpatialGrid(128.0);
-    this.loader.playerWorldSelector.registerRollbackHandler(
+    this.loader.lobbyNavigator.registerRollbackHandler(
         (String winnerId, String winnerMapName) {
       this.rollbackToRemoteMapSelection(winnerId, winnerMapName);
     });
@@ -693,8 +693,8 @@ class WormWorld extends World {
   bool _drawWinScreenIfNeeded(double duration) {
     final bool inActiveOrJoiningFlow = playerSprite != null ||
         loader.completed() ||
-        (!loader.playerWorldSelector.forceCreateNewGame &&
-            (loader.playerWorldSelector.playerSelected() ||
+        (!loader.lobbyNavigator.forceCreateNewGame &&
+            (loader.lobbyNavigator.playerSelected() ||
                 loader.currentState() == LoaderState.CONNECTING_TO_GAME ||
                 loader.currentState() == LoaderState.LOADING_GAMESTATE ||
                 loader.currentState() == LoaderState.COMPUTING_BYTE_WORLD ||
@@ -744,7 +744,7 @@ class WormWorld extends World {
   }
 
   void frameDraw([double duration = 0.01, bool slowDown = false]) {
-    loader.playerWorldSelector.tickTieBreakTimer(duration);
+    loader.lobbyNavigator.tickTieBreakTimer(duration);
 
     if (!loader.completed()) {
       if (loader.loadedAsServer()) {
@@ -1567,7 +1567,7 @@ class WormWorld extends World {
   void adjustPlayerSprite(LocalPlayerSprite playerSprite, int playerSpriteId) {
     HTMLImageElement img = _imageIndex.getImageById(playerSpriteId);
     int height = img.height;
-    int width = PlayerWorldSelector.playerSpriteWidth(_imageIndex.imageNameFromIndex(playerSpriteId));
+    int width = LobbyNavigator.playerSpriteWidth(_imageIndex.imageNameFromIndex(playerSpriteId));
     double ratio = height / width;
     final int frameCount = width > 0 ? max(1, img.width ~/ width) : 4;
     playerSprite.size = new Vec2.copy(LocalPlayerSprite.DEFAULT_PLAYER_SIZE);
@@ -1749,8 +1749,8 @@ class WormWorld extends World {
 
   void connectToAllPeersInGameState() {
     final bool committedToJoin = loader.completed() ||
-        (loader.playerWorldSelector.playerSelected() &&
-            !loader.playerWorldSelector.forceCreateNewGame);
+        (loader.lobbyNavigator.playerSelected() &&
+            !loader.lobbyNavigator.forceCreateNewGame);
     if (!committedToJoin) {
       return;
     }

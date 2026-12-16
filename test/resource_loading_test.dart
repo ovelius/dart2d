@@ -332,8 +332,8 @@ void main() {
       stateB.onKeyUp(KeyCodeDart.SPACE);
 
       // Ensure both peers in WORLD_SELECT agree on the same map vote (2/2).
-      loaderA.playerWorldSelector.setSelectedMapIndexForTest(0);
-      loaderB.playerWorldSelector.setSelectedMapIndexForTest(0);
+      loaderA.lobbyNavigator.setSelectedMapIndexForTest(0);
+      loaderB.lobbyNavigator.setSelectedMapIndexForTest(0);
       for (int i = 0; i < 4; i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT);
         worldB.frameDraw(KEY_FRAME_DEFAULT);
@@ -449,7 +449,7 @@ void main() {
       // First tick with no connections -> Create Game appears (stillFindingGame=false).
       world.loader.loaderTick(0.01);
       expect(world.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
-      expect(world.loader.playerWorldSelector.stillFindingGame, isFalse);
+      expect(world.loader.lobbyNavigator.stillFindingGame, isFalse);
 
       // Inject a new half-open peer connection afterwards.
       final ConnectionWrapper halfOpen = ConnectionWrapper(
@@ -464,7 +464,7 @@ void main() {
       world.network().peer.connections['a'] = halfOpen;
 
       world.loader.loaderTick(0.01);
-      expect(world.loader.playerWorldSelector.stillFindingGame, isFalse);
+      expect(world.loader.lobbyNavigator.stillFindingGame, isFalse);
       expect(world.loader.currentState(), isNot(equals(LoaderState.FINDING_SERVER)));
     });
   });

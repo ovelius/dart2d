@@ -15,8 +15,8 @@ import 'package:dart2d/res/imageindex.dart';
 import 'package:dart2d/sprites/sprites.dart';
 
 @Singleton(scope: 'world')
-class PlayerWorldSelector {
-  static final Logger _log = Logger('PlayerWorldSelector');
+class LobbyNavigator {
+  static final Logger _log = Logger('LobbyNavigator');
   static const double MAP_TIE_BREAK_WINDOW_SECONDS = 1.0;
   static const double _TIE_BREAK_IN_FLIGHT_GRACE_SECONDS = 2.5;
   static final double UPDATE_SELECTION_TO_NETWORK_TIME = 0.3;
@@ -150,7 +150,7 @@ class PlayerWorldSelector {
       _otherLobbySelections = <String,
           ({String name, int worldIndex, int spriteIndex, DateTime lastSeen})>{};
 
-  PlayerWorldSelector(
+  LobbyNavigator(
       this._packetListenerBindings,
       this._network,
       this._mobileControls,
@@ -1899,7 +1899,7 @@ class PlayerWorldSelector {
   int get selectedPlayerSpriteIndexForTest => _selectedPlayerSprite;
 
   void setSelectedMapIndexForTest(int index) {
-    _selectedMap = index % PlayerWorldSelector.AVAILABLE_MAPS.length;
+    _selectedMap = index % LobbyNavigator.AVAILABLE_MAPS.length;
   }
 
   CommanderTieBreakOutcome resolveIncomingCommanderGameState(
@@ -1914,7 +1914,7 @@ class PlayerWorldSelector {
     if (_selectedLocally) {
       if (_isWithinLocalTieBreakWindow() &&
           remoteId.compareTo(localId) > 0) {
-        PlayerWorldSelector._log.info(
+        LobbyNavigator._log.info(
             "GameState tie-break won by higher natural ID '$remoteId' over '$localId'; rolling back local selection.");
         _applyRemoteWinningSelection(remoteId, newGameState.mapName);
         return CommanderTieBreakOutcome.remoteWinsRollbackToRemote;
