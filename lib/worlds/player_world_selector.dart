@@ -855,16 +855,54 @@ class PlayerWorldSelector {
     } else if (_browsingActiveGames) {
       _drawActiveGamesBrowser(duration);
     } else {
+      _syncBotVoteToMajorityWorld();
       _drawMegaManWorldSelector(duration);
       if (_isAutobot &&
           _selectedWorldName == null &&
           _imageIndex.finishedLoadingImages() &&
           !_network.hasJoinableGame()) {
-        _selectedMap = Random().nextInt(WORLD_THEMES.length);
+        if (_otherLobbySelections.isEmpty) {
+          _selectedMap = Random().nextInt(WORLD_THEMES.length);
+        }
         maybeSelectPlayerOrMap();
       }
     }
     _tickSendSelectionToNetwork(duration);
+  }
+
+  /// Moves a bot player's vote to the world with the most votes among other
+  /// active peers in WORLD_SELECT so the bot never blocks human majority.
+  void _syncBotVoteToMajorityWorld() {
+    if (_botName.isEmpty || _selectedWorldName != null) {
+      return;
+    }
+    _pruneLobbySelections();
+    if (_otherLobbySelections.isEmpty) {
+      return;
+    }
+    final Map<int, int> counts = <int, int>{};
+    for (final entry in _otherLobbySelections.values) {
+      final int idx = entry.worldIndex;
+      if (idx >= 0 && idx < WORLD_THEMES.length) {
+        counts[idx] = (counts[idx] ?? 0) + 1;
+      }
+    }
+    if (counts.isEmpty) {
+      return;
+    }
+    int bestWorld = _selectedMap;
+    int bestCount = counts[_selectedMap] ?? 0;
+    counts.forEach((int worldIdx, int count) {
+      if (count > bestCount || (count == bestCount && worldIdx < bestWorld)) {
+        bestCount = count;
+        bestWorld = worldIdx;
+      }
+    });
+    if (_selectedMap != bestWorld) {
+      _selectedMap = bestWorld;
+      _sendWorldSelectUiAction(_selectedMap);
+      _nextSendToNetwork = UPDATE_SELECTION_TO_NETWORK_TIME;
+    }
   }
 
   void _sendWorldSelectUiAction(int worldIndex) {

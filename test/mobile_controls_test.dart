@@ -1654,5 +1654,66 @@ void main() {
       worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
       expect(worldA.loader.playerWorldSelector.selectedWorldName, isNotNull);
     });
+
+    test('Bot automatically votes for the majority selected world', () async {
+      final WormWorld worldA = await createTestWorld(
+        'a',
+        signalPeerOpen: true,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+
+      configParameters['bot'] = <String>['Anna2'];
+      addTearDown(() => configParameters.remove('bot'));
+      final WormWorld worldB = await createTestWorld(
+        'b',
+        signalPeerOpen: false,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      await signalOpen(worldB, <String>['a']);
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      // Human A enters WORLD_SELECT and selects map 3; bot B automatically matches.
+      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(3);
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      final statusMap3 =
+          worldA.loader.playerWorldSelector.selectedWorldVoteStatus();
+      expect(statusMap3.total, equals(2));
+      expect(statusMap3.votes, equals(2));
+      expect(statusMap3.hasMajority, isTrue);
+
+      // Human A switches to map 5 -> bot B follows automatically.
+      worldA.loader.playerWorldSelector.setSelectedMapIndexForTest(5);
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      final statusMap5 =
+          worldA.loader.playerWorldSelector.selectedWorldVoteStatus();
+      expect(statusMap5.total, equals(2));
+      expect(statusMap5.votes, equals(2));
+      expect(statusMap5.hasMajority, isTrue);
+
+      worldA.loader.playerWorldSelector.maybeSelectPlayerOrMap();
+      expect(worldA.loader.playerWorldSelector.selectedWorldName, isNotNull);
+    });
   });
 }

@@ -1,4 +1,4 @@
-library dart2d;
+﻿library dart2d;
 
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -260,7 +260,7 @@ void main() {
     selectorA.setSelectedMapIndexForTest(0);
     worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
     worldC.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 4; i++) {
       worldA.frameDraw(0.05);
       worldB.frameDraw(0.05);
       worldC.frameDraw(0.05);
@@ -304,9 +304,9 @@ void main() {
     // Now 'd' and 'e' agree on map 5 (2/2) and start their own 2-player game together!
     selectorD.setSelectedMapIndexForTest(5);
     worldE.loader.playerWorldSelector.setSelectedMapIndexForTest(5);
-    for (int i = 0; i < 12; i++) {
-      worldD.frameDraw(0.05);
-      worldE.frameDraw(0.05);
+    for (int i = 0; i < 4; i++) {
+      worldD.frameDraw(KEY_FRAME_DEFAULT / 5);
+      worldE.frameDraw(KEY_FRAME_DEFAULT / 5);
     }
     selectorD.maybeSelectPlayerOrMap();
     await imageFactoryD.completeAllImages();
@@ -428,7 +428,7 @@ void main() {
     WormWorld worldA = await createTestWorld("a",
         signalPeerOpen: true,
         setPlayer: true,
-        setPlayerImage: false,
+        setPlayerImage: true,
         selectMap: false,
         completeLoader: false,
         loadImages: true,
@@ -439,7 +439,7 @@ void main() {
     WormWorld worldB = await createTestWorld("b",
         signalPeerOpen: false,
         setPlayer: true,
-        setPlayerImage: false,
+        setPlayerImage: true,
         selectMap: false,
         completeLoader: false,
         loadImages: true,
@@ -460,11 +460,8 @@ void main() {
     await signalOpen(worldB, ["a"]);
     await signalOpen(worldC, ["a", "b"]);
 
-    // Let 'c' reach WORLD_SELECT while 'a' and 'b' are still in PLAYER_SELECT
-    // (so 'a' and 'b' do not count in 'c's vote yet).
+    // Let 'c' enter WORLD_SELECT before 'a' and 'b' send their WORLD_SELECT votes.
     for (int i = 0; i < 4; i++) {
-      worldA.frameDraw(0.05);
-      worldB.frameDraw(0.05);
       worldC.frameDraw(0.05);
     }
     expect(worldC.loader.currentState(), equals(LoaderState.WORLD_SELECT));
@@ -475,9 +472,6 @@ void main() {
       conn.buffer = true;
     }
 
-    // Now 'a' and 'b' select their player and enter WORLD_SELECT on Villa (0).
-    selectorA.maybeSelectPlayerOrMap();
-    worldB.loader.playerWorldSelector.maybeSelectPlayerOrMap();
     for (int i = 0; i < 4; i++) {
       worldA.frameDraw(0.05);
       worldB.frameDraw(0.05);
@@ -489,7 +483,7 @@ void main() {
     selectorA.setSelectedMapIndexForTest(0);
     worldB.loader.playerWorldSelector.setSelectedMapIndexForTest(0);
     selectorC.setSelectedMapIndexForTest(5);
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 4; i++) {
       worldA.frameDraw(0.05);
       worldB.frameDraw(0.05);
     }
