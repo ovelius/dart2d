@@ -65,6 +65,59 @@ void main() {
       expect(gov.tier, equals(QualityTier.high));
     });
 
+    test('PerformanceGovernor applies exponential backoff on repeated LOW<->MEDIUM flip-flops and resets after stable recovery', () {
+      final PerformanceGovernor gov = PerformanceGovernor();
+
+      // Drop HIGH -> LOW initially (backoff level stays 0).
+      for (int i = 0; i < 15; i++) {
+        gov.update(0.10, 24.0);
+      }
+      expect(gov.tier, equals(QualityTier.low));
+      expect(gov.stepUpBackoffLevel, equals(0));
+
+      // First step-up after 4.0s hold at 60 FPS -> MEDIUM.
+      for (int i = 0; i < 45; i++) {
+        gov.update(0.10, 60.0);
+      }
+      expect(gov.tier, equals(QualityTier.medium));
+
+      // Device can't sustain MEDIUM -> drops back to LOW within 10s, increasing backoff to 1 (8s hold).
+      for (int i = 0; i < 12; i++) {
+        gov.update(0.10, 24.0);
+      }
+      expect(gov.tier, equals(QualityTier.low));
+      expect(gov.stepUpBackoffLevel, equals(1));
+
+      // After 5.0s at 60 FPS, must still stay LOW (requires 8.0s now!).
+      for (int i = 0; i < 50; i++) {
+        gov.update(0.10, 60.0);
+      }
+      expect(gov.tier, equals(QualityTier.low));
+
+      // Another 4.0s at 60 FPS (total 9.0s >= 8.0s) -> steps up to MEDIUM.
+      for (int i = 0; i < 40; i++) {
+        gov.update(0.10, 60.0);
+      }
+      expect(gov.tier, equals(QualityTier.medium));
+
+      // Fail MEDIUM a second time -> backoff level 2 (16s hold).
+      for (int i = 0; i < 12; i++) {
+        gov.update(0.10, 24.0);
+      }
+      expect(gov.tier, equals(QualityTier.low));
+      expect(gov.stepUpBackoffLevel, equals(2));
+
+      // Now stay at 60 FPS for 17.0s -> steps up to MEDIUM, then stay stable >= 10s -> backoff resets to 0.
+      for (int i = 0; i < 170; i++) {
+        gov.update(0.10, 60.0);
+      }
+      expect(gov.tier, equals(QualityTier.medium));
+      for (int i = 0; i < 105; i++) {
+        gov.update(0.10, 60.0);
+      }
+      expect(gov.stepUpBackoffLevel, equals(0));
+    });
+
     test('ByteWorld isCanvasCollide and clearAt update collision buffer without afterData GPU readback', () async {
       final WormWorld worldA = await createTestWorld('a');
       final ByteWorld bw = worldA.byteWorld;

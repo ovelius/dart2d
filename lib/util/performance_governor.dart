@@ -38,6 +38,9 @@ class PerformanceGovernor {
   static const double COMMANDER_STEP_DOWN_HOLD_SECONDS = 0.50;
   static const double COMMANDER_STEP_UP_HOLD_SECONDS = 5.0;
   static const double SLOW_FRAME_DURATION_SECONDS = 0.041;
+  static const double STEP_UP_STABLE_WINDOW_SECONDS = 10.0;
+  static const double MAX_STEP_UP_HOLD_SECONDS = 60.0;
+  static const int MAX_STEP_UP_BACKOFF_LEVEL = 4;
 
   QualityTier _tier = QualityTier.high;
   QualityTier _maxTier = QualityTier.high;
@@ -46,10 +49,13 @@ class PerformanceGovernor {
   double _lowHoldSeconds = 0.0;
   double _highHoldSeconds = 0.0;
   int _slowFrames = 0;
+  int _stepUpBackoffLevel = 0;
+  double? _sinceStepUpSeconds;
 
   QualityTier get tier => _tier;
   double get smoothedFps => _smoothedFps;
   int get slowFrames => _slowFrames;
+  int get stepUpBackoffLevel => _stepUpBackoffLevel;
 
   /// Caps the highest visual quality tier allowed (used on iOS WebKit to skip
   /// heavy CanvasGradient / additive blending passes while keeping 15Hz net FPS).
@@ -197,9 +203,21 @@ class PerformanceGovernor {
         : CLIENT_STEP_DOWN_HOLD_SECONDS;
     final double stepUpThreshold =
         isCommander ? COMMANDER_STEP_UP_FPS : CLIENT_STEP_UP_FPS;
-    final double stepUpHold = isCommander
+    final double baseStepUpHold = isCommander
         ? COMMANDER_STEP_UP_HOLD_SECONDS
         : CLIENT_STEP_UP_HOLD_SECONDS;
+    final double stepUpHold = min(
+      MAX_STEP_UP_HOLD_SECONDS,
+      baseStepUpHold * (1 << _stepUpBackoffLevel),
+    );
+
+    if (_sinceStepUpSeconds != null) {
+      _sinceStepUpSeconds = _sinceStepUpSeconds! + dt;
+      if (_sinceStepUpSeconds! >= STEP_UP_STABLE_WINDOW_SECONDS) {
+        _stepUpBackoffLevel = 0;
+        _sinceStepUpSeconds = null;
+      }
+    }
 
     // 1. Check fast step-down conditions.
     final bool wantsStepDown =
@@ -211,6 +229,11 @@ class PerformanceGovernor {
       _highHoldSeconds = 0.0;
       if (_lowHoldSeconds >= stepDownHold) {
         _lowHoldSeconds = 0.0;
+        if (_sinceStepUpSeconds != null) {
+          _stepUpBackoffLevel =
+              min(MAX_STEP_UP_BACKOFF_LEVEL, _stepUpBackoffLevel + 1);
+          _sinceStepUpSeconds = null;
+        }
         if (_tier == QualityTier.high) {
           _tier = _smoothedFps < lowThreshold
               ? QualityTier.low
@@ -232,6 +255,7 @@ class PerformanceGovernor {
         final QualityTier next =
             _tier == QualityTier.low ? QualityTier.medium : QualityTier.high;
         _tier = next.index < _maxTier.index ? _maxTier : next;
+        _sinceStepUpSeconds = 0.0;
       }
     } else {
       _highHoldSeconds = max(0.0, _highHoldSeconds - dt);
@@ -246,6 +270,8 @@ class PerformanceGovernor {
     }
     _lowHoldSeconds = 0.0;
     _highHoldSeconds = 0.0;
+    _stepUpBackoffLevel = 0;
+    _sinceStepUpSeconds = null;
   }
 
   void reset() {
@@ -254,5 +280,7 @@ class PerformanceGovernor {
     _hasSample = false;
     _lowHoldSeconds = 0.0;
     _highHoldSeconds = 0.0;
+    _stepUpBackoffLevel = 0;
+    _sinceStepUpSeconds = null;
   }
 }
