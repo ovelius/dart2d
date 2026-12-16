@@ -1531,6 +1531,14 @@ class Network {
     }
   }
 
+  bool safeHasActiveWorldSelectPeer(String peerId) {
+    try {
+      return world.loader.lobbyNavigator.hasActiveWorldSelectPeer(peerId);
+    } catch (_) {
+      return false;
+    }
+  }
+
   void handleCommanderLostWhileJoining(
     String droppedCommanderId,
     Map<String, ConnectionWrapper> remainingConnections,

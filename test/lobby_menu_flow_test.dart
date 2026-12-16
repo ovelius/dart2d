@@ -1195,5 +1195,79 @@ void main() {
       worldA.loader.lobbyNavigator.maybeSelectPlayerOrMap();
       expect(worldA.loader.lobbyNavigator.selectedWorldName, isNotNull);
     });
+
+    test('findActiveGameConnection keeps WORLD_SELECT peers when unprobed peer has no active game', () async {
+      final WormWorld worldB = await createTestWorld(
+        'b',
+        signalPeerOpen: true,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldC = await createTestWorld(
+        'c',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldD = await createTestWorld(
+        'd',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldE = await createTestWorld(
+        'e',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      await signalOpen(worldC, <String>['b']);
+      await signalOpen(worldD, <String>['b', 'c']);
+      await signalOpen(worldE, <String>['b', 'c', 'd']);
+
+      final WormWorld worldA = await createTestWorld(
+        'a',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      // Include a 5th unprobed non-game peer 'z' alongside the 4 WORLD_SELECT peers.
+      await signalOpen(worldA, <String>['b', 'c', 'd', 'e', 'z']);
+      expect(worldA.network().peer.hasMaxAutoConnections(), isTrue);
+      expect(worldA.network().peer.hasUnprobedPeers(), isTrue);
+      expect(worldA.network().peer.hasUnprobedGamePeer(), isFalse);
+
+      for (int i = 0; i < 12; i++) {
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+        worldD.frameDraw(0.05);
+        worldE.frameDraw(0.05);
+        worldA.frameDraw(0.05);
+      }
+
+      // All 4 WORLD_SELECT peers must stay connected to 'a'.
+      expect(worldA.network().safeActiveConnections().keys,
+          containsAll(<String>['b', 'c', 'd', 'e']));
+    });
   });
 }

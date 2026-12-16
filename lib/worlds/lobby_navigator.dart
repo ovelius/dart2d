@@ -702,6 +702,12 @@ class LobbyNavigator {
         now.difference(entry.lastSeen).inMilliseconds > 1500);
   }
 
+  /// True when [peerId] has an active (non-stale) WORLD_SELECT vote.
+  bool hasActiveWorldSelectPeer(String peerId) {
+    _pruneLobbySelections();
+    return _otherLobbySelections.containsKey(peerId);
+  }
+
   /// Computes current lobby vote counts and strict majority status for [_selectedMap].
   ({int votes, int needed, int total, bool hasMajority})
       selectedWorldVoteStatus() {

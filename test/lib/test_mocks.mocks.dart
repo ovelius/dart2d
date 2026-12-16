@@ -1379,6 +1379,15 @@ class MockNetwork extends _i1.Mock implements _i13.Network {
           as bool);
 
   @override
+  bool safeHasActiveWorldSelectPeer(String? peerId) =>
+      (super.noSuchMethod(
+            Invocation.method(#safeHasActiveWorldSelectPeer, [peerId]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   void handleCommanderLostWhileJoining(
     String? droppedCommanderId,
     Map<String, _i9.ConnectionWrapper>? remainingConnections,
@@ -2028,6 +2037,15 @@ class MockPeerWrapper extends _i1.Mock implements _i6.PeerWrapper {
   bool hasUnprobedPeers() =>
       (super.noSuchMethod(
             Invocation.method(#hasUnprobedPeers, []),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  bool hasUnprobedGamePeer() =>
+      (super.noSuchMethod(
+            Invocation.method(#hasUnprobedGamePeer, []),
             returnValue: false,
             returnValueForMissingStub: false,
           )
@@ -6113,6 +6131,15 @@ class MockLobbyNavigator extends _i1.Mock implements _i4.LobbyNavigator {
     Invocation.method(#selectActiveGameByIndex, [index]),
     returnValueForMissingStub: null,
   );
+
+  @override
+  bool hasActiveWorldSelectPeer(String? peerId) =>
+      (super.noSuchMethod(
+            Invocation.method(#hasActiveWorldSelectPeer, [peerId]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
 
   @override
   ({bool hasMajority, int needed, int total, int votes})

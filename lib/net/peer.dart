@@ -269,6 +269,21 @@ class PeerWrapper {
         !_unreachablePeerIds.contains(id));
   }
 
+  /// True when at least one unprobed peer has an active game in signaling.
+  bool hasUnprobedGamePeer() {
+    final List<String>? peerIds = _activeIds;
+    if (peerIds == null) {
+      return false;
+    }
+    final Map<String, PeerGameInfo> gameInfo = serverChannel.peerGameInfo;
+    return peerIds.any((String id) =>
+        id != this.id &&
+        !connections.containsKey(id) &&
+        !_closedConnectionPeers.contains(id) &&
+        !_unreachablePeerIds.contains(id) &&
+        gameInfo.containsKey(id));
+  }
+
   /// Optional peer ID to connect to first (e.g. from `#!game=...&peer=...`).
   String? preferredPeerId;
 

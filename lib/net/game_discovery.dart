@@ -318,10 +318,22 @@ class GameDiscoveryAndUrlSync {
       // still in WORLD_SELECT aren't blacklisted before starting a game.
       if (_network.peer.hasMaxAutoConnections() &&
           _network.peer.hasUnprobedPeers()) {
-        for (int i = 0; i < closeAbleNotServer.length; i++) {
+        final List<String> nonWorldSelectPeers = closeAbleNotServer
+            .where((String id) => !_network.safeHasActiveWorldSelectPeer(id))
+            .toList();
+        final List<String> candidates = nonWorldSelectPeers.isNotEmpty
+            ? nonWorldSelectPeers
+            : (_network.peer.hasUnprobedGamePeer()
+                ? closeAbleNotServer
+                : const <String>[]);
+        if (candidates.isEmpty) {
+          // All connected peers are active in WORLD_SELECT and no unprobed peer
+          // has an active game in signaling; keep the lobby group intact.
+          return true;
+        }
+        for (int i = 0; i < candidates.length; i++) {
           if (i > 1) break;
-          final ConnectionWrapper connection =
-              connections[closeAbleNotServer[i]]!;
+          final ConnectionWrapper connection = connections[candidates[i]]!;
           log.info("Closing connection $connection in search for game.");
           connection.close("No game found");
           _network.peer.removeClosedConnection(connection.id);
