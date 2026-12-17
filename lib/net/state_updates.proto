@@ -170,6 +170,12 @@ message PlayerUiAction {
   optional UiAction action = 3 [default = WORLD_SELECT];
   optional string connection_id = 4;
   optional int32 player_sprite_index = 5 [default = -1];
+  // Peer ID of the elected Lobby Commander coordinating this WORLD_SELECT lobby.
+  optional string lobby_commander_id = 6;
+  // Peer IDs currently participating in this lobby (used to complete the in-lobby WebRTC mesh).
+  repeated string lobby_member_ids = 7;
+  // Unique UUID identifying this WORLD_SELECT lobby before a match starts.
+  optional string lobby_uuid = 8;
 }
 
 message CommanderGameReply {

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:dart2d/bindings/annotations.dart';
+import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/sounds.dart';
@@ -1268,6 +1269,449 @@ void main() {
       // All 4 WORLD_SELECT peers must stay connected to 'a'.
       expect(worldA.network().safeActiveConnections().keys,
           containsAll(<String>['b', 'c', 'd', 'e']));
+    });
+
+    test('PeerGameInfo JSON round-trip and autoConnect skips full lobbies',
+        () async {
+      final PeerGameInfo info = PeerGameInfo(
+        gameId: 'lobby-123',
+        mapName: '',
+        protocolVersion: GameState.PROTOCOL_VERSION,
+        playerCount: 4,
+        inLobby: true,
+      );
+      final Map<String, dynamic> json = info.toJson();
+      final PeerGameInfo? decoded = PeerGameInfo.fromJson(json);
+      expect(decoded, isNotNull);
+      expect(decoded!.gameId, equals('lobby-123'));
+      expect(decoded.playerCount, equals(4));
+      expect(decoded.inLobby, isTrue);
+
+      final PeerGameInfo? legacyDecoded =
+          PeerGameInfo.fromJson(<String, dynamic>{
+        'gameId': 'legacy-1',
+        'mapName': 'map1',
+        'protocolVersion': GameState.PROTOCOL_VERSION,
+      });
+      expect(legacyDecoded, isNotNull);
+      expect(legacyDecoded!.playerCount, equals(1));
+      expect(legacyDecoded.inLobby, isFalse);
+
+      await createTestWorld('fullLobby');
+      await createTestWorld('openLobby');
+      await createTestWorld('activeGame');
+      final WormWorld joiner = await createTestWorld(
+        'joinerSkip',
+        signalPeerOpen: false,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final TestServerChannel channel =
+          joiner.network().peer.serverChannel as TestServerChannel;
+      channel.peerGameInfoMap['fullLobby'] = PeerGameInfo(
+        gameId: 'u-full',
+        mapName: '',
+        protocolVersion: GameState.PROTOCOL_VERSION,
+        playerCount: GameState.maxPlayers,
+        inLobby: true,
+      );
+      channel.peerGameInfoMap['openLobby'] = PeerGameInfo(
+        gameId: 'u-open',
+        mapName: '',
+        protocolVersion: GameState.PROTOCOL_VERSION,
+        playerCount: 2,
+        inLobby: true,
+      );
+      channel.peerGameInfoMap['activeGame'] = PeerGameInfo(
+        gameId: 'u-active',
+        mapName: 'gen:volcano:1',
+        protocolVersion: GameState.PROTOCOL_VERSION,
+        playerCount: 2,
+        inLobby: false,
+      );
+
+      await channel.sendOpenMessage(<String>['fullLobby', 'openLobby', 'activeGame']);
+      await Future<void>.delayed(Duration.zero);
+
+      final PeerWrapper peer = joiner.network().peer;
+      expect(peer.connections.containsKey('fullLobby'), isFalse);
+      expect(peer.connections.containsKey('activeGame'), isTrue);
+      expect(peer.connections.containsKey('openLobby'), isTrue);
+    });
+
+    test('Simultaneous Lobby Commanders resolve via commanderIdOutranks and CREATE GAME stays isolated',
+        () async {
+      final WormWorld worldA = await createTestWorld(
+        'a',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldB = await createTestWorld(
+        'b',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+
+      // Both enter WORLD_SELECT independently -> both start as Lobby Commander.
+      await signalOpen(worldA, <String>[]);
+      await signalOpen(worldB, <String>[]);
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+      expect(worldA.loader.lobbyNavigator.isLobbyCommander, isTrue);
+      expect(worldB.loader.lobbyNavigator.isLobbyCommander, isTrue);
+
+      // Now connect B -> A and advance frames.
+      worldB.network().peer.connectTo('a');
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      // 'a' outranks 'b', so both converge on 'a' as Lobby Commander and share lobbyUuid.
+      expect(commanderIdOutranks('a', 'b'), isTrue);
+      expect(worldA.loader.lobbyNavigator.lobbyCommanderId, equals('a'));
+      expect(worldB.loader.lobbyNavigator.lobbyCommanderId, equals('a'));
+      expect(worldB.loader.lobbyNavigator.lobbyUuid,
+          equals(worldA.loader.lobbyNavigator.lobbyUuid));
+      expect(worldA.loader.lobbyNavigator.lobbyMemberIds,
+          containsAll(<String>['a', 'b']));
+
+      // Peer C clicks CREATE GAME while a fresh host H is a joinable host -> C stays isolated.
+      final WormWorld worldHost = await createTestWorld('h');
+      final WormWorld worldC = await createTestWorld(
+        'c',
+        signalPeerOpen: false,
+        setPlayer: false,
+        setPlayerImage: false,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      worldHost.startAsServer('HostH');
+      await signalOpen(worldC, <String>[]);
+      worldC.network().peer.connectTo('h');
+      for (int i = 0; i < 4; i++) {
+        worldHost.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+      worldC.loader.lobbyNavigator.createNewGameFromPlayerSelect();
+      for (int i = 0; i < 6; i++) {
+        worldC.frameDraw(0.05);
+      }
+      expect(worldC.loader.lobbyNavigator.forceCreateNewGame, isTrue);
+      expect(worldC.loader.lobbyNavigator.isLobbyCommander, isTrue);
+      expect(worldC.loader.lobbyNavigator.lobbyCommanderId, equals('c'));
+    });
+
+    test('In-lobby mesh relays signaling over Lobby Commander and fails over when commander leaves',
+        () async {
+      final WormWorld worldA = await createTestWorld(
+        'a',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldB = await createTestWorld(
+        'b',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldC = await createTestWorld(
+        'c',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+
+      // B and C connect only to Lobby Commander A, then go offline from Firebase signaling!
+      await signalOpen(worldA, <String>[]);
+      await signalOpen(worldB, <String>[]);
+      await signalOpen(worldC, <String>[]);
+      worldB.network().peer.connectTo('a');
+      worldC.network().peer.connectTo('a');
+      (worldB.network().peer.serverChannel as TestServerChannel).disconnect();
+      (worldC.network().peer.serverChannel as TestServerChannel).disconnect();
+
+      for (int i = 0; i < 16; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      // B and C must have completed the WebRTC mesh to each other via Lobby Commander A!
+      expect(worldB.network().peer.connections.containsKey('c'), isTrue);
+      expect(worldC.network().peer.connections.containsKey('b'), isTrue);
+      expect(worldB.loader.lobbyNavigator.lobbyMemberIds,
+          containsAll(<String>['a', 'b', 'c']));
+
+      // Lobby Commander A presses Back -> B and C fail over to elect 'b' as Lobby Commander.
+      worldA.loader.lobbyNavigator.goBackToPlayerSelect();
+      for (int i = 0; i < 8; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      expect(worldA.loader.lobbyNavigator.playerSelected(), isFalse);
+      expect(worldB.loader.lobbyNavigator.lobbyCommanderId, equals('b'));
+      expect(worldC.loader.lobbyNavigator.lobbyCommanderId, equals('b'));
+      expect(worldB.loader.lobbyNavigator.isLobbyCommander, isTrue);
+    });
+
+    test('Full game flow: steady stream fills maxPlayers lobby, votes map into active match, and overflow forms second lobby',
+        () async {
+      final int cap = GameState.maxPlayers;
+      final List<WormWorld> worlds = <WormWorld>[];
+      final List<FakeImageFactory> imageFactories = <FakeImageFactory>[];
+      final List<String> ids = <String>[];
+      for (int i = 0; i < cap + 1; i++) {
+        final String id = 'p${i + 1}';
+        ids.add(id);
+        final WormWorld w = await createTestWorld(
+          id,
+          signalPeerOpen: false,
+          setPlayer: true,
+          setPlayerImage: true,
+          selectMap: false,
+          completeLoader: false,
+          loadImages: true,
+          initByteWorld: false,
+        );
+        worlds.add(w);
+        imageFactories.add(getIt<ImageFactory>() as FakeImageFactory);
+      }
+
+      // Steady arrival: first `cap` peers enter WORLD_SELECT and discover each other.
+      for (int i = 0; i < cap; i++) {
+        await signalOpen(worlds[i], ids.sublist(0, i));
+        for (int f = 0; f < 10; f++) {
+          for (int k = 0; k <= i; k++) {
+            worlds[k].frameDraw(0.05);
+          }
+        }
+      }
+
+      // First `cap` peers form one full lobby led by Lobby Commander 'p1'.
+      final WormWorld lobbyCommander = worlds[0];
+      expect(lobbyCommander.loader.lobbyNavigator.isLobbyCommander, isTrue);
+      expect(lobbyCommander.loader.lobbyNavigator.lobbyMemberIds.length,
+          equals(cap));
+      final TestServerChannel commanderChannel =
+          lobbyCommander.network().peer.serverChannel as TestServerChannel;
+      expect(commanderChannel.lastPublishedGameInfo?.inLobby, isTrue);
+      expect(commanderChannel.lastPublishedGameInfo?.playerCount, equals(cap));
+
+      // Overflow peer (cap + 1) arrives with full lobby advertised in signaling:
+      // it must skip dialing the full lobby and become Lobby Commander of a 2nd lobby.
+      final WormWorld overflow = worlds[cap];
+      final TestServerChannel overflowChannel =
+          overflow.network().peer.serverChannel as TestServerChannel;
+      overflowChannel.peerGameInfoMap['p1'] = PeerGameInfo(
+        gameId: lobbyCommander.loader.lobbyNavigator.lobbyUuid,
+        mapName: '',
+        protocolVersion: GameState.PROTOCOL_VERSION,
+        playerCount: cap,
+        inLobby: true,
+      );
+      await signalOpen(overflow, <String>['p1']);
+      for (int f = 0; f < 6; f++) {
+        overflow.frameDraw(0.05);
+      }
+      expect(overflow.network().peer.connections.containsKey('p1'), isFalse);
+      expect(overflow.loader.lobbyNavigator.isLobbyCommander, isTrue);
+      expect(overflow.loader.lobbyNavigator.lobbyCommanderId,
+          equals('p${cap + 1}'));
+
+      // First `cap` peers vote for map 0 and Lobby Commander clicks DROP IN -> full active match!
+      for (int i = 0; i < cap; i++) {
+        worlds[i].loader.lobbyNavigator.setSelectedMapIndexForTest(0);
+      }
+      for (int f = 0; f < 10; f++) {
+        for (int i = 0; i < cap; i++) {
+          worlds[i].frameDraw(0.05);
+        }
+      }
+      expect(lobbyCommander.loader.lobbyNavigator.selectedWorldVoteStatus().hasMajority,
+          isTrue);
+
+      lobbyCommander.loader.lobbyNavigator.maybeSelectPlayerOrMap();
+      for (int f = 0; f < 80; f++) {
+        if (f == 0) {
+          await imageFactories[0].completeAllImages();
+        } else if (f == 2 || f == 4) {
+          for (int i = 1; i < cap; i++) {
+            await imageFactories[i].completeAllImages();
+          }
+        }
+        for (int i = 0; i < cap; i++) {
+          worlds[i].frameDraw(0.05);
+        }
+        if (worlds.take(cap).every((w) => w.loader.completed())) {
+          break;
+        }
+      }
+
+      expect(lobbyCommander.loader.completed(), isTrue);
+      expect(lobbyCommander.network().gameState.gameStateProto.playerInfo.length,
+          equals(cap));
+      for (int i = 1; i < cap; i++) {
+        expect(worlds[i].loader.completed(), isTrue,
+            reason:
+                'p${i + 1} loader state was ${worlds[i].loader.currentState()}');
+      }
+    });
+
+    test('Unexpected Lobby Commander connection drop fails over to next commander and updates PeerGameInfo',
+        () async {
+      final WormWorld worldA = await createTestWorld(
+        'a',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldB = await createTestWorld(
+        'b',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldC = await createTestWorld(
+        'c',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+
+      await signalOpen(worldA, <String>[]);
+      await signalOpen(worldB, <String>['a']);
+      await signalOpen(worldC, <String>['a', 'b']);
+      for (int i = 0; i < 12; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+      expect(worldB.loader.lobbyNavigator.lobbyCommanderId, equals('a'));
+      expect(worldC.loader.lobbyNavigator.lobbyCommanderId, equals('a'));
+
+      // Abruptly close Lobby Commander 'a' connections without sending worldSelectedIndex = -1.
+      worldB.network().peer.connections['a']?.close('Abrupt commander drop');
+      worldC.network().peer.connections['a']?.close('Abrupt commander drop');
+      for (int i = 0; i < 8; i++) {
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      expect(worldB.loader.lobbyNavigator.lobbyCommanderId, equals('b'));
+      expect(worldC.loader.lobbyNavigator.lobbyCommanderId, equals('b'));
+      expect(worldB.loader.lobbyNavigator.isLobbyCommander, isTrue);
+      final TestServerChannel channelB =
+          worldB.network().peer.serverChannel as TestServerChannel;
+      expect(channelB.lastPublishedGameInfo?.inLobby, isTrue);
+      expect(channelB.lastPublishedGameInfo?.playerCount, equals(2));
+    });
+
+    test('Lobby mesh connection triggers ICE restart over Lobby Commander relay while signaling is offline',
+        () async {
+      final WormWorld worldA = await createTestWorld(
+        'a',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldB = await createTestWorld(
+        'b',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+      final WormWorld worldC = await createTestWorld(
+        'c',
+        signalPeerOpen: false,
+        setPlayer: true,
+        setPlayerImage: true,
+        selectMap: false,
+        completeLoader: false,
+        loadImages: true,
+        initByteWorld: false,
+      );
+
+      await signalOpen(worldA, <String>[]);
+      await signalOpen(worldB, <String>[]);
+      await signalOpen(worldC, <String>[]);
+      worldB.network().peer.connectTo('a');
+      worldC.network().peer.connectTo('a');
+      (worldB.network().peer.serverChannel as TestServerChannel).disconnect();
+      (worldC.network().peer.serverChannel as TestServerChannel).disconnect();
+
+      for (int i = 0; i < 16; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      final ConnectionWrapper connBC = worldB.network().peer.connections['c']!;
+      expect(connBC.usesTurn, isFalse);
+
+      // Trigger ICE restart on b -> c in WORLD_SELECT with signaling offline;
+      // ICE_RESTART_OFFER / ICE_RESTART_ANSWER must route via Lobby Commander 'a'.
+      connBC.restartIceWithTurn();
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+
+      expect(connBC.usesTurn, isTrue);
+      expect(connBC.isActiveConnection(), isTrue);
     });
   });
 }

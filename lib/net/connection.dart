@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:dart2d/net/negotiator.dart';
@@ -488,7 +488,7 @@ class ConnectionWrapper {
       }
     }
 
-    if (frameDeltaFromLastSeen >= 0) {
+    if (!dataMap.hasFrame() || frameDeltaFromLastSeen >= 0) {
       _network.parseBundle(this, dataMap);
     } else {
       // This can happen quite a lot.

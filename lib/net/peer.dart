@@ -52,7 +52,8 @@ class PeerWrapper {
       if (proto.dst != this.id) {
         if (hasConnectionTo(proto.dst)) {
           log.info("Forwarding signaling message ${proto}");
-          sendSingleStateUpdate(update, onlySendTo:proto.dst);
+          sendSingleStateUpdate(StateUpdate()..negotiation = proto,
+              onlySendTo: proto.dst);
         } else {
           log.warning("Received signaling message to ${proto.dst} which we aren't connected to!");
         }
@@ -137,7 +138,8 @@ class PeerWrapper {
         if (bridgeSeesDstLagging) {
           continue;
         }
-        if (_network.getGameState().isConnected(c.id, dst)) {
+        if (_network.safeIsLobbyRelayAvailable(c.id, dst) ||
+            _network.getGameState().isConnected(c.id, dst)) {
           relayId = c.id;
           break;
         }
@@ -155,7 +157,7 @@ class PeerWrapper {
         ..dst = dst;
       sendSingleStateUpdate(StateUpdate()
           ..negotiation = negotiationProto
-          ..attachDataReceipt(dst)
+          ..attachDataReceipt(relayId)
           , onlySendTo: relayId);
       if (type == WebRtcNegotiationProto_Type.ICE_RESTART_OFFER) {
         connections[dst]?.setIceRestartVisualStep(2);
@@ -309,6 +311,18 @@ class PeerWrapper {
           !_canOpenConnectionFor(id)) {
         continue;
       }
+      final PeerGameInfo? info = serverChannel.peerGameInfo[id];
+      final String targetUuid = _network.targetGameUuid;
+      final bool isTargetGame = targetUuid.isNotEmpty &&
+          info != null &&
+          info.gameId == targetUuid;
+      if (info != null &&
+          info.playerCount >= GameState.maxPlayers &&
+          !_network.gameState.isInGame(id) &&
+          !_network.safeIsLobbyMember(id) &&
+          !isTargetGame) {
+        continue;
+      }
       addedConnection = true;
       log.info("Auto connecting to id ${id}");
       connectTo(id);
@@ -332,15 +346,26 @@ class PeerWrapper {
           return 1;
         }
         if (info.protocolVersion == GameState.PROTOCOL_VERSION) {
-          return 2;
+          if (info.playerCount < GameState.maxPlayers) {
+            return info.inLobby ? 3 : 2;
+          }
+          return 4;
         }
-        return 3;
+        return 5;
       }
-      return 4;
+      return 6;
     }
 
     final List<String> ordered = List<String>.from(peerIds);
-    ordered.sort((String a, String b) => priorityFor(a).compareTo(priorityFor(b)));
+    ordered.sort((String a, String b) {
+      final int pCompare = priorityFor(a).compareTo(priorityFor(b));
+      if (pCompare != 0) {
+        return pCompare;
+      }
+      final int aCount = gameInfo[a]?.playerCount ?? 0;
+      final int bCount = gameInfo[b]?.playerCount ?? 0;
+      return bCount.compareTo(aCount);
+    });
     return ordered;
   }
 
@@ -617,6 +642,9 @@ class PeerWrapper {
           } else if (!connection.wasOpen() && !connection.isActiveConnection()) {
             log.info(
                 "Glare tie-break: keeping outbound connection to $src and ignoring incoming offer.");
+          } else if (connection.isActiveConnection()) {
+            log.info(
+                "Ignoring duplicate offer from $src; connection already active.");
           } else {
             log.warning(
                 "Received offer from peer that has connection? ${src} Existing connection: ${connection}");

@@ -1242,6 +1242,9 @@ class PlayerUiAction extends $pb.GeneratedMessage {
     PlayerUiAction_UiAction? action,
     $core.String? connectionId,
     $core.int? playerSpriteIndex,
+    $core.String? lobbyCommanderId,
+    $core.Iterable<$core.String>? lobbyMemberIds,
+    $core.String? lobbyUuid,
   }) {
     final $result = create();
     if (name != null) {
@@ -1259,6 +1262,15 @@ class PlayerUiAction extends $pb.GeneratedMessage {
     if (playerSpriteIndex != null) {
       $result.playerSpriteIndex = playerSpriteIndex;
     }
+    if (lobbyCommanderId != null) {
+      $result.lobbyCommanderId = lobbyCommanderId;
+    }
+    if (lobbyMemberIds != null) {
+      $result.lobbyMemberIds.addAll(lobbyMemberIds);
+    }
+    if (lobbyUuid != null) {
+      $result.lobbyUuid = lobbyUuid;
+    }
     return $result;
   }
   PlayerUiAction._() : super();
@@ -1271,6 +1283,9 @@ class PlayerUiAction extends $pb.GeneratedMessage {
     ..e<PlayerUiAction_UiAction>(3, _omitFieldNames ? '' : 'action', $pb.PbFieldType.OE, defaultOrMaker: PlayerUiAction_UiAction.WORLD_SELECT, valueOf: PlayerUiAction_UiAction.valueOf, enumValues: PlayerUiAction_UiAction.values)
     ..aOS(4, _omitFieldNames ? '' : 'connectionId')
     ..a<$core.int>(5, _omitFieldNames ? '' : 'playerSpriteIndex', $pb.PbFieldType.O3, defaultOrMaker: -1)
+    ..aOS(6, _omitFieldNames ? '' : 'lobbyCommanderId')
+    ..pPS(7, _omitFieldNames ? '' : 'lobbyMemberIds')
+    ..aOS(8, _omitFieldNames ? '' : 'lobbyUuid')
     ..hasRequiredFields = false
   ;
 
@@ -1339,6 +1354,27 @@ class PlayerUiAction extends $pb.GeneratedMessage {
   $core.bool hasPlayerSpriteIndex() => $_has(4);
   @$pb.TagNumber(5)
   void clearPlayerSpriteIndex() => clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get lobbyCommanderId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set lobbyCommanderId($core.String v) { $_setString(5, v); }
+  @$pb.TagNumber(6)
+  $core.bool hasLobbyCommanderId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLobbyCommanderId() => clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.String> get lobbyMemberIds => $_getList(6);
+
+  @$pb.TagNumber(8)
+  $core.String get lobbyUuid => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set lobbyUuid($core.String v) { $_setString(7, v); }
+  @$pb.TagNumber(8)
+  $core.bool hasLobbyUuid() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearLobbyUuid() => clearField(8);
 }
 
 class CommanderGameReply extends $pb.GeneratedMessage {

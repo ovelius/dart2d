@@ -5,6 +5,7 @@ import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart' show Logger;
+import 'package:uuid/uuid.dart';
 import 'package:web/web.dart';
 
 import 'world_generator.dart';
@@ -149,6 +150,50 @@ class LobbyNavigator {
       ({String name, int worldIndex, int spriteIndex, DateTime lastSeen})>
       _otherLobbySelections = <String,
           ({String name, int worldIndex, int spriteIndex, DateTime lastSeen})>{};
+  final Map<
+      String,
+      ({
+        String commanderId,
+        String lobbyUuid,
+        List<String> memberIds,
+        DateTime lastSeen,
+      })> _otherLobbyMeta = <String,
+      ({
+        String commanderId,
+        String lobbyUuid,
+        List<String> memberIds,
+        DateTime lastSeen,
+      })>{};
+  String _lobbyUuid = "";
+  String _lobbyCommanderId = "";
+  final Set<String> _lobbyMemberIds = <String>{};
+  final Set<String> _departedLobbyCommanders = <String>{};
+  Set<String> _lastBroadcastConnIds = <String>{};
+
+  String get lobbyCommanderId => _lobbyCommanderId;
+  String get lobbyUuid => _lobbyUuid;
+  Set<String> get lobbyMemberIds => Set<String>.unmodifiable(_lobbyMemberIds);
+  bool get isLobbyCommander {
+    final String? selfId = _network.peer.getId();
+    return playerSelected() &&
+        !_browsingActiveGames &&
+        _selectedWorldName == null &&
+        selfId != null &&
+        selfId.isNotEmpty &&
+        _lobbyCommanderId == selfId;
+  }
+
+  int get lobbyPlayerCount =>
+      _lobbyMemberIds.isNotEmpty ? _lobbyMemberIds.length : 1;
+
+  bool isLobbyRelayAvailable(String commanderConnectionId, String targetPeerId) {
+    return playerSelected() &&
+        !_browsingActiveGames &&
+        _selectedWorldName == null &&
+        _lobbyCommanderId.isNotEmpty &&
+        _lobbyCommanderId == commanderConnectionId &&
+        _lobbyMemberIds.contains(targetPeerId);
+  }
 
   LobbyNavigator(
       this._packetListenerBindings,
@@ -312,14 +357,29 @@ class LobbyNavigator {
           ? update.playerUiAction.playerSpriteIndex
           : -1;
       if (selectedIndex >= 0 && selectedIndex < WORLD_THEMES.length) {
+        _departedLobbyCommanders.remove(peerId);
         _otherLobbySelections[peerId] = (
           name: playerName,
           worldIndex: selectedIndex,
           spriteIndex: spriteIndex,
           lastSeen: clock.now(),
         );
+        _otherLobbyMeta[peerId] = (
+          commanderId: update.playerUiAction.lobbyCommanderId,
+          lobbyUuid: update.playerUiAction.lobbyUuid,
+          memberIds: List<String>.from(update.playerUiAction.lobbyMemberIds),
+          lastSeen: clock.now(),
+        );
+        _reconcileLobbyState();
       } else {
         _otherLobbySelections.remove(peerId);
+        _otherLobbyMeta.remove(peerId);
+        _lobbyMemberIds.remove(peerId);
+        if (_lobbyCommanderId == peerId) {
+          _departedLobbyCommanders.add(peerId);
+          _lobbyCommanderId = "";
+        }
+        _reconcileLobbyState();
       }
     });
     _packetListenerBindings.bindHandler(StateUpdate_Update.commanderMapSelected,
@@ -638,6 +698,7 @@ class LobbyNavigator {
     final bool hadHistoryEntry = _pushedWorldSelectHistory;
     _pushedWorldSelectHistory = false;
     reset();
+    _network.syncLobbyCommanderMetadata();
     if (!fromPopState && hadHistoryEntry) {
       window.history.back();
     }
@@ -700,6 +761,188 @@ class LobbyNavigator {
     _otherLobbySelections.removeWhere((id, entry) =>
         !activeConnIds.contains(id) ||
         now.difference(entry.lastSeen).inMilliseconds > 1500);
+    _otherLobbyMeta.removeWhere((id, entry) =>
+        !activeConnIds.contains(id) ||
+        now.difference(entry.lastSeen).inMilliseconds > 1500);
+  }
+
+  void _ensureLobbyInitialized() {
+    final String? selfId = _network.peer.getId();
+    if (selfId == null ||
+        selfId.isEmpty ||
+        !playerSelected() ||
+        _browsingActiveGames ||
+        _selectedWorldName != null) {
+      return;
+    }
+    if (_lobbyCommanderId.isEmpty) {
+      if (!_forceCreateNewGame) {
+        final String targetUuid = _network.targetGameUuid;
+        for (final entry in _otherLobbyMeta.entries) {
+          final meta = entry.value;
+          if (meta.commanderId.isEmpty ||
+              meta.lobbyUuid.isEmpty ||
+              _departedLobbyCommanders.contains(meta.commanderId)) {
+            continue;
+          }
+          if (targetUuid.isNotEmpty && meta.lobbyUuid != targetUuid) {
+            continue;
+          }
+          if (meta.memberIds.length < GameState.maxPlayers ||
+              meta.memberIds.contains(selfId)) {
+            _lobbyCommanderId = meta.commanderId;
+            _lobbyUuid = meta.lobbyUuid;
+            _lobbyMemberIds
+              ..clear()
+              ..addAll(meta.memberIds)
+              ..add(selfId);
+            break;
+          }
+        }
+      }
+      if (_lobbyCommanderId.isEmpty) {
+        _lobbyCommanderId = selfId;
+        if (_lobbyUuid.isEmpty) {
+          _lobbyUuid = !_forceCreateNewGame &&
+                  _network.targetGameUuid.isNotEmpty
+              ? _network.targetGameUuid
+              : Uuid().v4();
+        }
+      }
+    }
+    _lobbyMemberIds.add(selfId);
+  }
+
+  void _reconcileLobbyState() {
+    if (!playerSelected() || _browsingActiveGames || _selectedWorldName != null) {
+      return;
+    }
+    final String? selfId = _network.peer.getId();
+    if (selfId == null || selfId.isEmpty) {
+      return;
+    }
+    _pruneLobbySelections();
+    _ensureLobbyInitialized();
+
+    final Set<String> activeConnIds =
+        _network.safeActiveConnections().keys.toSet();
+
+    // Failover if the current Lobby Commander left or disconnected.
+    if (_lobbyCommanderId.isNotEmpty &&
+        _lobbyCommanderId != selfId &&
+        !activeConnIds.contains(_lobbyCommanderId) &&
+        !_otherLobbySelections.containsKey(_lobbyCommanderId) &&
+        (_network.peer.hasHadConnectionTo(_lobbyCommanderId) ||
+            _lobbyMemberIds.contains(_lobbyCommanderId))) {
+      final String dropped = _lobbyCommanderId;
+      _departedLobbyCommanders.add(dropped);
+      _lobbyMemberIds.remove(dropped);
+      String nextCommander = selfId;
+      for (final String candidate in _lobbyMemberIds) {
+        if (commanderIdOutranks(candidate, nextCommander)) {
+          nextCommander = candidate;
+        }
+      }
+      _lobbyCommanderId = nextCommander;
+    }
+
+    // Resolve simultaneous Lobby Commanders unless user explicitly isolated via CREATE GAME.
+    if (!_forceCreateNewGame) {
+      final String targetUuid = _network.targetGameUuid;
+      for (final entry in _otherLobbyMeta.entries) {
+        final String peerId = entry.key;
+        final meta = entry.value;
+        if (meta.commanderId.isEmpty ||
+            meta.commanderId == _lobbyCommanderId ||
+            _departedLobbyCommanders.contains(meta.commanderId)) {
+          continue;
+        }
+        if (targetUuid.isNotEmpty &&
+            meta.lobbyUuid.isNotEmpty &&
+            meta.lobbyUuid != targetUuid) {
+          continue;
+        }
+        final Set<String> combined = <String>{
+          ..._lobbyMemberIds,
+          ...meta.memberIds,
+          peerId,
+          meta.commanderId,
+        };
+        if (combined.length > GameState.maxPlayers) {
+          continue;
+        }
+        if (commanderIdOutranks(meta.commanderId, _lobbyCommanderId)) {
+          _lobbyCommanderId = meta.commanderId;
+          if (meta.lobbyUuid.isNotEmpty) {
+            _lobbyUuid = meta.lobbyUuid;
+          }
+        }
+      }
+    }
+
+    if (_lobbyCommanderId == selfId) {
+      _lobbyMemberIds.removeWhere((String id) =>
+          id != selfId && !_otherLobbySelections.containsKey(id));
+      _lobbyMemberIds.add(selfId);
+      for (final String peerId in _otherLobbySelections.keys) {
+        if (_lobbyMemberIds.length >= GameState.maxPlayers) {
+          break;
+        }
+        final meta = _otherLobbyMeta[peerId];
+        if (_forceCreateNewGame &&
+            meta != null &&
+            meta.lobbyUuid.isNotEmpty &&
+            meta.lobbyUuid != _lobbyUuid) {
+          continue;
+        }
+        if (meta == null ||
+            meta.commanderId.isEmpty ||
+            meta.commanderId == selfId ||
+            commanderIdOutranks(selfId, meta.commanderId)) {
+          _lobbyMemberIds.add(peerId);
+        }
+      }
+    } else {
+      final commanderMeta = _otherLobbyMeta[_lobbyCommanderId];
+      if (commanderMeta != null) {
+        _lobbyMemberIds
+          ..clear()
+          ..addAll(commanderMeta.memberIds.take(GameState.maxPlayers))
+          ..add(selfId)
+          ..add(_lobbyCommanderId);
+        if (commanderMeta.lobbyUuid.isNotEmpty) {
+          _lobbyUuid = commanderMeta.lobbyUuid;
+        }
+      } else {
+        _lobbyMemberIds
+          ..removeWhere((String id) =>
+              id != selfId &&
+              id != _lobbyCommanderId &&
+              !_otherLobbySelections.containsKey(id))
+          ..add(selfId);
+      }
+    }
+
+    _completeLobbyMesh(selfId);
+    _network.syncLobbyCommanderMetadata();
+  }
+
+  void _completeLobbyMesh(String selfId) {
+    if (_lobbyMemberIds.length <= 1) {
+      return;
+    }
+    for (final String memberId in _lobbyMemberIds) {
+      if (memberId == selfId || memberId.isEmpty) {
+        continue;
+      }
+      if (_network.peer.hasConnectionTo(memberId) ||
+          _network.peer.hasHadConnectionTo(memberId)) {
+        continue;
+      }
+      if (selfId.compareTo(memberId) < 0) {
+        _network.peer.connectTo(memberId);
+      }
+    }
   }
 
   /// True when [peerId] has an active (non-stale) WORLD_SELECT vote.
@@ -819,6 +1062,12 @@ class LobbyNavigator {
     _remoteSelectionWallTime = null;
     _remoteSelectionTickSeconds = 0.0;
     _otherLobbySelections.clear();
+    _otherLobbyMeta.clear();
+    _lobbyMemberIds.clear();
+    _departedLobbyCommanders.clear();
+    _lastBroadcastConnIds.clear();
+    _lobbyCommanderId = "";
+    _lobbyUuid = "";
     startFadeIn();
   }
 
@@ -912,10 +1161,22 @@ class LobbyNavigator {
   }
 
   void _sendWorldSelectUiAction(int worldIndex) {
+    if (worldIndex >= 0) {
+      _ensureLobbyInitialized();
+    }
     final PlayerUiAction selected = PlayerUiAction()
       ..name = _localStorage['playerName']
       ..worldSelectedIndex = worldIndex
       ..playerSpriteIndex = _selectedPlayerSprite;
+    if (_lobbyCommanderId.isNotEmpty) {
+      selected.lobbyCommanderId = _lobbyCommanderId;
+    }
+    if (_lobbyUuid.isNotEmpty) {
+      selected.lobbyUuid = _lobbyUuid;
+    }
+    if (_lobbyMemberIds.isNotEmpty) {
+      selected.lobbyMemberIds.addAll(_lobbyMemberIds);
+    }
     final String? peerId = _network.peer.getId();
     if (peerId != null && peerId.isNotEmpty) {
       selected.connectionId = peerId;
@@ -927,10 +1188,16 @@ class LobbyNavigator {
   }
 
   void _tickSendSelectionToNetwork(double duration) {
+    _reconcileLobbyState();
     _nextSendToNetwork -= duration;
-    if (_nextSendToNetwork < 0) {
-      _nextSendToNetwork = UPDATE_SELECTION_TO_NETWORK_TIME;
-      if (playerSelected() && !_browsingActiveGames) {
+    if (playerSelected() && !_browsingActiveGames) {
+      final Set<String> activeIds =
+          _network.safeActiveConnections().keys.toSet();
+      final bool hasNewConnection =
+          activeIds.any((String id) => !_lastBroadcastConnIds.contains(id));
+      if (_nextSendToNetwork < 0 || hasNewConnection) {
+        _nextSendToNetwork = UPDATE_SELECTION_TO_NETWORK_TIME;
+        _lastBroadcastConnIds = activeIds;
         _sendWorldSelectUiAction(_selectedMap);
       }
     }

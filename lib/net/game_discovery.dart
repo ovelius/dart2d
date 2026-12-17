@@ -230,8 +230,36 @@ class GameDiscoveryAndUrlSync {
   }
 
   void syncCommanderGameMetadata() {
-    if (!_network.peer.connectedToServer() ||
-        _network.gameState.hasWinner() ||
+    if (!_network.peer.connectedToServer()) {
+      clearCommanderGameMetadata();
+      return;
+    }
+    if (!_network.isCommander()) {
+      if (_network.safeIsLobbyCommander()) {
+        final String lobbyUuid = _network.safeLobbyUuid();
+        final int count = _network.safeLobbyPlayerCount();
+        if (lobbyUuid.isEmpty) {
+          clearCommanderGameMetadata();
+          return;
+        }
+        final String key =
+            "$lobbyUuid|lobby|$count|${GameState.PROTOCOL_VERSION}";
+        if (_lastPublishedCommanderGameKey != key) {
+          _lastPublishedCommanderGameKey = key;
+          _network.peer.serverChannel.updateGameInfo(PeerGameInfo(
+            gameId: lobbyUuid,
+            mapName: "",
+            protocolVersion: GameState.PROTOCOL_VERSION,
+            playerCount: count,
+            inLobby: true,
+          ));
+        }
+      } else {
+        clearCommanderGameMetadata();
+      }
+      return;
+    }
+    if (_network.gameState.hasWinner() ||
         _network.gameState.isAtMaxPlayers()) {
       clearCommanderGameMetadata();
       return;
@@ -319,7 +347,10 @@ class GameDiscoveryAndUrlSync {
       if (_network.peer.hasMaxAutoConnections() &&
           _network.peer.hasUnprobedPeers()) {
         final List<String> nonWorldSelectPeers = closeAbleNotServer
-            .where((String id) => !_network.safeHasActiveWorldSelectPeer(id))
+            .where((String id) =>
+                !_network.safeHasActiveWorldSelectPeer(id) &&
+                !_network.safeIsLobbyMember(id) &&
+                id != _network.safeLobbyCommanderId())
             .toList();
         final List<String> candidates = nonWorldSelectPeers.isNotEmpty
             ? nonWorldSelectPeers

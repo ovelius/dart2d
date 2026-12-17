@@ -24,7 +24,9 @@ const KEY_FRAME_DEFAULT = 1.0 / 2;
 @Singleton(scope: 'world')
 class Network {
   final Logger log = new Logger('Network');
-  late WormWorld world;
+  WormWorld? _world;
+  WormWorld get world => _world!;
+  set world(WormWorld value) => _world = value;
   GameState gameState;
   late HudMessages _hudMessages;
   late SpriteIndex _spriteIndex;
@@ -844,7 +846,11 @@ class Network {
       _syncCommanderGameMetadata();
       return;
     }
-    _clearCommanderGameMetadata();
+    if (safeIsLobbyCommander()) {
+      _syncCommanderGameMetadata();
+    } else {
+      _clearCommanderGameMetadata();
+    }
 
     final ConnectionWrapper? serverConnection = getServerConnection();
     final String commanderId = gameState.gameStateProto.actingCommanderId;
@@ -1005,7 +1011,7 @@ class Network {
       _lastObservedCommanderId = currentCommanderId;
     }
     _recoverOrphanedCommanderIfNeeded();
-    if (isCommander()) {
+    if (isCommander() || safeIsLobbyCommander()) {
       _syncCommanderGameMetadata();
     } else {
       _clearCommanderGameMetadata();
@@ -1296,7 +1302,7 @@ class Network {
               peer.id != null &&
               (gameState.playerInfoByConnectionId(peer.id!)?.inGame ?? false) &&
               (ownerInfo?.inGame ?? true)) {
-            log.warning(
+            log.info(
                 "Commander data update for missing sprite ${update.spriteId}");
           }
           continue;
@@ -1524,20 +1530,59 @@ class Network {
       );
 
   bool safeLoaderCompleted() {
+    final WormWorld? w = _world;
+    if (w == null) {
+      return true;
+    }
     try {
-      return world.loaderCompleted();
+      return w.loaderCompleted();
     } catch (_) {
       return true;
     }
   }
 
-  bool safeHasActiveWorldSelectPeer(String peerId) {
-    try {
-      return world.loader.lobbyNavigator.hasActiveWorldSelectPeer(peerId);
-    } catch (_) {
-      return false;
+  void syncLobbyCommanderMetadata() {
+    if (isCommander() || safeIsLobbyCommander()) {
+      _syncCommanderGameMetadata();
+    } else {
+      _clearCommanderGameMetadata();
     }
   }
+
+  T _withLobbyNavigator<T>(T fallback, T Function(LobbyNavigator nav) fn) {
+    final WormWorld? w = _world;
+    if (w == null) {
+      return fallback;
+    }
+    try {
+      return fn(w.loader.lobbyNavigator);
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  bool safeHasActiveWorldSelectPeer(String peerId) => _withLobbyNavigator(
+      false, (nav) => nav.hasActiveWorldSelectPeer(peerId));
+
+  bool safeIsLobbyCommander() =>
+      _withLobbyNavigator(false, (nav) => nav.isLobbyCommander);
+
+  String safeLobbyUuid() => _withLobbyNavigator("", (nav) => nav.lobbyUuid);
+
+  String safeLobbyCommanderId() =>
+      _withLobbyNavigator("", (nav) => nav.lobbyCommanderId);
+
+  int safeLobbyPlayerCount() =>
+      _withLobbyNavigator(1, (nav) => nav.lobbyPlayerCount);
+
+  bool safeIsLobbyMember(String peerId) =>
+      _withLobbyNavigator(false, (nav) => nav.lobbyMemberIds.contains(peerId));
+
+  bool safeIsLobbyRelayAvailable(String commanderConnectionId, String dstPeerId) =>
+      _withLobbyNavigator(
+          false,
+          (nav) =>
+              nav.isLobbyRelayAvailable(commanderConnectionId, dstPeerId));
 
   void handleCommanderLostWhileJoining(
     String droppedCommanderId,

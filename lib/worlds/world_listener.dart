@@ -1,4 +1,4 @@
-﻿import 'package:dart2d/net/state_updates.pb.dart';
+import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart' show Logger;
 import 'package:dart2d/util/hud_messages.dart';
@@ -141,7 +141,7 @@ class WorldListener {
       ..commanderGameReply = reply
       ..attachUniqueDataReceipt(connection);
     if (!_world.loader.completed()) {
-      log.warning("Got client enter before loading completed, dropping");
+      log.info("Got client enter before loading completed, dropping");
       return;
     }
     if (!_network.isCommander() || _network.pendingCommandTransfer() != null) {

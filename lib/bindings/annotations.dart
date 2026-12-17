@@ -120,17 +120,23 @@ class PeerGameInfo {
   final String gameId;
   final String mapName;
   final int protocolVersion;
+  final int playerCount;
+  final bool inLobby;
 
   const PeerGameInfo({
     required this.gameId,
     required this.mapName,
     required this.protocolVersion,
+    this.playerCount = 1,
+    this.inLobby = false,
   });
 
   Map<String, dynamic> toJson() => {
         'gameId': gameId,
         'mapName': mapName,
         'protocolVersion': protocolVersion,
+        'playerCount': playerCount,
+        'inLobby': inLobby,
       };
 
   static PeerGameInfo? fromJson(dynamic raw) {
@@ -140,6 +146,8 @@ class PeerGameInfo {
     final dynamic gameId = raw['gameId'];
     final dynamic mapName = raw['mapName'];
     final dynamic version = raw['protocolVersion'];
+    final dynamic playerCount = raw['playerCount'];
+    final dynamic inLobby = raw['inLobby'];
     if (gameId is! String ||
         mapName is! String ||
         version is! num) {
@@ -149,6 +157,8 @@ class PeerGameInfo {
       gameId: gameId,
       mapName: mapName,
       protocolVersion: version.toInt(),
+      playerCount: playerCount is num ? playerCount.toInt() : 1,
+      inLobby: inLobby is bool ? inLobby : false,
     );
   }
 }
