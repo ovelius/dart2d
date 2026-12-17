@@ -53,12 +53,25 @@ class GameStateUpdateHandler {
       _network.removeDiscoveredGame(connection.id);
       return;
     }
-    // While sitting on an ended match's win screen, ignore GameStates from a
-    // different match until the user clicks Continue.
-    if (_network.safeLoaderCompleted() &&
-        _network.gameState.hasWinner() &&
+    // Once this client is in an active match (or on its win screen), ignore
+    // GameStates from any different match UUID so stray or relayed peers from
+    // other games cannot overwrite or flip-flop our GameState.
+    final String localUuid = _network.gameState.gameStateProto.gameUuid;
+    final String? selfId = _network.peer.id;
+    final bool selfInGameState = selfId != null &&
+        _network.gameState.playerInfoByConnectionId(selfId) != null;
+    if (!_network.isCommander() &&
+        _network.safeLoaderCompleted() &&
+        (_network.gameState.hasWinner() || selfInGameState) &&
+        localUuid.isNotEmpty &&
         newGameState.gameUuid.isNotEmpty &&
-        newGameState.gameUuid != _network.gameState.gameStateProto.gameUuid) {
+        newGameState.gameUuid != localUuid) {
+      if (_network.gameState.playerInfoByConnectionId(connection.id) == null &&
+          connection.id != _network.gameState.gameStateProto.actingCommanderId) {
+        log.info(
+            "Closing cross-game connection ${connection.id} (uuid=${newGameState.gameUuid} != $localUuid).");
+        connection.close("Different game");
+      }
       return;
     }
     if (!_network.matchesTargetGameUuid(newGameState.gameUuid)) {
@@ -278,15 +291,15 @@ class GameStateUpdateHandler {
             null &&
         !GameState.updateContainsPlayerWithId(
             newGameState, _network.peer.id!)) {
-      if (oldCommanderId != newGameState.actingCommanderId &&
-          newGameState.actingCommanderId == connection.id) {
+      if (oldCommanderId != newGameState.actingCommanderId) {
         final bool oldCommanderStillActive = oldCommanderConn != null;
         final bool newCommanderWasPeerInOurGame =
             _network.gameState.playerInfoByConnectionId(connection.id) !=
                     null ||
                 _network.gameState.getRemovedPlayerInfo(connection.id) != null;
         if (!_network.safeLoaderCompleted()) {
-          if (!oldCommanderStillActive || newCommanderWasPeerInOurGame) {
+          if (newGameState.actingCommanderId == connection.id &&
+              (!oldCommanderStillActive || newCommanderWasPeerInOurGame)) {
             log.info(
                 "Commander changed from $oldCommanderId to ${connection.id} mid-join before our join synced; re-handshaking.");
             _network.world.resetPartialJoinForNewCommander(connection);
@@ -294,8 +307,10 @@ class GameStateUpdateHandler {
             return false;
           }
         } else {
-          connection.close("multiple commander connections");
-          _network.reportNetworkEvent("multiple_commanders_connection_closed");
+          if (newGameState.actingCommanderId == connection.id) {
+            connection.close("multiple commander connections");
+            _network.reportNetworkEvent("multiple_commanders_connection_closed");
+          }
           return false;
         }
       }

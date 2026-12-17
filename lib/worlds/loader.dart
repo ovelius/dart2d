@@ -736,7 +736,21 @@ class Loader {
       if (_currentState != LoaderState.LOADING_ENTERING_GAME ||
           _lastClientEnterCommanderId != serverConnection.id ||
           _nextClientEnterSendTime < 0) {
-        serverConnection.sendClientEnter();
+        if (ourPlayerInfo == null) {
+          final String? playerSpriteName = _localStorage['playerSprite'];
+          final String? playerName = _localStorage['playerName'];
+          if (playerSpriteName == null || playerName == null) {
+            setState(playerName == null
+                ? LoaderState.WAITING_FOR_NAME
+                : LoaderState.PLAYER_SELECT);
+            return;
+          }
+          final int playerSpriteId =
+              _imageIndex.getImageIdByName(playerSpriteName);
+          serverConnection.connectToGame(playerName, playerSpriteId);
+        } else {
+          serverConnection.sendClientEnter();
+        }
         _lastClientEnterCommanderId = serverConnection.id;
         _nextClientEnterSendTime = CLIENT_CONNECT_RETRY_TIMER;
       }

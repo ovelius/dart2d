@@ -3937,5 +3937,63 @@ void main() {
       expect(peer.autoConnectToPeers(), isTrue);
       expect(peer.connections.containsKey('latePeer'), isTrue);
     });
+
+    test('In-game client ignores cross-game GameStates from both commanders and non-commanders and closes stray links',
+        () async {
+      final WormWorld hostA = await createTestWorld('a');
+      final WormWorld clientC = await createTestWorld('c');
+      final WormWorld hostB = await createTestWorld('b');
+      final WormWorld clientD = await createTestWorld('d');
+
+      hostA.startAsServer('HostA');
+      hostB.startAsServer('HostB');
+
+      clientC.connectTo('a', 'ClientC');
+      clientC.network().getServerConnection()?.sendClientEnter();
+      clientD.connectTo('b', 'ClientD');
+      clientD.network().getServerConnection()?.sendClientEnter();
+
+      for (int i = 0; i < 15; i++) {
+        hostA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        clientC.frameDraw(KEY_FRAME_DEFAULT / 5);
+        hostB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        clientD.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      final String uuidA = clientC.network().gameState.gameStateProto.gameUuid;
+      expect(uuidA, isNotEmpty);
+      expect(clientC.network().gameState.gameStateProto.actingCommanderId,
+          equals('a'));
+      expect(clientC.network().gameState.isInGame('c'), isTrue);
+
+      // Stray connections from match B (both non-commander 'd' and commander 'b').
+      clientC.network().peer.connectTo('d');
+      clientC.network().peer.connectTo('b');
+      for (int i = 0; i < 4; i++) {
+        clientC.frameDraw(0.05);
+        clientD.frameDraw(0.05);
+        hostB.frameDraw(0.05);
+      }
+
+      // Send match B's GameState from non-commander 'd' (actingCommanderId = 'b' != 'd').
+      clientD.network().peer.connections['c']?.sendSingleUpdate(
+            StateUpdate()..gameState = hostB.network().gameState.gameStateProto,
+          );
+      // Also send match B's GameState from commander 'b'.
+      hostB.network().peer.connections['c']?.sendSingleUpdate(
+            StateUpdate()..gameState = hostB.network().gameState.gameStateProto,
+          );
+      clientC.frameDraw(0.05);
+
+      // Client C must remain in match A without flip-flopping and close stray links.
+      expect(clientC.network().gameState.gameStateProto.gameUuid, equals(uuidA));
+      expect(clientC.network().gameState.gameStateProto.actingCommanderId,
+          equals('a'));
+      expect(clientC.network().gameState.isInGame('c'), isTrue);
+      expect(clientC.network().peer.connections['d']?.isClosedConnection() ?? true,
+          isTrue);
+      expect(clientC.network().peer.connections['b']?.isClosedConnection() ?? true,
+          isTrue);
+    });
   });
 }

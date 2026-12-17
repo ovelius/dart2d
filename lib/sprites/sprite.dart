@@ -94,7 +94,11 @@ class Sprite {
   // Will be removed by the engine.
   bool remove = false;
 
-  late ImageIndex _imageIndex;
+  ImageIndex? _imageIndex;
+
+  void attachImageIndex(ImageIndex imageIndex) {
+    _imageIndex ??= imageIndex;
+  }
 
   Sprite.empty(ImageIndex imageIndex) { this._imageIndex = imageIndex; }
 
@@ -113,7 +117,7 @@ class Sprite {
 
   void setImage(int imageId, int frames) {
     this.imageId = imageId;
-    HTMLImageElement image = _imageIndex.getImageById(imageId);
+    HTMLImageElement image = _imageIndex!.getImageById(imageId);
     if (image.width == 0) {
       throw "Invalid image width $imageId(src=${image.src}) - ${image.width}";
     }
@@ -129,7 +133,7 @@ class Sprite {
       throw "Locked frame higher then available frames, was $lockedFrame frames $frames";
     }
     this.imageId = imageId;
-    HTMLImageElement image = _imageIndex.getImageById(imageId);
+    HTMLImageElement image = _imageIndex!.getImageById(imageId);
     this.frameWidth = image.width / frames;
     // Only show a single frame.
     this.frameIndex = lockedFrame;
@@ -202,7 +206,12 @@ class Sprite {
     if (spriteType == SpriteType.CIRCLE) {
       drawCircle(context); 
     } else if (spriteType == SpriteType.IMAGE) {
-      HTMLImageElement image = _imageIndex.getImageById(imageId);
+      final ImageIndex? imageIndex = _imageIndex;
+      if (imageIndex == null) {
+        context.restore();
+        return;
+      }
+      HTMLImageElement image = imageIndex.getImageById(imageId);
       if (this.angle > pi * 2) {
         context.scale(-1, 1);
       }

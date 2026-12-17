@@ -1907,6 +1907,7 @@ class WormWorld extends World {
 
 
   void addSprite(Sprite sprite) {
+    sprite.attachImageIndex(_imageIndex);
     if (sprite.spawn_sound != null) {
       playSoundAtSprite(sprite, sprite.spawn_sound!, multiPlay: true);
     }

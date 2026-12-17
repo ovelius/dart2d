@@ -5991,6 +5991,12 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   );
 
   @override
+  void attachImageIndex(_i14.ImageIndex? imageIndex) => super.noSuchMethod(
+    Invocation.method(#attachImageIndex, [imageIndex]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void setImage(int? imageId, int? frames) => super.noSuchMethod(
     Invocation.method(#setImage, [imageId, frames]),
     returnValueForMissingStub: null,

@@ -1260,4 +1260,78 @@ void main() {
     }
     expect(world.hudMessages.messages, isEmpty);
   });
+
+  test('Client entering game without ourPlayerInfo re-sends clientPlayerSpec instead of deadlocking', () async {
+    final WormWorld commander = await createTestWorld(
+      'a',
+      setPlayer: true,
+      setPlayerImage: true,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: false,
+    );
+    final FakeImageFactory imageFactoryA =
+        getIt<ImageFactory>() as FakeImageFactory;
+
+    final WormWorld client = await createTestWorld(
+      'b',
+      setPlayer: true,
+      setPlayerImage: true,
+      selectMap: false,
+      completeLoader: false,
+      loadImages: true,
+      initByteWorld: true,
+    );
+    final FakeImageFactory imageFactoryB =
+        getIt<ImageFactory>() as FakeImageFactory;
+    client.network().peer.connectTo('a');
+    for (int i = 0; i < 4; i++) {
+      commander.frameDraw(0.05);
+      client.frameDraw(0.05);
+    }
+
+    // Both vote for map 0, commander starts the match.
+    commander.loader.lobbyNavigator.setSelectedMapIndexForTest(0);
+    client.loader.lobbyNavigator.setSelectedMapIndexForTest(0);
+    for (int i = 0; i < 10; i++) {
+      commander.frameDraw(0.05);
+      client.frameDraw(0.05);
+    }
+    commander.loader.lobbyNavigator.maybeSelectPlayerOrMap();
+    await imageFactoryA.completeAllImages();
+    await imageFactoryB.completeAllImages();
+    for (int i = 0; i < 40 && !commander.loaderCompleted(); i++) {
+      commander.frameDraw(0.05);
+      client.frameDraw(0.05);
+    }
+    expect(commander.loaderCompleted(), isTrue);
+
+    // Advance frames: even if client entered LOADING_ENTERING_GAME while missing
+    // from GameState, it re-sends clientPlayerSpec and completes loading.
+    for (int i = 0; i < 40 && !client.loaderCompleted(); i++) {
+      commander.frameDraw(0.1);
+      client.frameDraw(0.1);
+    }
+
+    expect(client.loader.currentState(),
+        equals(LoaderState.LOADING_AS_CLIENT_COMPLETED));
+    expect(client.loaderCompleted(), isTrue);
+    expect(commander.network().getGameState().isInGame('b'), isTrue);
+  });
+
+  test('Sprite constructed without ImageIndex does not throw LateInitializationError when drawn or added to world', () async {
+    final WormWorld world = await createTestWorld('a');
+    world.startAsServer('HostA');
+
+    final ctx = getIt<WorldCanvas>().context2D;
+    final Sprite sprite = Sprite(Vec2(10, 10), Vec2(16, 16), SpriteType.IMAGE);
+    // Drawing before attachImageIndex must not throw LateInitializationError.
+    sprite.draw(ctx, false);
+
+    // Adding to world attaches _imageIndex so setImage and draw work cleanly.
+    world.addSprite(sprite);
+    sprite.setImage(1, 1);
+    sprite.draw(ctx, false);
+  });
 }
