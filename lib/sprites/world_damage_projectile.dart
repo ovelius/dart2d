@@ -1,4 +1,4 @@
-﻿
+
 import 'dart:js_interop';
 
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -99,10 +99,11 @@ class WorldDamageProjectile extends MovingSprite {
       return;
     }
     if (other != null &&
-        owner != null &&
-        shouldDamageTarget(other) &&
+        (owner != null
+            ? shouldDamageTarget(other)
+            : other is LocalPlayerSprite) &&
         other.takesDamage(mod)) {
-      other.takeDamage(damage, owner!, mod);
+      other.takeDamage(damage, owner ?? (other as LocalPlayerSprite), mod);
       if (removeOnCollision) {
         explode();
       }
@@ -144,7 +145,7 @@ class WorldDamageProjectile extends MovingSprite {
       world.explosionAtSprite(
         sprite: this, velocity: velocity.multiply(0.2),
         addParticles: particlesOnExplode,
-        damage: damage, radius: radius, damageDoer: owner!, mod:mod);
+        damage: damage, radius: radius, damageDoer: owner, mod:mod);
     }
     if (removeOnCollision) {
       this.remove = true;

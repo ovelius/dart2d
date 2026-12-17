@@ -7102,7 +7102,14 @@ class WorldGenerator {
     // Clean, smooth mineshaft on the left plateau leading down to an
     // underground chamber housing the Buried UFO + realistic Alien!
     final double shaftX = w * 0.17;
-    final double shaftTopY = _sampleHeight(heights, shaftX, step) - 6.0;
+    final double shaftSurfaceTop = min(
+      _sampleHeight(heights, shaftX - 54.0, step),
+      min(
+        _sampleHeight(heights, shaftX, step),
+        _sampleHeight(heights, shaftX + 54.0, step),
+      ),
+    );
+    final double shaftTopY = shaftSurfaceTop - 24.0;
     final double mineFloorY = h * 0.84;
     final double mineTopY = h * 0.70;
     final double chamberLeft = w * 0.12;
@@ -7154,10 +7161,9 @@ class WorldGenerator {
     }
     ctx.restore();
 
-    // Space Easter Eggs: Buried UFO + Realistic Alien inside the mineshaft,
+    // Space Easter Eggs: Buried UFO inside the mineshaft,
     // plus sealed Moon Lander & Monolith in the right-hand vaults!
     _drawBuriedUfo(ctx, w * 0.22, mineFloorY - 20.0);
-    _drawLunarAlien(ctx, w * 0.295, mineFloorY - 2.0);
     _drawLunarLander(ctx, landerVaultX, landerVaultY + 36.0);
     _drawSpaceMonolith(ctx, monolithVaultX, monolithVaultY + 38.0);
     _drawMoonOreCrystals(ctx, chamberLeft + 26.0, mineFloorY, '#38bdf8');
@@ -7169,6 +7175,8 @@ class WorldGenerator {
     _drawSaturnVRocket(ctx, rocketX, rocketY, 1.0);
     _drawLunarRocket(
         ctx, w * 0.065, _sampleHeight(heights, w * 0.065, step) + 4.0);
+    _drawLunarCheeseEasterEgg(
+        ctx, w * 0.94, _sampleHeight(heights, w * 0.94, step) + 2.0);
 
     // GIMMICK 2: Glass-Domed Lunar Colony Habitats + Moon Rover + Radar + Flag!
     final double dome1X = w * 0.37;
@@ -7421,121 +7429,6 @@ class WorldGenerator {
     ctx.restore();
   }
 
-  /// Realistic slender "Grey" alien standing in the Lunar mineshaft next to
-  /// the buried flying saucer.
-  static void _drawLunarAlien(
-    CanvasRenderingContext2D ctx,
-    double x,
-    double groundY,
-  ) {
-    ctx.save();
-    ctx.translate(x, groundY);
-
-    // Slender, articulated legs & feet.
-    ctx.strokeStyle = '#64748b'.toJS;
-    ctx.lineWidth = 3.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-4.0, -24.0);
-    ctx.lineTo(-6.0, -12.0);
-    ctx.lineTo(-7.0, -1.0);
-    ctx.moveTo(4.0, -24.0);
-    ctx.lineTo(6.0, -12.0);
-    ctx.lineTo(7.0, -1.0);
-    ctx.stroke();
-
-    // Elongated slender torso with subtle rib/clavicle shading.
-    final CanvasGradient bodyGrad = ctx.createLinearGradient(-8, -46, 8, -22);
-    bodyGrad.addColorStop(0.0, '#cbd5e1');
-    bodyGrad.addColorStop(0.55, '#94a3b8');
-    bodyGrad.addColorStop(1.0, '#475569');
-    ctx.fillStyle = bodyGrad;
-    ctx.strokeStyle = '#1e293b'.toJS;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-8.0, -44.0);
-    ctx.quadraticCurveTo(0.0, -47.0, 8.0, -44.0);
-    ctx.lineTo(5.0, -23.0);
-    ctx.lineTo(-5.0, -23.0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Subtle sternum/rib contours.
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)'.toJS;
-    ctx.lineWidth = 1.0;
-    for (final double ry in const [-39.0, -35.0, -31.0]) {
-      ctx.beginPath();
-      ctx.moveTo(-4.5, ry);
-      ctx.quadraticCurveTo(0.0, ry + 1.5, 4.5, ry);
-      ctx.stroke();
-    }
-
-    // Long slender arms & three-fingered hands.
-    ctx.strokeStyle = '#94a3b8'.toJS;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(-7.5, -42.0);
-    ctx.lineTo(-14.0, -31.0);
-    ctx.lineTo(-16.0, -20.0);
-    ctx.moveTo(7.5, -42.0);
-    ctx.lineTo(13.5, -31.0);
-    ctx.lineTo(15.0, -20.0);
-    ctx.stroke();
-
-    // Slender neck.
-    ctx.fillStyle = '#94a3b8'.toJS;
-    ctx.fillRect(-2.5, -50.0, 5.0, 7.0);
-
-    // Sculpted bulbous cranium tapering to a narrow chin.
-    final CanvasGradient headGrad = ctx.createRadialGradient(-3, -65, 2, 0, -59, 16);
-    headGrad.addColorStop(0.0, '#e2e8f0');
-    headGrad.addColorStop(0.55, '#94a3b8');
-    headGrad.addColorStop(1.0, '#475569');
-    ctx.fillStyle = headGrad;
-    ctx.strokeStyle = '#1e293b'.toJS;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0.0, -48.5);
-    ctx.quadraticCurveTo(-11.5, -54.0, -12.0, -64.0);
-    ctx.quadraticCurveTo(-11.5, -75.0, 0.0, -75.5);
-    ctx.quadraticCurveTo(11.5, -75.0, 12.0, -64.0);
-    ctx.quadraticCurveTo(11.5, -54.0, 0.0, -48.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Deep glossy obsidian almond eyes with subtle brow ridge & wet specular glint.
-    ctx.fillStyle = '#020617'.toJS;
-    ctx.beginPath();
-    ctx.ellipse(-5.2, -61.0, 3.6, 5.4, -0.34, 0.0, pi * 2.0);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(5.2, -61.0, 3.6, 5.4, 0.34, 0.0, pi * 2.0);
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)'.toJS;
-    ctx.beginPath();
-    ctx.ellipse(-6.1, -63.0, 1.1, 1.7, -0.3, 0.0, pi * 2.0);
-    ctx.ellipse(4.3, -63.0, 1.1, 1.7, 0.3, 0.0, pi * 2.0);
-    ctx.fill();
-
-    // Tiny nostril slits & thin neutral mouth.
-    ctx.fillStyle = '#334155'.toJS;
-    ctx.beginPath();
-    ctx.arc(-1.2, -55.0, 0.8, 0.0, pi * 2.0);
-    ctx.arc(1.2, -55.0, 0.8, 0.0, pi * 2.0);
-    ctx.fill();
-    ctx.strokeStyle = '#334155'.toJS;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(-2.4, -52.0);
-    ctx.lineTo(2.4, -52.0);
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
   /// Iconic black space monolith standing in a deep secret grotto.
   static void _drawSpaceMonolith(
     CanvasRenderingContext2D ctx,
@@ -7582,6 +7475,86 @@ class WorldGenerator {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  /// Golden Swiss cheese wedge + mouse astronaut easter egg on the Moon!
+  static void _drawLunarCheeseEasterEgg(
+      CanvasRenderingContext2D ctx, double x, double y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(2.1, 2.1);
+
+    // Big golden Swiss cheese wedge resting on the lunar dust.
+    ctx.fillStyle = '#fde047'.toJS;
+    ctx.strokeStyle = '#854d0e'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-26, 0);
+    ctx.lineTo(26, 0);
+    ctx.lineTo(26, -24);
+    ctx.lineTo(-26, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Darker shaded side face on the right.
+    ctx.fillStyle = '#eab308'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(10, -20);
+    ctx.lineTo(26, -24);
+    ctx.lineTo(26, 0);
+    ctx.lineTo(10, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Swiss cheese holes.
+    ctx.fillStyle = '#a16207'.toJS;
+    for (final List<double> h in const [
+      [-14.0, -6.0, 3.2],
+      [-2.0, -9.0, 4.0],
+      [18.0, -10.0, 3.5],
+      [16.0, -19.0, 2.2],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(h[0], h[1], h[2], 0, pi * 2.0);
+      ctx.fill();
+    }
+
+    // Tiny mouse-astronaut helmet peeking behind the cheese!
+    ctx.fillStyle = '#cbd5e1'.toJS;
+    ctx.strokeStyle = '#334155'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(-18, -16, 4.5, 0, pi * 2.0);
+    ctx.arc(-9, -15, 4.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e2e8f0'.toJS;
+    ctx.beginPath();
+    ctx.arc(-13.5, -13, 6.5, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#38bdf8'.toJS;
+    ctx.beginPath();
+    ctx.arc(-12.5, -13.5, 3.6, 0, pi * 2.0);
+    ctx.fill();
+
+    // Signpost: "MOON CHEESE".
+    ctx.fillStyle = '#78350f'.toJS;
+    ctx.fillRect(30, -28, 3, 28);
+    ctx.fillStyle = '#fef9c3'.toJS;
+    ctx.strokeStyle = '#854d0e'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(14, -44, 36, 17);
+    ctx.strokeRect(14, -44, 36, 17);
+    ctx.fillStyle = '#713f12'.toJS;
+    ctx.font = 'bold 6px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('100%', 32, -37);
+    ctx.fillText('CHEESE', 32, -30);
+
     ctx.restore();
   }
 
@@ -12086,6 +12059,57 @@ class WorldGenerator {
       bottom: signY - 22.0,
       centerX: signX,
       bottomY: signY,
+    );
+  }
+
+  /// Returns the world-space bounding box of the left Lunar rocket in
+  /// `WorldThemeId.lunar`, plus the spawn anchor (`centerX`, `bottomY`) for
+  /// the Alien Guardian.
+  static ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  }) computeLunarRocketBounds(int w, int h, int seed) {
+    const int step = 24;
+    final int count = (w / step).ceil() + 1;
+    final Random rng = Random(seed);
+    final List<double> heights = List<double>.generate(count, (int i) {
+      final double x = min(w.toDouble(), i * step.toDouble());
+      final double t = x / w;
+      double base;
+      if (t < 0.24) {
+        base = h * 0.50;
+      } else if (t < 0.34) {
+        final double u = (t - 0.24) / 0.10;
+        final double s = u * u * (3.0 - 2.0 * u);
+        base = h * (0.50 + 0.22 * s);
+      } else if (t <= 0.66) {
+        base = h * 0.72;
+      } else if (t <= 0.76) {
+        final double u = (t - 0.66) / 0.10;
+        final double s = u * u * (3.0 - 2.0 * u);
+        base = h * (0.72 - 0.22 * s);
+      } else {
+        base = h * 0.50;
+      }
+      final double padFade = ((t - 0.50).abs() / 0.08).clamp(0.0, 1.0);
+      final double wave =
+          (sin(t * pi * 5.0 + 0.6) * 14.0 + (rng.nextDouble() - 0.5) * 16.0) *
+              padFade;
+      return (base + wave).clamp(h * 0.42, h * 0.80);
+    });
+    final double rocketX = w * 0.065;
+    final double rocketY = _sampleHeight(heights, rocketX, step) + 4.0;
+    return (
+      left: rocketX - 32.0,
+      top: rocketY - 160.0,
+      right: rocketX + 32.0,
+      bottom: rocketY - 8.0,
+      centerX: rocketX,
+      bottomY: rocketY,
     );
   }
 

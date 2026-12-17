@@ -3011,7 +3011,7 @@ class MockWormWorld extends _i1.Mock implements _i6.WormWorld {
     bool? addParticles = false,
     required int? damage,
     required double? radius,
-    required _i10.LocalPlayerSprite? damageDoer,
+    _i10.LocalPlayerSprite? damageDoer,
     bool? fromNetwork = false,
     _i10.Mod? mod = _i10.Mod.UNKNOWN,
   }) => super.noSuchMethod(

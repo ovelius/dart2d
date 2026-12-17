@@ -545,6 +545,8 @@ class WormWorld extends World {
     _volcanoTRexBounds = null;
     _candyCakeSpawned = false;
     _candyDentistSignBounds = null;
+    _lunarAlienSpawned = false;
+    _lunarRocketBounds = null;
   }
 
   void _sendRematchUiAction(
@@ -1031,6 +1033,16 @@ class WormWorld extends World {
     double bottomY,
   })? _candyDentistSignBounds;
 
+  bool _lunarAlienSpawned = false;
+  ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  })? _lunarRocketBounds;
+
   static final Map<WorldThemeId,
           List<PixelMaskedMovingSprite Function(WormWorld)>>
       _themeEntityFactories = {
@@ -1213,6 +1225,20 @@ class WormWorld extends World {
         _candyCakeSpawned = true;
         MummyPartSprite.spawnCake(this, bounds.centerX, bounds.bottomY);
         hudMessages.display("The Killer Cake is out for dessert!");
+      }
+    } else if (activeMap.theme.id == WorldThemeId.lunar &&
+        !_lunarAlienSpawned) {
+      final bounds = _lunarRocketBounds ??=
+          WorldGenerator.computeLunarRocketBounds(
+        byteWorld.width,
+        byteWorld.height,
+        activeMap.seed,
+      );
+      if (_isRegionMostlyDestroyed(bounds, location, radius,
+          maxSolidRatio: 0.25)) {
+        _lunarAlienSpawned = true;
+        MummyPartSprite.spawnAlien(this, bounds.centerX, bounds.bottomY);
+        hudMessages.display("An Alien Guardian emerges from the wreckage!");
       }
     }
   }
@@ -1678,7 +1704,7 @@ class WormWorld extends World {
         bool addParticles = false,
         required int damage,
         required double radius,
-        required LocalPlayerSprite damageDoer,
+        LocalPlayerSprite? damageDoer,
         bool fromNetwork = false,
         Mod mod = Mod.UNKNOWN}) {
     Vec2 center = sprite.centerPoint();
@@ -1872,7 +1898,14 @@ class WormWorld extends World {
         int damageTaken = velocityForSingleSprite(sprite, location, radius, damage);
         if (doDamage && damageTaken > 0 && sprite.takesDamage(mod)) {
           if (damageDoer == null) {
-            log.warning("Can't take damager $damageTaken - not inflicted by player!");
+            if (sprite is LocalPlayerSprite) {
+              sprite.takeDamage(damageTaken.toInt(), sprite, mod);
+              if (sprite == this.playerSprite) {
+                addCameraShake((damageTaken / 45.0).clamp(0.25, 0.95));
+              }
+            } else {
+              log.info("Skipping damage $damageTaken - not inflicted by player.");
+            }
           } else {
             sprite.takeDamage(damageTaken.toInt(), damageDoer, mod);
             if (sprite == this.playerSprite) {

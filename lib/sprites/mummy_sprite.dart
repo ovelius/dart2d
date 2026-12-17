@@ -28,6 +28,7 @@ enum GuardianKind {
   teddyBear,
   trex,
   cake,
+  alien,
 }
 
 /// Coordinates movement, terrain following, limb-loss behavior, and melee
@@ -42,6 +43,7 @@ class _MummyBrain {
   static const double ATTACK_ANIM_SEC = 0.28;
   static const int ATTACK_DAMAGE = 1000;
   static const double HEADLESS_DECAY_SEC = 4.5;
+  static const int ALIEN_MAX_SHIELD = 400;
 
   final WormWorld world;
   final GuardianKind guardianKind;
@@ -59,6 +61,8 @@ class _MummyBrain {
   double attackCooldown = 0.0;
   double attackAnim = 0.0;
   double headlessTimer = 0.0;
+  int shieldPoints = 0;
+  double shieldFlashTimer = 0.0;
   int _wanderDir = 1;
   double _wanderTimer = 1.8;
 
@@ -67,7 +71,8 @@ class _MummyBrain {
     this.anchorX,
     this.anchorY, {
     this.guardianKind = GuardianKind.mummy,
-  });
+  }) : shieldPoints =
+            guardianKind == GuardianKind.alien ? ALIEN_MAX_SHIELD : 0;
 
   double get _scale => guardianKind == GuardianKind.trex ? 2.0 : 1.0;
 
@@ -102,6 +107,7 @@ class _MummyBrain {
 
     attackCooldown = max(0.0, attackCooldown - duration);
     attackAnim = max(0.0, attackAnim - duration);
+    shieldFlashTimer = max(0.0, shieldFlashTimer - duration);
     walkPhase += duration;
 
     final double s = _scale;
@@ -191,7 +197,12 @@ class _MummyBrain {
 
     _syncPartPositions();
     if (canAttack && attackCooldown <= 0.0) {
-      _tryAttackPlayers();
+      if (guardianKind == GuardianKind.alien) {
+        _tryFireLaserAtNearestPlayer();
+      }
+      if (attackCooldown <= 0.0) {
+        _tryAttackPlayers();
+      }
     }
   }
 
@@ -269,6 +280,7 @@ class _MummyBrain {
       GuardianKind.teddyBear => Mod.TEDDY_BEAR,
       GuardianKind.trex => Mod.TREX,
       GuardianKind.cake => Mod.CAKE,
+      GuardianKind.alien => Mod.ALIEN,
     };
     for (final int id in world.spriteIndex.spriteIds()) {
       final Sprite? s = world.spriteIndex[id];
@@ -292,6 +304,47 @@ class _MummyBrain {
       world.playSoundAtSprite(s, Sound.THUD);
       break;
     }
+  }
+
+  void _tryFireLaserAtNearestPlayer() {
+    final LocalPlayerSprite? target = _findNearestPlayer();
+    if (target == null) {
+      return;
+    }
+    final double muzzleX = anchorX + (facingLeft ? -16.0 : 48.0);
+    final double muzzleY = anchorY + 10.0;
+    final Vec2 targetCenter = target.centerPoint();
+    final double dx = targetCenter.x - muzzleX;
+    final double dy = targetCenter.y - muzzleY;
+    final double dist = sqrt(dx * dx + dy * dy);
+    if (dist < 1.0 || dist > 540.0) {
+      return;
+    }
+    final double nx = dx / dist;
+    final double ny = dy / dist;
+    final WorldDamageProjectile laser = WorldDamageProjectile(
+      world,
+      muzzleX,
+      muzzleY,
+      1,
+      world.imageIndex(),
+    )
+      ..spriteType = SpriteType.RECT
+      ..color = '#22d3ee'
+      ..size = Vec2(22.0, 4.0)
+      ..velocity = Vec2(nx * 520.0, ny * 520.0)
+      ..angle = atan2(ny, nx)
+      ..gravityAffect = 0.0
+      ..damage = 44
+      ..radius = 12.0
+      ..explodeAfter = 1.6
+      ..showCounter = false
+      ..removeOnCollision = true
+      ..mod = Mod.ALIEN;
+    world.addSprite(laser);
+    world.playSoundAtSprite(laser, Sound.HYPER, multiPlay: true);
+    attackCooldown = 1.15;
+    attackAnim = ATTACK_ANIM_SEC;
   }
 }
 
@@ -378,6 +431,15 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
   ) =>
       _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.cake);
 
+  /// Spawns all 5 articulated destructible alien guardian parts centered at
+  /// ([centerX], [bottomY]) and returns them in `[head, torso, leftArm, rightArm, legs]` order.
+  static List<MummyPartSprite> spawnAlien(
+    WormWorld world,
+    double centerX,
+    double bottomY,
+  ) =>
+      _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.alien);
+
   static List<MummyPartSprite> _spawnGuardian(
     WormWorld world,
     double centerX,
@@ -443,14 +505,16 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
     if (_initialGuardianKind != null) {
       return _initialGuardianKind;
     }
-    final int kindIdx = ((_syncedVariant ?? 0) ~/ MummyPartType.values.length)
+    final int baseVariant = (_syncedVariant ?? 0) % 100;
+    final int kindIdx = (baseVariant ~/ MummyPartType.values.length)
         .clamp(0, GuardianKind.values.length - 1);
     return GuardianKind.values[kindIdx];
   }
 
   MummyPartType get partType {
-    final int rawIdx = _initialPartType?.index ??
-        ((_syncedVariant ?? 1) % MummyPartType.values.length);
+    final int baseVariant = (_syncedVariant ?? 1) % 100;
+    final int rawIdx =
+        _initialPartType?.index ?? (baseVariant % MummyPartType.values.length);
     final int idx = rawIdx.clamp(0, MummyPartType.values.length - 1);
     return MummyPartType.values[idx];
   }
@@ -461,9 +525,33 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
       partType == MummyPartType.leftArm || partType == MummyPartType.rightArm;
   bool get isLegs => partType == MummyPartType.legs;
 
+  bool get hasActiveShield {
+    if (guardianKind != GuardianKind.alien) {
+      return false;
+    }
+    if (_brain != null) {
+      return _brain!.shieldPoints > 0;
+    }
+    return (_syncedVariant ?? 0) >= 100;
+  }
+
+  bool get _isShieldVisible {
+    if (!hasActiveShield) {
+      return false;
+    }
+    if (_brain != null) {
+      return _brain!.shieldFlashTimer > 0.0;
+    }
+    return (_syncedVariant ?? 0) >= 200;
+  }
+
   @override
   int get extraNetworkVariant =>
-      guardianKind.index * MummyPartType.values.length + partType.index;
+      guardianKind.index * MummyPartType.values.length +
+      partType.index +
+      (isTorso && hasActiveShield
+          ? (_isShieldVisible ? 200 : 100)
+          : 0);
 
   double get renderScale => guardianKind == GuardianKind.trex ? 2.0 : 1.0;
 
@@ -485,15 +573,43 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
         GuardianKind.teddyBear => 'toyland_teddy_part_v1_${partType.name}',
         GuardianKind.trex => 'volcano_trex_part_v1_${partType.name}',
         GuardianKind.cake => 'candy_cake_part_v1_${partType.name}',
+        GuardianKind.alien => 'lunar_alien_part_v1_${partType.name}',
       };
 
   @override
   bool get isDestructible => true;
 
   @override
+  bool takesDamage(Mod mod) =>
+      guardianKind == GuardianKind.alien &&
+      (_brain?.shieldPoints ?? 0) > 0 &&
+      mod != Mod.ALIEN;
+
+  @override
+  void takeDamage(int damage, LocalPlayerSprite inflictor, Mod mod) {
+    final _MummyBrain? b = _brain;
+    if (b == null || guardianKind != GuardianKind.alien || b.shieldPoints <= 0) {
+      return;
+    }
+    b.shieldPoints = max(0, b.shieldPoints - max(1, damage));
+    b.shieldFlashTimer = 0.45;
+    world.playSoundAtSprite(this, Sound.THUD, multiPlay: true);
+  }
+
+  @override
   void clearAtWorld(Vec2 worldLocation, double radius,
       {bool drawScorch = true}) {
     if (animTime < INVINCIBLE_SECONDS) {
+      return;
+    }
+    if (hasActiveShield &&
+        worldLocation.x + radius >= position.x &&
+        worldLocation.x - radius <= position.x + size.x &&
+        worldLocation.y + radius >= position.y &&
+        worldLocation.y - radius <= position.y + size.y) {
+      if (_brain != null) {
+        _brain!.shieldFlashTimer = 0.45;
+      }
       return;
     }
     super.clearAtWorld(worldLocation, radius, drawScorch: drawScorch);
@@ -557,6 +673,15 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
         _drawCakeArm(ctx);
       case (GuardianKind.cake, MummyPartType.legs):
         _drawCakeLegs(ctx);
+      case (GuardianKind.alien, MummyPartType.head):
+        _drawAlienHead(ctx);
+      case (GuardianKind.alien, MummyPartType.torso):
+        _drawAlienTorso(ctx);
+      case (GuardianKind.alien, MummyPartType.leftArm):
+      case (GuardianKind.alien, MummyPartType.rightArm):
+        _drawAlienArm(ctx);
+      case (GuardianKind.alien, MummyPartType.legs):
+        _drawAlienLegs(ctx);
     }
     ctx.restore();
   }
@@ -1273,6 +1398,141 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
     }
   }
 
+  void _drawAlienHead(CanvasRenderingContext2D ctx) {
+    // Antennae on top of the alien cranium.
+    ctx.strokeStyle = '#14532d'.toJS;
+    ctx.lineWidth = 2.0;
+    for (final double ax in const [-4.5, 5.5]) {
+      ctx.beginPath();
+      ctx.moveTo(ax, -10);
+      ctx.lineTo(ax * 1.4, -14.5);
+      ctx.stroke();
+      ctx.fillStyle = '#22d3ee'.toJS;
+      ctx.beginPath();
+      ctx.arc(ax * 1.4, -14.5, 2.2, 0, pi * 2.0);
+      ctx.fill();
+    }
+
+    // Bulbous neon-green alien head facing +x.
+    final CanvasGradient grad = ctx.createLinearGradient(-12, -12, 12, 12);
+    grad.addColorStop(0.0, '#bbf7d0');
+    grad.addColorStop(0.55, '#4ade80');
+    grad.addColorStop(1.0, '#16a34a');
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#14532d'.toJS;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0.5, -1.5, 11.5, 10.5, 0, 0, pi * 2.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Large glossy black almond eyes.
+    ctx.fillStyle = '#09090b'.toJS;
+    for (final List<double> eye in const [
+      [1.0, -2.0, -0.35],
+      [7.5, -2.0, 0.35],
+    ]) {
+      ctx.save();
+      ctx.translate(eye[0], eye[1]);
+      ctx.rotate(eye[2]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3.0, 4.4, 0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff'.toJS;
+      ctx.beginPath();
+      ctx.arc(-0.8, -1.6, 1.0, 0, pi * 2.0);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#09090b'.toJS;
+    }
+
+    // Small smirk.
+    ctx.strokeStyle = '#14532d'.toJS;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(4.5, 4.5, 2.6, 0.1 * pi, 0.85 * pi);
+    ctx.stroke();
+  }
+
+  void _drawAlienTorso(CanvasRenderingContext2D ctx) {
+    // Sleek purple & silver space-guardian suit.
+    final CanvasGradient grad = ctx.createLinearGradient(-13, -15, 13, 15);
+    grad.addColorStop(0.0, '#a78bfa');
+    grad.addColorStop(0.55, '#6d28d9');
+    grad.addColorStop(1.0, '#3b0764');
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#1e1b4b'.toJS;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.roundRect(-12, -15, 24, 30, 6.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Metallic chest plate + glowing cyan energy core.
+    ctx.fillStyle = '#cbd5e1'.toJS;
+    ctx.fillRect(-9, -10, 18, 12);
+    ctx.fillStyle = '#22d3ee'.toJS;
+    ctx.beginPath();
+    ctx.arc(2.0, -4.0, 4.0, 0, pi * 2.0);
+    ctx.fill();
+
+    // Utility belt.
+    ctx.fillStyle = '#0f172a'.toJS;
+    ctx.fillRect(-12, 8, 24, 4);
+    ctx.fillStyle = '#facc15'.toJS;
+    ctx.fillRect(-2, 8, 6, 4);
+  }
+
+  void _drawAlienArm(CanvasRenderingContext2D ctx) {
+    // Green alien arm holding a futuristic cyan lazergun pointing +x!
+    ctx.fillStyle = '#4ade80'.toJS;
+    ctx.strokeStyle = '#14532d'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-12, -3.5, 14, 7, 3.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Raygun / Lazergun body.
+    ctx.fillStyle = '#94a3b8'.toJS;
+    ctx.strokeStyle = '#0f172a'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(0, -5.0, 11, 6.5, 2.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+    // Handle.
+    ctx.fillStyle = '#475569'.toJS;
+    ctx.fillRect(1, 1.5, 4, 5.0);
+    // Glowing cyan laser emitter rings & tip.
+    ctx.fillStyle = '#22d3ee'.toJS;
+    ctx.fillRect(9, -3.5, 4, 3.5);
+    ctx.beginPath();
+    ctx.arc(13.0, -1.8, 2.2, 0, pi * 2.0);
+    ctx.fill();
+  }
+
+  void _drawAlienLegs(CanvasRenderingContext2D ctx) {
+    for (final double lx in const [-5.0, 5.0]) {
+      ctx.fillStyle = '#5b21b6'.toJS;
+      ctx.strokeStyle = '#1e1b4b'.toJS;
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.roundRect(lx - 4.0, -13, 8, 21, 3.0.toJS);
+      ctx.fill();
+      ctx.stroke();
+
+      // Moon-boots stepping +x.
+      ctx.fillStyle = '#cbd5e1'.toJS;
+      ctx.strokeStyle = '#0f172a'.toJS;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(lx - 4.0, 7, 12.0, 7.5, 3.5.toJS);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
   @override
   frame(double duration, int frames, [Vec2? gravity]) {
     animTime += duration;
@@ -1302,6 +1562,62 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
     if (invincible) {
       context.restore();
     }
+    if (isTorso && _isShieldVisible) {
+      _drawAlienShieldEffect(context);
+    }
+  }
+
+  void _drawAlienShieldEffect(CanvasRenderingContext2D context) {
+    final double cx = position.x + size.x / 2.0;
+    final double cy = position.y + size.y / 2.0 - 6.0;
+    final bool flashing = (_brain?.shieldFlashTimer ?? 0.0) > 0.0;
+    final double pulse = 0.72 + 0.20 * sin(animTime * 10.0);
+
+    context.save();
+    context.translate(cx, cy);
+    context.globalAlpha = flashing ? 1.0 : pulse;
+
+    final int shieldImgId = world.imageIndex().getImageIdByName("shield.png");
+    final HTMLImageElement shieldImg =
+        world.imageIndex().getImageById(shieldImgId);
+    if (shieldImg.width > 0) {
+      final double drawSize = 86.0;
+      final int frame = ((animTime * 6.0).floor()) % 2;
+      final double fw = shieldImg.width / 2.0;
+      context.save();
+      context.rotate(animTime * 9.5);
+      context.drawImage(
+        shieldImg,
+        fw * frame,
+        0,
+        fw,
+        shieldImg.height,
+        -drawSize / 2.0,
+        -drawSize / 2.0,
+        drawSize,
+        drawSize,
+      );
+      context.restore();
+    }
+
+    // Subtle energy bubble + hit flash ring.
+    context.strokeStyle = (flashing ? '#ffffff' : '#22d3ee').toJS;
+    context.lineWidth = flashing ? 3.2 : 1.8;
+    context.beginPath();
+    context.arc(0, 0, 44.0, 0, pi * 2.0);
+    context.stroke();
+
+    // Compact shield meter above the Alien Guardian while shielded.
+    if (_brain != null) {
+      final double frac =
+          (_brain!.shieldPoints / _MummyBrain.ALIEN_MAX_SHIELD).clamp(0.0, 1.0);
+      context.fillStyle = 'rgba(15, 23, 42, 0.75)'.toJS;
+      context.fillRect(-20.0, -56.0, 40.0, 5.0);
+      context.fillStyle = '#22d3ee'.toJS;
+      context.fillRect(-19.0, -55.0, 38.0 * frac, 3.0);
+    }
+
+    context.restore();
   }
 
   @override

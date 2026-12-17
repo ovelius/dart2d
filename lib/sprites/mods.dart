@@ -32,6 +32,7 @@ enum Mod {
   TEDDY_BEAR("Giant Teddy Bear"),
   TREX("Fossil T-Rex"),
   CAKE("Killer Cake"),
+  ALIEN("Alien Guardian"),
   SEWER_CROC("Sewer Crocodile"),
   UNKNOWN("Unknown");
 
@@ -189,6 +190,10 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killed got frosted by the Killer Cake!",
     (killed, killer) => "$killed had their just desserts courtesy of the Killer Cake!",
   ],
+  Mod.ALIEN: [
+    (killed, killer) => "$killed got vaporized by the Moon Alien's laser!",
+    (killed, killer) => "$killed was zapped into moon dust by the Moon Alien!",
+  ],
   Mod.SEWER_CROC: [
     (killed, killer) => "$killed got chomped by the Sewer Crocodile!",
   ],
@@ -223,6 +228,7 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.TEDDY_BEAR: (p) => "$p derailed the toy train and got bear-hugged by the Giant Teddy Bear!",
   Mod.TREX: (p) => "$p woke the Fossil T-Rex and became prehistoric lunch!",
   Mod.CAKE: (p) => "$p smashed the Dentist Closed sign and got frosted by the Killer Cake!",
+  Mod.ALIEN: (p) => "$p blew up the lunar rocket and got zapped by the Moon Alien!",
   Mod.SEWER_CROC: (p) => "$p became lunch for the City Sewer Crocodile!",
 };
 
