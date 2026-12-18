@@ -112,25 +112,56 @@ class ConnectionStats {
   String stats() => "rx/tx: ${formatBytes(rxBytes)}/${formatBytes(txBytes)}";
 }
 
+class _ReliableEntry {
+  StateUpdate update;
+  int sentFrame;
+  DateTime lastSentAt;
+
+  _ReliableEntry(this.update, this.sentFrame, this.lastSentAt);
+}
+
 class ReliableHelper {
   // How many items the reliable buffer can contain before we consider the connection dead.
   static const int MAX_RELIABLE_BUFFER_SIZE = 160;
+  // Minimum wait before fast-retransmitting an unacked item on low-latency links (1 tick at 20 Hz).
+  static const Duration MIN_RESEND_COOLDOWN = Duration(milliseconds: 50);
+  // Fallback fast-retransmit cooldown before an RTT sample is available (latency == OPEN_TIMEOUT).
+  static const Duration DEFAULT_RESEND_COOLDOWN = Duration(milliseconds: 100);
+  // Upper bound on the RTT-derived fast-retransmit cooldown so high-latency links still recover promptly.
+  static const Duration MAX_RESEND_COOLDOWN = Duration(milliseconds: 500);
+
   // Storage of our reliable data.
   Map<int, StateUpdate> reliableDataBuffer = {};
+  final Map<int, _ReliableEntry> _reliableEntries = <int, _ReliableEntry>{};
 
-  // Receipts we should send next tick.
-  List<int> _pendingDataReceipts = [];
+  // Receipts we should send next tick (deduplicated).
+  final Set<int> _pendingDataReceipts = <int>{};
 
   PacketListenerBindings _packetListenerBindings;
+  final Clock _clock;
 
-  ReliableHelper(this._packetListenerBindings) {
+  ReliableHelper(this._packetListenerBindings, [Clock? clock])
+      : _clock = clock ?? const Clock() {
     _packetListenerBindings.bindHandler(StateUpdate_Update.ackedDataReceipts, (_, StateUpdate update) {
-       reliableDataBuffer.remove(update.ackedDataReceipts);
+      reliableDataBuffer.remove(update.ackedDataReceipts);
+      _reliableEntries.remove(update.ackedDataReceipts);
     });
   }
 
   bool reliableBufferOverFlow() => reliableDataBuffer.length > MAX_RELIABLE_BUFFER_SIZE;
 
+  static Duration effectiveResendCooldown(Duration latency) {
+    if (latency >= ConnectionStats.OPEN_TIMEOUT) {
+      return DEFAULT_RESEND_COOLDOWN;
+    }
+    if (latency < MIN_RESEND_COOLDOWN) {
+      return MIN_RESEND_COOLDOWN;
+    }
+    if (latency > MAX_RESEND_COOLDOWN) {
+      return MAX_RESEND_COOLDOWN;
+    }
+    return latency;
+  }
 
   /**
    * See if we got any data receipts we need to keep track of.
@@ -153,21 +184,53 @@ class ReliableHelper {
   }
 
   /**
-   * Maybe add reliable data that needs to be resent.
+   * Maybe add reliable data that needs to be resent (via fast retransmit or keyframe).
    */
-  void alsoSendWithStoredData(GameStateUpdates data) {
-    for (StateUpdate reliableUpdate in reliableDataBuffer.values) {
-      data.stateUpdate.add(reliableUpdate);
+  void alsoSendWithStoredData(
+    GameStateUpdates data, {
+    int lastDeliveredFrame = 0,
+    Duration? resendCooldown,
+    DateTime? now,
+    bool forceAll = false,
+  }) {
+    final DateTime currentTime = now ?? _clock.now();
+    final Duration cooldown = resendCooldown ?? DEFAULT_RESEND_COOLDOWN;
+    final Set<int> alreadyInPacket = <int>{
+      for (final StateUpdate u in data.stateUpdate)
+        if (u.hasDataReceipt()) u.dataReceipt,
+    };
+    for (final MapEntry<int, _ReliableEntry> mapEntry in _reliableEntries.entries) {
+      final int receipt = mapEntry.key;
+      if (alreadyInPacket.contains(receipt)) {
+        continue;
+      }
+      final _ReliableEntry entry = mapEntry.value;
+      final bool cooldownElapsed =
+          currentTime.difference(entry.lastSentAt) >= cooldown;
+      final bool fastRetransmit =
+          lastDeliveredFrame > entry.sentFrame && cooldownElapsed;
+      final bool keyFrameResend = data.hasKeyFrame();
+      if (forceAll || fastRetransmit || keyFrameResend) {
+        data.stateUpdate.add(entry.update);
+        entry.lastSentAt = currentTime;
+        if (data.frame > 0) {
+          entry.sentFrame = data.frame;
+        }
+      }
     }
   }
 
   /**
    * Take data considered reliable and store away in case we need to resend.
    */
-  void storeAwayReliableData(GameStateUpdates dataMap) {
+  void storeAwayReliableData(GameStateUpdates dataMap, {DateTime? now}) {
+    final DateTime sentAt = now ?? _clock.now();
     for (StateUpdate stateUpdate in dataMap.stateUpdate) {
       if (stateUpdate.hasDataReceipt()) {
-        reliableDataBuffer[stateUpdate.dataReceipt] = stateUpdate;
+        final int receipt = stateUpdate.dataReceipt;
+        reliableDataBuffer[receipt] = stateUpdate;
+        _reliableEntries[receipt] =
+            _ReliableEntry(stateUpdate, dataMap.frame, sentAt);
       }
     }
   }

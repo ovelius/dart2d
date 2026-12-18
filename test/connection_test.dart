@@ -839,4 +839,70 @@ void main() {
         .add(const Duration(milliseconds: 1));
     expect(zombie.isClosedConnection(), isTrue);
   });
+
+  test('FastRetransmit_ResendsOnNewerLastFrameSeenRespectingRttCooldown', () {
+    // Measure an RTT of 120ms so resend cooldown is 120ms.
+    connection.sampleLatency(const Duration(milliseconds: 120));
+    expect(
+      ReliableHelper.effectiveResendCooldown(connection.expectedLatency()),
+      equals(const Duration(milliseconds: 120)),
+    );
+
+    final StateUpdate reliableUpdate = StateUpdate()
+      ..dataReceipt = 456
+      ..spriteRemoval = 222;
+    connection.sendData(GameStateUpdates()
+      ..frame = 10
+      ..stateUpdate.add(reliableUpdate));
+
+    // Peer sends a packet acknowledging frame 11 (> 10) without acking receipt 456.
+    connection.receiveData(PacketWrapper((GameStateUpdates()
+          ..frame = 1
+          ..lastFrameSeen = 11)
+        .writeToBuffer()));
+
+    // Before 120ms cooldown elapses, a non-keyframe send must NOT fast-retransmit yet.
+    fakeClock.testTime =
+        fakeClock.testTime.add(const Duration(milliseconds: 50));
+    connection.sendData(GameStateUpdates()..frame = 12);
+    expect(testConnection.nativeBufferedDataAt(1).stateUpdate, isEmpty);
+
+    // Once 120ms cooldown has elapsed, the next non-keyframe fast-retransmits immediately.
+    fakeClock.testTime =
+        fakeClock.testTime.add(const Duration(milliseconds: 70));
+    connection.sendData(GameStateUpdates()..frame = 13);
+    expect(
+      testConnection.nativeBufferedDataAt(2).stateUpdate,
+      equals(<StateUpdate>[reliableUpdate]),
+    );
+
+    // Immediately sending frame 14 does not spam again because sentFrame updated to 13
+    // and cooldown reset.
+    connection.sendData(GameStateUpdates()..frame = 14);
+    expect(testConnection.nativeBufferedDataAt(3).stateUpdate, isEmpty);
+  });
+
+  test('ReliableData_DeduplicatesPendingAckReceipts', () {
+    packetListenerBindings.bindHandler(
+        StateUpdate_Update.spriteRemoval, (_, __) {});
+    final StateUpdate incoming = StateUpdate()
+      ..dataReceipt = 789
+      ..spriteRemoval = 333;
+    final GameStateUpdates packet = GameStateUpdates()
+      ..lastFrameSeen = 0
+      ..stateUpdate.add(incoming);
+
+    // Receive the same reliable packet 3 times before the next outgoing tick.
+    connection.receiveData(PacketWrapper(packet.writeToBuffer()));
+    connection.receiveData(PacketWrapper(packet.writeToBuffer()));
+    connection.receiveData(PacketWrapper(packet.writeToBuffer()));
+
+    connection.tick(KEY_FRAME_DEFAULT, []);
+    final GameStateUpdates sent = testConnection.nativeBufferedDataAt(0);
+    final List<int> acks = sent.stateUpdate
+        .where((StateUpdate u) => u.hasAckedDataReceipts())
+        .map((StateUpdate u) => u.ackedDataReceipts)
+        .toList();
+    expect(acks, equals(<int>[789]));
+  });
 }

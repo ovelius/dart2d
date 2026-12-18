@@ -178,7 +178,7 @@ class ConnectionWrapper {
     lastSentFrameTime = _clock.now();
     _lastDataReceiveTime = _clock.now();
     _connectionStats = new ConnectionStats(this._clock);
-    _reliableHelper = new ReliableHelper(_packetListenerBindings);
+    _reliableHelper = new ReliableHelper(_packetListenerBindings, this._clock);
     // Start the connection timer.
     if (_configParams.getInt(ConfigParam.INGRESS_BANDWIDTH) > 0) {
       _ingressLimit = new LeakyBucket(
@@ -730,20 +730,24 @@ class ConnectionWrapper {
       lastSentFrameTime = now;
     }
     _connectionStats.lastSendTime = now;
-    _reliableHelper.storeAwayReliableData(data);
+    final Duration resendCooldown =
+        ReliableHelper.effectiveResendCooldown(_connectionStats.latency);
 
     data.lastFrameSeen = lastSeenRemoteFrame;
     if (data.hasKeyFrame()) {
       // Check how many keyframes the remote peer is currenlty behind.
       // We might decide to close the connection because of this.
       checkIfShouldClose(data.keyFrame);
-      // Make a defensive copy in case of keyframe.
-      // Then add previous data to it.
-      _reliableHelper.alsoSendWithStoredData(data);
-    } else {
-      // Store away any reliable data sent.
-      _reliableHelper.storeAwayReliableData(data);
     }
+    // Resend any unacked reliable updates that are due via fast retransmit or keyframe,
+    // then store newly sent reliable updates with their sentFrame and timestamp.
+    _reliableHelper.alsoSendWithStoredData(
+      data,
+      lastDeliveredFrame: lastDeliveredFrame,
+      resendCooldown: resendCooldown,
+      now: now,
+    );
+    _reliableHelper.storeAwayReliableData(data, now: now);
     _maybeCollectRtcStats(data);
     Uint8List dataBytes = data.writeToBuffer();
 
