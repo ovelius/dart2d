@@ -27,6 +27,7 @@ class WorldListener {
     _packetListenerBindings.bindHandler(StateUpdate_Update.clientPlayerSpec, _handleClientConnect);
     _packetListenerBindings.bindHandler(StateUpdate_Update.spriteRemoval, (ConnectionWrapper c, StateUpdate update) {
       if (c.isValidGameConnection()) {
+        _world.spriteIndex.markNetworkRemoved(update.spriteRemoval);
         _world.removeSprite(update.spriteRemoval);
       }
     });

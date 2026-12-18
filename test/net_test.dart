@@ -3995,5 +3995,61 @@ void main() {
       expect(clientC.network().peer.connections['b']?.isClosedConnection() ?? true,
           isTrue);
     });
+
+    test('LateForwardedFullFrame_DoesNotResurrectRemovedSpriteWithinGracePeriod',
+        () async {
+      WormWorld hostA = await createTestWorld('a');
+      WormWorld clientB = await createTestWorld('b');
+      hostA.startAsServer('HostA');
+      clientB.connectTo('a', 'ClientB');
+      clientB.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 6; i++) {
+        hostA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        clientB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Host A spawns a projectile/rope-like non-player sprite and sends it to B.
+      final int tempSpriteId = 1050;
+      final ConnectionWrapper connOnB = clientB.network().getServerConnection()!;
+      final SpriteUpdate fullCreate = SpriteUpdate()
+        ..spriteId = tempSpriteId
+        ..flags = Sprite.FLAG_FULL_FRAME
+        ..remoteRepresentation = SpriteConstructor.ROPE_SPRITE.index
+        ..spriteType = SpriteType.CUSTOM.index
+        ..position = Vec2(100.0, 100.0).toProto()
+        ..velocity = Vec2.ZERO.toProto()
+        ..size = Vec2(10.0, 10.0).toProto()
+        ..angle = 0.0
+        ..frames = 1
+        ..rotationVelocity = 0.0;
+
+      // Simulate spriteRemoval arriving on B first.
+      connOnB.receiveData(PacketWrapper((GameStateUpdates()
+            ..lastFrameSeen = 0
+            ..stateUpdate.add(StateUpdate()
+              ..dataReceipt = 9999
+              ..spriteRemoval = tempSpriteId))
+          .writeToBuffer()));
+      clientB.frameDraw(0.05);
+      expect(clientB.spriteIndex[tempSpriteId], isNull);
+      expect(clientB.spriteIndex.isRecentlyNetworkRemoved(tempSpriteId), isTrue);
+
+      // Now a delayed frameless REMOTE_FORWARD full-frame create arrives for tempSpriteId.
+      // Because it is tombstoned, it must NOT resurrect a ghost sprite!
+      connOnB.receiveData(PacketWrapper((GameStateUpdates()
+            ..lastFrameSeen = 0
+            ..spriteUpdates.add(fullCreate))
+          .writeToBuffer()));
+      clientB.frameDraw(0.05);
+      expect(clientB.spriteIndex[tempSpriteId], isNull);
+
+      // After the 20s grace period expires, the ID is eligible for reuse again.
+      final DateTime future =
+          DateTime.now().add(SpriteIndex.REMOVAL_TOMBSTONE_GRACE).add(const Duration(seconds: 1));
+      expect(
+        clientB.spriteIndex.isRecentlyNetworkRemoved(tempSpriteId, now: future),
+        isFalse,
+      );
+    });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
@@ -203,6 +204,10 @@ class SpriteIndex {
    */
   MovingSprite? CreateSpriteFromNetwork(WormWorld world, int networkId,
       SpriteConstructor constructor, ConnectionWrapper wrapper, SpriteUpdate data) {
+    if (constructor != SpriteConstructor.REMOTE_PLAYER_CLIENT_SPRITE &&
+        isRecentlyNetworkRemoved(networkId)) {
+      return null;
+    }
     MovingSprite? sprite =
         SpriteIndex.fromWorldByIndex(world, networkId, wrapper.id, constructor);
     if (sprite == null) {
@@ -253,6 +258,34 @@ class SpriteIndex {
   Map<int, LocalPlayerSprite> _removedPlayerSprites = {};
   // Sprites that will replace the current world sprites next frame.
   Map<int, Sprite> _replaceSprite = {};
+  // Grace period to ignore delayed REMOTE_FORWARD full-frame creations after spriteRemoval.
+  static const Duration REMOVAL_TOMBSTONE_GRACE = Duration(seconds: 20);
+  static const int MAX_REMOVAL_TOMBSTONES = 512;
+  final Map<int, DateTime> _networkRemovalTombstones = <int, DateTime>{};
+
+  void markNetworkRemoved(int id, {DateTime? now}) {
+    final DateTime currentTime = now ?? clock.now();
+    _networkRemovalTombstones.removeWhere(
+        (_, DateTime removedAt) =>
+            currentTime.difference(removedAt) >= REMOVAL_TOMBSTONE_GRACE);
+    _networkRemovalTombstones[id] = currentTime;
+    while (_networkRemovalTombstones.length > MAX_REMOVAL_TOMBSTONES) {
+      _networkRemovalTombstones.remove(_networkRemovalTombstones.keys.first);
+    }
+  }
+
+  bool isRecentlyNetworkRemoved(int id, {DateTime? now}) {
+    final DateTime? removedAt = _networkRemovalTombstones[id];
+    if (removedAt == null) {
+      return false;
+    }
+    final DateTime currentTime = now ?? clock.now();
+    if (currentTime.difference(removedAt) >= REMOVAL_TOMBSTONE_GRACE) {
+      _networkRemovalTombstones.remove(id);
+      return false;
+    }
+    return true;
+  }
 
   // When adding local world sprite we start from this number and wrap within
   // [_localIdRangeStart, _localIdRangeEnd) so local sprites never spill into
@@ -438,6 +471,7 @@ class SpriteIndex {
     _networkRemovals.clear();
     _removeSprites.clear();
     _replaceSprite.clear();
+    _networkRemovalTombstones.clear();
     _localIdRangeStart = 0;
     _localIdRangeEnd = GameState.ID_OFFSET_FOR_NEW_CLIENT;
     spriteNetworkId = 0;
