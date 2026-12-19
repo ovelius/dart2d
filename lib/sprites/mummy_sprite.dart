@@ -1,6 +1,7 @@
 import 'dart:js_interop';
 import 'dart:math';
 
+import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/sprites/sprites.dart';
@@ -26,9 +27,10 @@ enum GuardianKind {
   mummy,
   skeleton,
   teddyBear,
-  trex,
+  dragon,
   cake,
   alien,
+  tree,
 }
 
 /// Coordinates movement, terrain following, limb-loss behavior, and melee
@@ -36,6 +38,11 @@ enum GuardianKind {
 class _MummyBrain {
   static const double WALK_SPEED = 74.0;
   static const double CRAWL_SPEED = 26.0;
+  static const double DRAGON_FLY_SPEED = 96.0;
+  static const double DRAGON_BREATH_COOLDOWN_SEC = 0.08;
+  static const double DRAGON_BREATH_RANGE = 320.0;
+  static const int DRAGON_BREATH_DAMAGE = 3;
+  static const double DRAGON_BREATH_RADIUS = 16.0;
   static const double GRAVITY = 420.0;
   static const double MAX_FALL_SPEED = 320.0;
   static const double JUMP_VELOCITY = -210.0;
@@ -61,6 +68,7 @@ class _MummyBrain {
   double attackCooldown = 0.0;
   double attackAnim = 0.0;
   double headlessTimer = 0.0;
+  double _burnSoundCooldown = 0.0;
   int shieldPoints = 0;
   double shieldFlashTimer = 0.0;
   int _wanderDir = 1;
@@ -74,7 +82,11 @@ class _MummyBrain {
   }) : shieldPoints =
             guardianKind == GuardianKind.alien ? ALIEN_MAX_SHIELD : 0;
 
-  double get _scale => guardianKind == GuardianKind.trex ? 2.0 : 1.0;
+  double get _scale => switch (guardianKind) {
+        GuardianKind.dragon => 1.6,
+        GuardianKind.tree => 1.4,
+        _ => 1.0,
+      };
 
   List<MummyPartSprite> get _parts => [torso, head, legs, leftArm, rightArm];
 
@@ -108,9 +120,22 @@ class _MummyBrain {
     attackCooldown = max(0.0, attackCooldown - duration);
     attackAnim = max(0.0, attackAnim - duration);
     shieldFlashTimer = max(0.0, shieldFlashTimer - duration);
+    _burnSoundCooldown = max(0.0, _burnSoundCooldown - duration);
     walkPhase += duration;
 
     final double s = _scale;
+    final ByteWorld bw = world.byteWorld;
+    if (guardianKind == GuardianKind.dragon && hasHead) {
+      _stepFlyingDragon(duration, bw, s);
+      _syncPartPositions();
+      if (attackCooldown <= 0.0) {
+        _trySprayDragonBreath();
+      }
+      if (canAttack && attackCooldown <= 0.0) {
+        _tryAttackPlayers();
+      }
+      return;
+    }
     // Choose horizontal direction: track nearest player if head is intact.
     final LocalPlayerSprite? target = hasHead ? _findNearestPlayer() : null;
     int moveDir = _wanderDir;
@@ -133,7 +158,6 @@ class _MummyBrain {
     }
 
     final double speed = hasLegs ? WALK_SPEED : CRAWL_SPEED;
-    final ByteWorld bw = world.byteWorld;
     final double bodyBottomOffset = (hasLegs ? 66.0 : 36.0) * s;
 
     // Horizontal step + terrain climbing / obstacle handling.
@@ -230,6 +254,22 @@ class _MummyBrain {
     }
     final double armBaseX =
         facingLeft ? anchorX - 18.0 * s : anchorX + 22.0 * s;
+    if (guardianKind == GuardianKind.dragon) {
+      final double flapY = sin(walkPhase * 12.0) * 6.0 * s;
+      final double wingBackX =
+          facingLeft ? anchorX + 16.0 * s : anchorX - 12.0 * s;
+      if (!leftArm.remove) {
+        leftArm.position.x = wingBackX;
+        leftArm.position.y = anchorY - 4.0 * s + flapY;
+        leftArm.angle = dirAngle;
+      }
+      if (!rightArm.remove) {
+        rightArm.position.x = wingBackX + (facingLeft ? 4.0 : -4.0) * s;
+        rightArm.position.y = anchorY + 4.0 * s - flapY * 0.6;
+        rightArm.angle = dirAngle;
+      }
+      return;
+    }
     if (!leftArm.remove) {
       leftArm.position.x = armBaseX + lunge;
       leftArm.position.y = anchorY + 3.0 * s + sin(walkPhase * 7.0) * 2.0 * s;
@@ -278,9 +318,10 @@ class _MummyBrain {
       GuardianKind.mummy => Mod.MUMMY,
       GuardianKind.skeleton => Mod.SKELETON,
       GuardianKind.teddyBear => Mod.TEDDY_BEAR,
-      GuardianKind.trex => Mod.TREX,
+      GuardianKind.dragon => Mod.TREX,
       GuardianKind.cake => Mod.CAKE,
       GuardianKind.alien => Mod.ALIEN,
+      GuardianKind.tree => Mod.TREE_GUARDIAN,
     };
     for (final int id in world.spriteIndex.spriteIds()) {
       final Sprite? s = world.spriteIndex[id];
@@ -299,8 +340,9 @@ class _MummyBrain {
       s.takeDamage(ATTACK_DAMAGE, s, attackMod);
       final double pushDir =
           s.centerPoint().x >= (anchorX + 16.0 * _scale) ? 1.0 : -1.0;
-      s.velocity.x = pushDir * 190.0;
-      s.velocity.y = min(s.velocity.y, -135.0);
+      final bool bigStick = guardianKind == GuardianKind.tree;
+      s.velocity.x = pushDir * (bigStick ? 250.0 : 190.0);
+      s.velocity.y = min(s.velocity.y, bigStick ? -185.0 : -135.0);
       world.playSoundAtSprite(s, Sound.THUD);
       break;
     }
@@ -346,6 +388,86 @@ class _MummyBrain {
     attackCooldown = 1.15;
     attackAnim = ATTACK_ANIM_SEC;
   }
+
+  void _stepFlyingDragon(double duration, ByteWorld bw, double s) {
+    final LocalPlayerSprite? target = _findNearestPlayer();
+    final double centerX = anchorX + 16.0 * s;
+    final double centerY = anchorY + 12.0 * s;
+    double vx = 0.0;
+    double vy = 0.0;
+
+    if (target != null) {
+      final Vec2 tCenter = target.centerPoint();
+      // Hover slightly above and within breath range of the nearest player.
+      final double dx = tCenter.x - centerX;
+      final double dy = (tCenter.y - 36.0) - centerY;
+      facingLeft = dx < 0;
+      final double dist = sqrt(dx * dx + dy * dy);
+      if (dist > 90.0) {
+        vx = (dx / dist) * DRAGON_FLY_SPEED;
+        vy = (dy / dist) * DRAGON_FLY_SPEED;
+      } else {
+        // Gentle hover oscillation while roasting nearby player.
+        vy = sin(walkPhase * 4.5) * 26.0;
+      }
+    } else {
+      _wanderTimer -= duration;
+      if (_wanderTimer <= 0.0) {
+        _wanderDir = -_wanderDir;
+        _wanderTimer = 2.2;
+      }
+      facingLeft = _wanderDir < 0;
+      vx = _wanderDir * DRAGON_FLY_SPEED * 0.65;
+      vy = sin(walkPhase * 3.0) * 22.0;
+    }
+
+    final double maxX = max(16.0, bw.width - 48.0 * s);
+    final double maxY = max(24.0, bw.height - 96.0);
+    anchorX = (anchorX + vx * duration).clamp(16.0, maxX);
+    anchorY = (anchorY + vy * duration).clamp(24.0, maxY);
+    velocityY = 0.0;
+  }
+
+  void _trySprayDragonBreath() {
+    final LocalPlayerSprite? target = _findNearestPlayer();
+    if (target == null) {
+      return;
+    }
+    final double s = _scale;
+    final double muzzleX = anchorX + (facingLeft ? -6.0 * s : 34.0 * s);
+    final double muzzleY = anchorY - 12.0 * s;
+    final Vec2 targetCenter = target.centerPoint();
+    final double dx = targetCenter.x - muzzleX;
+    final double dy = targetCenter.y - muzzleY;
+    final double dist = sqrt(dx * dx + dy * dy);
+    if (dist < 1.0 || dist > DRAGON_BREATH_RANGE) {
+      return;
+    }
+    final double nx = dx / dist;
+    final double ny = dy / dist;
+    final Particles flame = Particles(
+      world,
+      null,
+      Vec2(muzzleX, muzzleY),
+      Vec2(nx * 410.0, ny * 410.0),
+      radius: DRAGON_BREATH_RADIUS,
+      count: 7,
+      lifeTime: 70,
+      shrinkPerStep: -0.35,
+      particleType: ParticleEffects_ParticleType.FIRE,
+    )
+      ..sendToNetwork = true
+      ..collision = true
+      ..damage = DRAGON_BREATH_DAMAGE
+      ..mod = Mod.TREX;
+    if (_burnSoundCooldown <= 0.0) {
+      flame.spawn_sound = Sound.BURN;
+      _burnSoundCooldown = 0.45;
+    }
+    world.addSprite(flame);
+    attackCooldown = DRAGON_BREATH_COOLDOWN_SEC;
+    attackAnim = 0.12;
+  }
 }
 
 /// A single destructible body-part sprite of the Desert Pyramid Mummy built on
@@ -358,6 +480,12 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
   final GuardianKind? _initialGuardianKind;
   int? _syncedVariant;
   _MummyBrain? _brain;
+
+  static double _scaleFor(GuardianKind kind) => switch (kind) {
+        GuardianKind.dragon => 1.6,
+        GuardianKind.tree => 1.4,
+        _ => 1.0,
+      };
 
   MummyPartSprite(
     WormWorld world,
@@ -372,14 +500,10 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
           x,
           y,
           ((partType ?? MummyPartType.torso).width *
-                  ((guardianKind ?? GuardianKind.mummy) == GuardianKind.trex
-                      ? 2.0
-                      : 1.0))
+                  _scaleFor(guardianKind ?? GuardianKind.mummy))
               .round(),
           ((partType ?? MummyPartType.torso).height *
-                  ((guardianKind ?? GuardianKind.mummy) == GuardianKind.trex
-                      ? 2.0
-                      : 1.0))
+                  _scaleFor(guardianKind ?? GuardianKind.mummy))
               .round(),
         ) {
     velocity = Vec2.ZERO;
@@ -413,14 +537,14 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
   ) =>
       _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.teddyBear);
 
-  /// Spawns all 5 articulated destructible T-Rex skeleton parts centered at
+  /// Spawns all 5 articulated destructible Volcano Dragon parts centered at
   /// ([centerX], [bottomY]) and returns them in `[head, torso, leftArm, rightArm, legs]` order.
-  static List<MummyPartSprite> spawnTRex(
+  static List<MummyPartSprite> spawnDragon(
     WormWorld world,
     double centerX,
     double bottomY,
   ) =>
-      _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.trex);
+      _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.dragon);
 
   /// Spawns all 5 articulated destructible cake parts centered at
   /// ([centerX], [bottomY]) and returns them in `[head, torso, leftArm, rightArm, legs]` order.
@@ -440,13 +564,22 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
   ) =>
       _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.alien);
 
+  /// Spawns all 5 articulated destructible Jungle Tree Guardian parts centered at
+  /// ([centerX], [bottomY]) and returns them in `[head, torso, leftArm, rightArm, legs]` order.
+  static List<MummyPartSprite> spawnTree(
+    WormWorld world,
+    double centerX,
+    double bottomY,
+  ) =>
+      _spawnGuardian(world, centerX, bottomY, kind: GuardianKind.tree);
+
   static List<MummyPartSprite> _spawnGuardian(
     WormWorld world,
     double centerX,
     double bottomY, {
     required GuardianKind kind,
   }) {
-    final double s = kind == GuardianKind.trex ? 2.0 : 1.0;
+    final double s = _scaleFor(kind);
     final double anchorX = centerX - (MummyPartType.torso.width * s) / 2.0;
     final double anchorY = bottomY - 66.0 * s;
     final _MummyBrain brain =
@@ -553,7 +686,7 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
           ? (_isShieldVisible ? 200 : 100)
           : 0);
 
-  double get renderScale => guardianKind == GuardianKind.trex ? 2.0 : 1.0;
+  double get renderScale => _scaleFor(guardianKind);
 
   @override
   void applyExtraNetworkVariant(int v) {
@@ -571,9 +704,10 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
         GuardianKind.mummy => 'desert_mummy_part_v1_${partType.name}',
         GuardianKind.skeleton => 'spooky_skeleton_part_v1_${partType.name}',
         GuardianKind.teddyBear => 'toyland_teddy_part_v1_${partType.name}',
-        GuardianKind.trex => 'volcano_trex_part_v1_${partType.name}',
+        GuardianKind.dragon => 'volcano_dragon_part_v1_${partType.name}',
         GuardianKind.cake => 'candy_cake_part_v1_${partType.name}',
         GuardianKind.alien => 'lunar_alien_part_v1_${partType.name}',
+        GuardianKind.tree => 'jungle_tree_part_v1_${partType.name}',
       };
 
   @override
@@ -655,15 +789,15 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
         _drawTeddyArm(ctx);
       case (GuardianKind.teddyBear, MummyPartType.legs):
         _drawTeddyLegs(ctx);
-      case (GuardianKind.trex, MummyPartType.head):
-        _drawTRexHead(ctx);
-      case (GuardianKind.trex, MummyPartType.torso):
-        _drawTRexTorso(ctx);
-      case (GuardianKind.trex, MummyPartType.leftArm):
-      case (GuardianKind.trex, MummyPartType.rightArm):
-        _drawTRexArm(ctx);
-      case (GuardianKind.trex, MummyPartType.legs):
-        _drawTRexLegs(ctx);
+      case (GuardianKind.dragon, MummyPartType.head):
+        _drawDragonHead(ctx);
+      case (GuardianKind.dragon, MummyPartType.torso):
+        _drawDragonTorso(ctx);
+      case (GuardianKind.dragon, MummyPartType.leftArm):
+      case (GuardianKind.dragon, MummyPartType.rightArm):
+        _drawDragonWing(ctx);
+      case (GuardianKind.dragon, MummyPartType.legs):
+        _drawDragonLegs(ctx);
       case (GuardianKind.cake, MummyPartType.head):
         _drawCakeHead(ctx);
       case (GuardianKind.cake, MummyPartType.torso):
@@ -682,6 +816,15 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
         _drawAlienArm(ctx);
       case (GuardianKind.alien, MummyPartType.legs):
         _drawAlienLegs(ctx);
+      case (GuardianKind.tree, MummyPartType.head):
+        _drawTreeHead(ctx);
+      case (GuardianKind.tree, MummyPartType.torso):
+        _drawTreeTorso(ctx);
+      case (GuardianKind.tree, MummyPartType.leftArm):
+      case (GuardianKind.tree, MummyPartType.rightArm):
+        _drawTreeArm(ctx);
+      case (GuardianKind.tree, MummyPartType.legs):
+        _drawTreeLegs(ctx);
     }
     ctx.restore();
   }
@@ -1173,91 +1316,147 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
     ctx.fill();
   }
 
-  void _drawTRexHead(CanvasRenderingContext2D ctx) {
-    // Fierce elongated T-Rex fossil skull facing +x with jagged teeth & ember eye.
-    ctx.fillStyle = '#f7efe0'.toJS;
-    ctx.strokeStyle = '#291a16'.toJS;
-    ctx.lineWidth = 1.8;
-    // Upper cranium & long snout.
+  void _drawDragonHead(CanvasRenderingContext2D ctx) {
+    // Fierce crimson dragon head facing +x with swept golden horns & fiery eye.
+    ctx.strokeStyle = '#3b0a0a'.toJS;
+    ctx.lineWidth = 1.6;
+
+    // Swept golden horns.
+    ctx.fillStyle = '#fbbf24'.toJS;
     ctx.beginPath();
-    ctx.moveTo(-12, -11);
-    ctx.lineTo(13, -8);
-    ctx.lineTo(14, 1);
-    ctx.lineTo(-10, 2);
+    ctx.moveTo(-6, -9);
+    ctx.lineTo(-14, -15);
+    ctx.lineTo(-2, -12);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Open lower mandible jaw.
+    // Crimson upper snout & brow.
+    ctx.fillStyle = '#dc2626'.toJS;
     ctx.beginPath();
-    ctx.moveTo(-11, 3);
+    ctx.moveTo(-12, -10);
+    ctx.lineTo(13, -7);
+    ctx.lineTo(14, 1);
+    ctx.lineTo(-11, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Open lower jaw.
+    ctx.fillStyle = '#b91c1c'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(-10, 4);
     ctx.lineTo(12, 9);
     ctx.lineTo(10, 13);
-    ctx.lineTo(-12, 8);
+    ctx.lineTo(-11, 8);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Fenestra + glowing volcanic ember eye socket.
-    ctx.fillStyle = '#291a16'.toJS;
+    // Glowing amber dragon eye & nostril ember.
+    ctx.fillStyle = '#fde047'.toJS;
     ctx.beginPath();
-    ctx.ellipse(-5.5, -5.5, 3.0, 2.4, 0, 0, pi * 2.0);
+    ctx.ellipse(-2.0, -5.0, 2.8, 2.0, 0, 0, pi * 2.0);
     ctx.fill();
-    ctx.fillStyle = '#ff6b1a'.toJS;
+    ctx.fillStyle = '#1f0909'.toJS;
     ctx.beginPath();
-    ctx.arc(-4.8, -5.5, 1.3, 0, pi * 2.0);
+    ctx.ellipse(-1.4, -5.0, 0.9, 1.8, 0, 0, pi * 2.0);
     ctx.fill();
 
-    // Sharp ivory teeth along upper & lower jaw.
+    // Sharp ivory fangs.
     ctx.fillStyle = '#ffffff'.toJS;
-    for (final double tx in const [-2.0, 2.5, 7.0, 11.0]) {
+    for (final double tx in const [0.0, 5.0, 10.0]) {
       ctx.beginPath();
-      ctx.moveTo(tx, 1.8);
-      ctx.lineTo(tx + 1.5, 5.2);
-      ctx.lineTo(tx + 3.0, 1.8);
+      ctx.moveTo(tx, 1.5);
+      ctx.lineTo(tx + 1.4, 5.0);
+      ctx.lineTo(tx + 2.8, 1.5);
       ctx.closePath();
       ctx.fill();
     }
   }
 
-  void _drawTRexTorso(CanvasRenderingContext2D ctx) {
-    // Arched dinosaur spine, dorsal spikes, sweeping tail stub, and thoracic ribs.
-    _drawBoneSegment(ctx, -14, 10, 8, -14, 4.2);
-    // Dorsal spikes.
-    for (final List<double> sp in const [
-      [-10.0, 5.0],
-      [-5.0, -1.0],
-      [0.0, -7.0],
-      [5.0, -13.0],
-    ]) {
-      _drawBoneSegment(ctx, sp[0], sp[1], sp[0] - 2.5, sp[1] - 4.0, 2.0);
-    }
-    // Curved dinosaur ribcage.
-    for (int r = 0; r < 4; r++) {
-      final double rx = -4.0 + r * 4.5;
-      final double ry = -6.0 - r * 2.0;
-      _drawBoneSegment(ctx, rx, ry, rx + 5.0, ry + 13.0, 2.4);
-    }
-    // Glowing magma core inside ribcage.
-    ctx.fillStyle = '#ff6b1a'.toJS;
+  void _drawDragonTorso(CanvasRenderingContext2D ctx) {
+    // Scaled crimson dragon torso with golden belly plates & fiery core.
+    ctx.fillStyle = '#dc2626'.toJS;
+    ctx.strokeStyle = '#3b0a0a'.toJS;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(2.5, 1.0, 2.6, 0, pi * 2.0);
+    ctx.roundRect(-13, -15, 26, 30, 8.0.toJS);
     ctx.fill();
+    ctx.stroke();
+
+    // Golden plated underbelly.
+    ctx.fillStyle = '#f59e0b'.toJS;
+    ctx.beginPath();
+    ctx.roundRect(-5, -11, 15, 22, 5.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Belly scale lines.
+    ctx.strokeStyle = '#78350f'.toJS;
+    ctx.lineWidth = 1.2;
+    for (final double y in const [-5.0, 0.0, 5.0]) {
+      ctx.beginPath();
+      ctx.moveTo(-4, y);
+      ctx.lineTo(9, y);
+      ctx.stroke();
+    }
   }
 
-  void _drawTRexArm(CanvasRenderingContext2D ctx) {
-    // Classic 2-clawed T-Rex forelimb reaching +x.
-    _drawBoneSegment(ctx, -10, -2, 2, 1, 3.2);
-    _drawBoneSegment(ctx, 2, 1, 9, -2, 2.2);
-    _drawBoneSegment(ctx, 2, 1, 9, 4, 2.2);
+  void _drawDragonWing(CanvasRenderingContext2D ctx) {
+    // Bat-like crimson & orange-veined dragon wing stretching backward (-x).
+    ctx.fillStyle = '#991b1b'.toJS;
+    ctx.strokeStyle = '#3b0a0a'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(10, 4);
+    ctx.lineTo(-12, -8);
+    ctx.lineTo(-13, 4);
+    ctx.quadraticCurveTo(-5, 2, 0, 7);
+    ctx.quadraticCurveTo(4, 3, 10, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Wing bone & gold tip claw.
+    ctx.strokeStyle = '#f97316'.toJS;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(8, 3);
+    ctx.lineTo(-11, -7);
+    ctx.stroke();
   }
 
-  void _drawTRexLegs(CanvasRenderingContext2D ctx) {
-    // Powerful digitigrade dinosaur hind legs & 3-toed talons.
-    for (final double dx in const [-6.0, 5.0]) {
-      _drawBoneSegment(ctx, dx, -14, dx - 4.0, -2.0, 3.6);
-      _drawBoneSegment(ctx, dx - 4.0, -2.0, dx + 2.0, 11.0, 3.2);
-      _drawBoneSegment(ctx, dx + 2.0, 11.0, dx + 8.0, 13.0, 2.6);
+  void _drawDragonLegs(CanvasRenderingContext2D ctx) {
+    // Scaled crimson hind legs, golden claws & spiked tail!
+    ctx.fillStyle = '#b91c1c'.toJS;
+    ctx.strokeStyle = '#3b0a0a'.toJS;
+    ctx.lineWidth = 1.6;
+    // Spiked tail curving back (-x).
+    ctx.beginPath();
+    ctx.moveTo(-4, -8);
+    ctx.quadraticCurveTo(-14, -4, -14, 6);
+    ctx.lineTo(-10, 8);
+    ctx.quadraticCurveTo(-9, 0, -2, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Two clawed legs.
+    for (final double lx in const [-5.0, 5.0]) {
+      ctx.fillStyle = '#dc2626'.toJS;
+      ctx.beginPath();
+      ctx.roundRect(lx - 3.5, -12, 7, 22, 3.0.toJS);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fbbf24'.toJS;
+      ctx.beginPath();
+      ctx.moveTo(lx + 2, 9);
+      ctx.lineTo(lx + 7, 13);
+      ctx.lineTo(lx - 2, 12);
+      ctx.closePath();
+      ctx.fill();
     }
   }
 
@@ -1618,6 +1817,102 @@ class MummyPartSprite extends PixelMaskedMovingSprite {
     }
 
     context.restore();
+  }
+
+  void _drawTreeHead(CanvasRenderingContext2D ctx) {
+    // Leafy canopy crown & gnarled bark head with glowing amber eyes.
+    ctx.fillStyle = '#5c3a21'.toJS;
+    ctx.strokeStyle = '#241409'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-11, -7, 22, 20, 5.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Leafy hair/crown.
+    ctx.fillStyle = '#1e7e34'.toJS;
+    ctx.strokeStyle = '#0c3b17'.toJS;
+    for (final List<double> leaf in const [
+      [-7.0, -9.0, 6.5],
+      [0.0, -11.0, 7.0],
+      [7.0, -9.0, 6.5],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(leaf[0], leaf[1], leaf[2], 0, pi * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Glowing amber eyes & fierce wooden mouth.
+    ctx.fillStyle = '#fbbf24'.toJS;
+    ctx.beginPath();
+    ctx.arc(2.0, -1.0, 2.1, 0, pi * 2);
+    ctx.arc(7.5, -1.0, 2.1, 0, pi * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1f0e04'.toJS;
+    ctx.fillRect(0.0, 5.0, 9.0, 3.2);
+  }
+
+  void _drawTreeTorso(CanvasRenderingContext2D ctx) {
+    // Thick mossy bark trunk with glowing amber sap knot.
+    ctx.fillStyle = '#5c3a21'.toJS;
+    ctx.strokeStyle = '#241409'.toJS;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-12, -16, 24, 32, 6.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Bark grain & moss shoulder pad.
+    ctx.fillStyle = '#2d8a3e'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(-4, -12, 8, 4.5, -0.2, 0, pi * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f59e0b'.toJS;
+    ctx.beginPath();
+    ctx.arc(3.0, 2.0, 3.2, 0, pi * 2);
+    ctx.fill();
+  }
+
+  void _drawTreeArm(CanvasRenderingContext2D ctx) {
+    // Wooden branch arm wielding a large knotted stick/club extending +x.
+    ctx.fillStyle = '#5c3a21'.toJS;
+    ctx.strokeStyle = '#241409'.toJS;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-12, -3, 14, 6, 3.0.toJS);
+    ctx.fill();
+    ctx.stroke();
+
+    // Large heavy wooden stick/club!
+    ctx.fillStyle = '#7c4d2b'.toJS;
+    ctx.beginPath();
+    ctx.moveTo(0, -2.5);
+    ctx.lineTo(13, -6.0);
+    ctx.lineTo(13.5, 6.0);
+    ctx.lineTo(0, 2.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Leafy twig sprouting off the club.
+    ctx.fillStyle = '#2d8a3e'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(9.0, -6.5, 3.2, 1.8, -0.4, 0, pi * 2);
+    ctx.fill();
+  }
+
+  void _drawTreeLegs(CanvasRenderingContext2D ctx) {
+    // Knotted tree-root legs.
+    ctx.fillStyle = '#4a2e19'.toJS;
+    ctx.strokeStyle = '#241409'.toJS;
+    ctx.lineWidth = 1.6;
+    for (final double lx in const [-6.0, 5.0]) {
+      ctx.beginPath();
+      ctx.roundRect(lx - 4.0, -14, 8, 25, 3.0.toJS);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
   @override

@@ -9056,6 +9056,7 @@ class WorldGenerator {
     // Four-armed mystery guardian idol crowning the highest central canopy altar!
     _drawFourArmedJungleDeity(
         ctx, highLedges[1][0], highLedges[1][1] - 10.0, 0.96);
+    _drawAncientJungleTree(ctx, midLedges[0][0], midLedges[0][1] - 33.0);
     _drawPalmTree(ctx, highLedges[0][0] - 42, highLedges[0][1] - 10, 0.76, 18);
     _drawPalmTree(ctx, highLedges[2][0] + 42, highLedges[2][1] - 10, 0.76, -18);
 
@@ -11985,6 +11986,94 @@ class WorldGenerator {
       bottom: trainY - 18.0,
       centerX: trainCenterX,
       bottomY: trainY - 18.0,
+    );
+  }
+
+  /// Draws the Ancient Jungle Tree doodad on the mid-canopy island (`WorldThemeId.jungle`).
+  static void _drawAncientJungleTree(
+      CanvasRenderingContext2D ctx, double cx, double baseY) {
+    ctx.save();
+    ctx.translate(cx, baseY);
+
+    // Spreading roots & gnarled mahogany trunk.
+    ctx.fillStyle = '#5c3a21'.toJS;
+    ctx.strokeStyle = '#241409'.toJS;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-28, 8);
+    ctx.quadraticCurveTo(-18, -14, -15, -62);
+    ctx.lineTo(15, -62);
+    ctx.quadraticCurveTo(18, -14, 28, 8);
+    ctx.quadraticCurveTo(8, 2, 0, 7);
+    ctx.quadraticCurveTo(-8, 2, -28, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Bark ridges & moss patches.
+    ctx.strokeStyle = '#3b2312'.toJS;
+    ctx.lineWidth = 1.6;
+    for (final double rx in const [-7.0, 2.0, 9.0]) {
+      ctx.beginPath();
+      ctx.moveTo(rx, -4);
+      ctx.lineTo(rx - 1.5, -52);
+      ctx.stroke();
+    }
+
+    // Hollow dark bark face with glowing amber spirit eyes.
+    ctx.fillStyle = '#1d1007'.toJS;
+    ctx.beginPath();
+    ctx.ellipse(0, -34, 9, 12, 0, 0, pi * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbbf24'.toJS;
+    ctx.beginPath();
+    ctx.arc(-4.0, -36, 2.4, 0, pi * 2);
+    ctx.arc(4.0, -36, 2.4, 0, pi * 2);
+    ctx.fill();
+
+    // Lush multi-lobed emerald canopy.
+    for (final List<double> lobe in const [
+      [-26.0, -72.0, 22.0],
+      [26.0, -72.0, 22.0],
+      [-14.0, -90.0, 24.0],
+      [14.0, -90.0, 24.0],
+      [0.0, -78.0, 28.0],
+    ]) {
+      ctx.fillStyle = '#1e7e34'.toJS;
+      ctx.strokeStyle = '#0c3b17'.toJS;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(lobe[0], lobe[1], lobe[2], 0, pi * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38b24d'.toJS;
+      ctx.beginPath();
+      ctx.arc(lobe[0] - 4, lobe[1] - 4, lobe[2] * 0.58, 0, pi * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /// Returns the world-space bounding box of the Ancient Jungle Tree doodad on
+  /// `midLedges[0]` (`WorldThemeId.jungle`), plus its spawn anchor.
+  static ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  }) computeJungleTreeBounds(int w, int h, int seed) {
+    final double treeX = w * 0.36;
+    final double treeBaseY = h * 0.43 - 33.0;
+    return (
+      left: treeX - 48.0,
+      top: treeBaseY - 114.0,
+      right: treeX + 48.0,
+      bottom: treeBaseY - 4.0,
+      centerX: treeX,
+      bottomY: treeBaseY,
     );
   }
 

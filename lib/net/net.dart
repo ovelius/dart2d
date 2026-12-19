@@ -9,4 +9,5 @@ export 'peer.dart';
 export 'connection.dart';
 export 'state_updates.dart';
 export 'chunk_helper.dart';
+export 'death_clip_transfer.dart';
 export 'helpers.dart';

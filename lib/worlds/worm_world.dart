@@ -16,6 +16,7 @@ import 'package:dart2d/phys/spatial_grid.dart';
 import 'package:dart2d/phys/phys.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/net/chunk_helper.dart';
+import 'package:dart2d/net/death_clip_transfer.dart';
 import 'package:dart2d/net/network.dart';
 import 'package:dart2d/net/helpers.dart';
 import 'package:web/web.dart';
@@ -148,8 +149,15 @@ class WormWorld extends World {
         (playerSprite?.weaponState?.changeTime ?? 0.0) > 0.0 &&
         (playerSprite?.drawWeaponHelpers() ?? false);
     this.mobileControls.listenForTouch((int x, int y) {
-      if (_winScreenActive) {
+      if (_winScreenActive && !deathClipRecorder.isOverlayOpen) {
         final Point<double> pt = Point<double>(x.toDouble(), y.toDouble());
+        for (final MapEntry<String, Rectangle<double>> entry
+            in winDeathPlayButtonRects.entries) {
+          if (entry.value.containsPoint(pt)) {
+            playDeathClipForPlayer(entry.key);
+            return;
+          }
+        }
         final bool showRematch =
             _network.getGameState().playerInfoList().length >= 2;
         if (winContinueButtonRect(_width, _height, showRematch: showRematch)
@@ -172,6 +180,11 @@ class WormWorld extends World {
     });
     this._network.world = this;
     this._chunkHelper = chunkHelper;
+    this.deathClipTransfer = DeathClipTransferManager(
+      this._network,
+      this.deathClipRecorder,
+      this._packetListenerBindings,
+    );
     if (this._configParams.getBool(ConfigParam.SANDBOX)) {
       this._network.gameState.gameStateProto.sandboxMode = true;
     }
@@ -265,6 +278,19 @@ class WormWorld extends World {
         if (_winScreenActive) {
           hudMessages.display(REMATCH_START_MESSAGE);
           restartSameLevelForRematch();
+        }
+        return;
+      case PlayerUiAction_UiAction.DEATH_CLIP_READY:
+        if (_network.isCommander()) {
+          final String clipOwnerId = uiAction.connectionId.isNotEmpty
+              ? uiAction.connectionId
+              : connectionId;
+          final PlayerInfoProto? info =
+              _network.gameState.playerInfoByConnectionId(clipOwnerId);
+          if (info != null && !info.hasDeathClip) {
+            info.hasDeathClip = true;
+            _network.gameState.markAsUrgent();
+          }
         }
         return;
     }
@@ -527,13 +553,62 @@ class WormWorld extends World {
     return playerSprite?.info.connectionId ?? "";
   }
 
+  int _deathClipReadySentForScore = 0;
+
+  void _syncLocalDeathClipAvailability() {
+    if (!deathClipRecorder.hasLocalClip) {
+      return;
+    }
+    final int score = deathClipRecorder.bestCapturedScore;
+    if (score <= 0 || score <= _deathClipReadySentForScore) {
+      return;
+    }
+    final String myId = _localPlayerConnectionId();
+    if (myId.isEmpty) {
+      return;
+    }
+    if (_network.isCommander()) {
+      final PlayerInfoProto? myInfo =
+          _network.gameState.playerInfoByConnectionId(myId);
+      if (myInfo != null) {
+        myInfo.hasDeathClip = true;
+        _network.gameState.markAsUrgent();
+        _deathClipReadySentForScore = score;
+      }
+      return;
+    }
+    final ConnectionWrapper? serverConn = _network.getServerConnection();
+    if (serverConn != null && serverConn.isValidGameConnection()) {
+      serverConn.sendSingleUpdate(
+        StateUpdate()
+          ..playerUiAction = (PlayerUiAction()
+            ..action = PlayerUiAction_UiAction.DEATH_CLIP_READY
+            ..connectionId = myId),
+      );
+      _deathClipReadySentForScore = score;
+    }
+  }
+
+  /// Opens the fullscreen death replay modal for [playerId] (local or remote).
+  void playDeathClipForPlayer(String playerId) {
+    final PlayerInfoProto? info =
+        _network.getGameState().playerInfoByConnectionId(playerId);
+    final String playerName = info?.name ?? playerId;
+    deathClipTransfer.requestClipForPlayer(playerId, playerName);
+  }
+
   void _resetMatchAndGuardianState() {
     _winScreenActive = false;
     _autobotWinElapsedSeconds = 0.0;
     _rematchSyncCooldown = 0.0;
     _rematchVoterIds.clear();
+    _deathClipReadySentForScore = 0;
+    for (final PlayerInfoProto info in _network.getGameState().playerInfoList()) {
+      info.hasDeathClip = false;
+    }
     _powerupManager.reset();
     _deathScoreReporter.reset();
+    deathClipTransfer.reset();
     deathClipRecorder.resetForNewMatch();
     _desertMummySpawned = false;
     _desertTombBounds = null;
@@ -547,6 +622,8 @@ class WormWorld extends World {
     _candyDentistSignBounds = null;
     _lunarAlienSpawned = false;
     _lunarRocketBounds = null;
+    _jungleTreeSpawned = false;
+    _jungleTreeBounds = null;
   }
 
   void _sendRematchUiAction(
@@ -976,9 +1053,12 @@ class WormWorld extends World {
     _canvas.restore();
 
     if (_network.getGameState().hasWinner()) {
-      deathClipRecorder.showOnMatchEnd();
+      deathClipRecorder.finalizePendingOnMatchEnd();
+      _syncLocalDeathClipAvailability();
+      deathClipTransfer.tick(duration);
     } else {
       deathClipRecorder.maybeCaptureFrame(duration, _canvas.canvas, qualityTier);
+      _syncLocalDeathClipAvailability();
     }
 
   }
@@ -1042,6 +1122,16 @@ class WormWorld extends World {
     double centerX,
     double bottomY,
   })? _lunarRocketBounds;
+
+  bool _jungleTreeSpawned = false;
+  ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double centerX,
+    double bottomY,
+  })? _jungleTreeBounds;
 
   static final Map<WorldThemeId,
           List<PixelMaskedMovingSprite Function(WormWorld)>>
@@ -1209,8 +1299,8 @@ class WormWorld extends World {
       if (_isRegionMostlyDestroyed(bounds, location, radius,
           maxSolidRatio: 0.06)) {
         _volcanoTRexSpawned = true;
-        MummyPartSprite.spawnTRex(this, bounds.centerX, bounds.bottomY);
-        hudMessages.display("The Fossil T-Rex has come alive!");
+        MummyPartSprite.spawnDragon(this, bounds.centerX, bounds.bottomY);
+        hudMessages.display("The Volcano Dragon has awoken!");
       }
     } else if (activeMap.theme.id == WorldThemeId.candy &&
         !_candyCakeSpawned) {
@@ -1239,6 +1329,20 @@ class WormWorld extends World {
         _lunarAlienSpawned = true;
         MummyPartSprite.spawnAlien(this, bounds.centerX, bounds.bottomY);
         hudMessages.display("An Alien Guardian emerges from the wreckage!");
+      }
+    } else if (activeMap.theme.id == WorldThemeId.jungle &&
+        !_jungleTreeSpawned) {
+      final bounds = _jungleTreeBounds ??=
+          WorldGenerator.computeJungleTreeBounds(
+        byteWorld.width,
+        byteWorld.height,
+        activeMap.seed,
+      );
+      if (_isRegionMostlyDestroyed(bounds, location, radius,
+          maxSolidRatio: 0.08)) {
+        _jungleTreeSpawned = true;
+        MummyPartSprite.spawnTree(this, bounds.centerX, bounds.bottomY);
+        hudMessages.display("The Ancient Jungle Tree has awakened!");
       }
     }
   }
@@ -2037,6 +2141,7 @@ class WormWorld extends World {
 
   final PerformanceGovernor performanceGovernor = PerformanceGovernor();
   final DeathClipRecorder deathClipRecorder = DeathClipRecorder();
+  late final DeathClipTransferManager deathClipTransfer;
 
   QualityTier get qualityTier => performanceGovernor.tier;
 

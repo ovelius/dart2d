@@ -30,10 +30,11 @@ enum Mod {
   MUMMY("Pharaoh's Mummy"),
   SKELETON("Pumpkin Skeleton"),
   TEDDY_BEAR("Giant Teddy Bear"),
-  TREX("Fossil T-Rex"),
+  TREX("Volcano Dragon"),
   CAKE("Killer Cake"),
   ALIEN("Alien Guardian"),
   SEWER_CROC("Sewer Crocodile"),
+  TREE_GUARDIAN("Jungle Tree Guardian"),
   UNKNOWN("Unknown");
 
   /// Human-readable display name for this weapon or hazard.
@@ -183,8 +184,8 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killed was stuffed into submission by the Giant Teddy Bear!",
   ],
   Mod.TREX: [
-    (killed, killer) => "$killed got chomped by the Fossil T-Rex!",
-    (killed, killer) => "$killed went extinct thanks to the Fossil T-Rex!",
+    (killed, killer) => "$killed got roasted by the Volcano Dragon!",
+    (killed, killer) => "$killed couldn't outrun the Volcano Dragon's fire!",
   ],
   Mod.CAKE: [
     (killed, killer) => "$killed got frosted by the Killer Cake!",
@@ -196,6 +197,12 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
   ],
   Mod.SEWER_CROC: [
     (killed, killer) => "$killed got chomped by the Sewer Crocodile!",
+  ],
+  Mod.TREE_GUARDIAN: [
+    (killed, killer) =>
+        "$killed got clobbered by the Jungle Tree Guardian's giant stick!",
+    (killed, killer) =>
+        "$killed got bonked into firewood by the Jungle Tree Guardian!",
   ],
   Mod.UNKNOWN: [
     (killed, killer) => "$killed went poof thanks to $killer!",
@@ -226,10 +233,12 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.MUMMY: (p) => "$p disturbed the Pharaoh's tomb and got wrapped by the Mummy!",
   Mod.SKELETON: (p) => "$p smashed the giant pumpkin and got boned by the Skeleton!",
   Mod.TEDDY_BEAR: (p) => "$p derailed the toy train and got bear-hugged by the Giant Teddy Bear!",
-  Mod.TREX: (p) => "$p woke the Fossil T-Rex and became prehistoric lunch!",
+  Mod.TREX: (p) => "$p woke the Volcano Dragon and got charbroiled!",
   Mod.CAKE: (p) => "$p smashed the Dentist Closed sign and got frosted by the Killer Cake!",
   Mod.ALIEN: (p) => "$p blew up the lunar rocket and got zapped by the Moon Alien!",
   Mod.SEWER_CROC: (p) => "$p became lunch for the City Sewer Crocodile!",
+  Mod.TREE_GUARDIAN: (p) =>
+      "$p chopped down the Ancient Jungle Tree and got whacked by the Tree Guardian!",
 };
 
 final List<String Function(String player)> _yetiSelfMessages = [

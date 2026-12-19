@@ -40,11 +40,13 @@ class PlayerUiAction_UiAction extends $pb.ProtobufEnum {
   static const PlayerUiAction_UiAction WORLD_SELECT = PlayerUiAction_UiAction._(0, _omitEnumNames ? '' : 'WORLD_SELECT');
   static const PlayerUiAction_UiAction REMATCH_VOTE = PlayerUiAction_UiAction._(1, _omitEnumNames ? '' : 'REMATCH_VOTE');
   static const PlayerUiAction_UiAction REMATCH_START = PlayerUiAction_UiAction._(2, _omitEnumNames ? '' : 'REMATCH_START');
+  static const PlayerUiAction_UiAction DEATH_CLIP_READY = PlayerUiAction_UiAction._(3, _omitEnumNames ? '' : 'DEATH_CLIP_READY');
 
   static const $core.List<PlayerUiAction_UiAction> values = <PlayerUiAction_UiAction> [
     WORLD_SELECT,
     REMATCH_VOTE,
     REMATCH_START,
+    DEATH_CLIP_READY,
   ];
 
   static final $core.Map<$core.int, PlayerUiAction_UiAction> _byValue = $pb.ProtobufEnum.initByValue(values);

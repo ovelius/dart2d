@@ -141,10 +141,12 @@ void main() {
     final Uint8List fakeAvcC = Uint8List.fromList(<int>[1, 2, 3, 4]);
     final Uint8List fakeData = Uint8List.fromList(<int>[9, 8, 7]);
 
-    test('trims chunks older than 5s aligned to keyframe', () {
+    test('trims chunks older than BUFFER_WINDOW_US aligned to keyframe', () {
       final DeathClipBuffer buffer = DeathClipBuffer();
-      // Emit 6 seconds at 1 keyframe per second (every 1_000_000 us) + mid-second P-frame.
-      for (int sec = 0; sec <= 6; sec++) {
+      final int windowSecs = (DeathClipBuffer.BUFFER_WINDOW_US / 1000000).ceil();
+      final int totalSecs = windowSecs + 1;
+      // Emit (windowSecs + 1) seconds at 1 keyframe per second + mid-second P-frame.
+      for (int sec = 0; sec <= totalSecs; sec++) {
         buffer.onEncodedChunk(
           sec == 0 ? fakeAvcC : null,
           fakeData,
@@ -161,12 +163,13 @@ void main() {
         );
       }
 
-      // Latest is 6_500_000 us, cutoff is 1_500_000 us -> last keyframe <= cutoff is 1_000_000 us.
+      // Latest is (totalSecs + 0.5)s, cutoff is latest - BUFFER_WINDOW_US ->
+      // last keyframe <= cutoff is 1_000_000 us.
       expect(buffer.snapshotBestClip(500, 'Boom!'), isTrue);
       final BestDeathClip clip = buffer.bestClip!;
       expect(clip.chunks.first.isKey, isTrue);
       expect(clip.chunks.first.timestampUs, equals(1000000));
-      expect(clip.chunks.last.timestampUs, equals(6500000));
+      expect(clip.chunks.last.timestampUs, equals(totalSecs * 1000000 + 500000));
     });
 
     test('only replaces best clip when new score is strictly higher', () {

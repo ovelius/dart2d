@@ -144,6 +144,8 @@ enum StateUpdate_Update {
   suggestSelfCommander, 
   goodbye, 
   leaveEndedMatch, 
+  deathClipRequest, 
+  deathClipResponse, 
   notSet
 }
 
@@ -175,6 +177,8 @@ class StateUpdate extends $pb.GeneratedMessage {
     ClientStatusData? suggestSelfCommander,
     $core.String? goodbye,
     $core.bool? leaveEndedMatch,
+    DeathClipRequest? deathClipRequest,
+    DeathClipResponse? deathClipResponse,
   }) {
     final $result = create();
     if (dataReceipt != null) {
@@ -255,6 +259,12 @@ class StateUpdate extends $pb.GeneratedMessage {
     if (leaveEndedMatch != null) {
       $result.leaveEndedMatch = leaveEndedMatch;
     }
+    if (deathClipRequest != null) {
+      $result.deathClipRequest = deathClipRequest;
+    }
+    if (deathClipResponse != null) {
+      $result.deathClipResponse = deathClipResponse;
+    }
     return $result;
   }
   StateUpdate._() : super();
@@ -287,10 +297,12 @@ class StateUpdate extends $pb.GeneratedMessage {
     25 : StateUpdate_Update.suggestSelfCommander,
     26 : StateUpdate_Update.goodbye,
     27 : StateUpdate_Update.leaveEndedMatch,
+    28 : StateUpdate_Update.deathClipRequest,
+    29 : StateUpdate_Update.deathClipResponse,
     0 : StateUpdate_Update.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'StateUpdate', package: const $pb.PackageName(_omitMessageNames ? '' : 'dart2d_proto'), createEmptyInstance: create)
-    ..oo(0, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27])
+    ..oo(0, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29])
     ..a<$core.int>(1, _omitFieldNames ? '' : 'dataReceipt', $pb.PbFieldType.O3)
     ..aOS(3, _omitFieldNames ? '' : 'userMessage')
     ..a<$core.int>(4, _omitFieldNames ? '' : 'spriteRemoval', $pb.PbFieldType.O3)
@@ -317,6 +329,8 @@ class StateUpdate extends $pb.GeneratedMessage {
     ..aOM<ClientStatusData>(25, _omitFieldNames ? '' : 'suggestSelfCommander', subBuilder: ClientStatusData.create)
     ..aOS(26, _omitFieldNames ? '' : 'goodbye')
     ..aOB(27, _omitFieldNames ? '' : 'leaveEndedMatch')
+    ..aOM<DeathClipRequest>(28, _omitFieldNames ? '' : 'deathClipRequest', subBuilder: DeathClipRequest.create)
+    ..aOM<DeathClipResponse>(29, _omitFieldNames ? '' : 'deathClipResponse', subBuilder: DeathClipResponse.create)
     ..hasRequiredFields = false
   ;
 
@@ -622,6 +636,242 @@ class StateUpdate extends $pb.GeneratedMessage {
   $core.bool hasLeaveEndedMatch() => $_has(25);
   @$pb.TagNumber(27)
   void clearLeaveEndedMatch() => clearField(27);
+
+  @$pb.TagNumber(28)
+  DeathClipRequest get deathClipRequest => $_getN(26);
+  @$pb.TagNumber(28)
+  set deathClipRequest(DeathClipRequest v) { setField(28, v); }
+  @$pb.TagNumber(28)
+  $core.bool hasDeathClipRequest() => $_has(26);
+  @$pb.TagNumber(28)
+  void clearDeathClipRequest() => clearField(28);
+  @$pb.TagNumber(28)
+  DeathClipRequest ensureDeathClipRequest() => $_ensure(26);
+
+  @$pb.TagNumber(29)
+  DeathClipResponse get deathClipResponse => $_getN(27);
+  @$pb.TagNumber(29)
+  set deathClipResponse(DeathClipResponse v) { setField(29, v); }
+  @$pb.TagNumber(29)
+  $core.bool hasDeathClipResponse() => $_has(27);
+  @$pb.TagNumber(29)
+  void clearDeathClipResponse() => clearField(29);
+  @$pb.TagNumber(29)
+  DeathClipResponse ensureDeathClipResponse() => $_ensure(27);
+}
+
+class DeathClipRequest extends $pb.GeneratedMessage {
+  factory DeathClipRequest({
+    $core.String? targetPlayerId,
+    $core.String? requesterId,
+    $core.int? startByte,
+    $core.int? endByte,
+  }) {
+    final $result = create();
+    if (targetPlayerId != null) {
+      $result.targetPlayerId = targetPlayerId;
+    }
+    if (requesterId != null) {
+      $result.requesterId = requesterId;
+    }
+    if (startByte != null) {
+      $result.startByte = startByte;
+    }
+    if (endByte != null) {
+      $result.endByte = endByte;
+    }
+    return $result;
+  }
+  DeathClipRequest._() : super();
+  factory DeathClipRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory DeathClipRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'DeathClipRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'dart2d_proto'), createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'targetPlayerId')
+    ..aOS(2, _omitFieldNames ? '' : 'requesterId')
+    ..a<$core.int>(3, _omitFieldNames ? '' : 'startByte', $pb.PbFieldType.O3)
+    ..a<$core.int>(4, _omitFieldNames ? '' : 'endByte', $pb.PbFieldType.O3)
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated('Using this can add significant overhead to your binary. Use [GeneratedMessageGenericExtensions.deepCopy] instead. Will be removed in next major version')
+  DeathClipRequest clone() => DeathClipRequest()..mergeFromMessage(this);
+  @$core.Deprecated('Using this can add significant overhead to your binary. Use [GeneratedMessageGenericExtensions.rebuild] instead. Will be removed in next major version')
+  DeathClipRequest copyWith(void Function(DeathClipRequest) updates) => super.copyWith((message) => updates(message as DeathClipRequest)) as DeathClipRequest;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static DeathClipRequest create() => DeathClipRequest._();
+  DeathClipRequest createEmptyInstance() => create();
+  static $pb.PbList<DeathClipRequest> createRepeated() => $pb.PbList<DeathClipRequest>();
+  @$core.pragma('dart2js:noInline')
+  static DeathClipRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DeathClipRequest>(create);
+  static DeathClipRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get targetPlayerId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set targetPlayerId($core.String v) { $_setString(0, v); }
+  @$pb.TagNumber(1)
+  $core.bool hasTargetPlayerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTargetPlayerId() => clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get requesterId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set requesterId($core.String v) { $_setString(1, v); }
+  @$pb.TagNumber(2)
+  $core.bool hasRequesterId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRequesterId() => clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get startByte => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set startByte($core.int v) { $_setSignedInt32(2, v); }
+  @$pb.TagNumber(3)
+  $core.bool hasStartByte() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStartByte() => clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get endByte => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set endByte($core.int v) { $_setSignedInt32(3, v); }
+  @$pb.TagNumber(4)
+  $core.bool hasEndByte() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEndByte() => clearField(4);
+}
+
+class DeathClipResponse extends $pb.GeneratedMessage {
+  factory DeathClipResponse({
+    $core.String? ownerId,
+    $core.String? requesterId,
+    $core.int? startByte,
+    $core.List<$core.int>? data,
+    $core.int? totalSize,
+    $core.int? score,
+    $core.String? label,
+  }) {
+    final $result = create();
+    if (ownerId != null) {
+      $result.ownerId = ownerId;
+    }
+    if (requesterId != null) {
+      $result.requesterId = requesterId;
+    }
+    if (startByte != null) {
+      $result.startByte = startByte;
+    }
+    if (data != null) {
+      $result.data = data;
+    }
+    if (totalSize != null) {
+      $result.totalSize = totalSize;
+    }
+    if (score != null) {
+      $result.score = score;
+    }
+    if (label != null) {
+      $result.label = label;
+    }
+    return $result;
+  }
+  DeathClipResponse._() : super();
+  factory DeathClipResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory DeathClipResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'DeathClipResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'dart2d_proto'), createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'ownerId')
+    ..aOS(2, _omitFieldNames ? '' : 'requesterId')
+    ..a<$core.int>(3, _omitFieldNames ? '' : 'startByte', $pb.PbFieldType.O3)
+    ..a<$core.List<$core.int>>(4, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
+    ..a<$core.int>(5, _omitFieldNames ? '' : 'totalSize', $pb.PbFieldType.O3)
+    ..a<$core.int>(6, _omitFieldNames ? '' : 'score', $pb.PbFieldType.O3)
+    ..aOS(7, _omitFieldNames ? '' : 'label')
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated('Using this can add significant overhead to your binary. Use [GeneratedMessageGenericExtensions.deepCopy] instead. Will be removed in next major version')
+  DeathClipResponse clone() => DeathClipResponse()..mergeFromMessage(this);
+  @$core.Deprecated('Using this can add significant overhead to your binary. Use [GeneratedMessageGenericExtensions.rebuild] instead. Will be removed in next major version')
+  DeathClipResponse copyWith(void Function(DeathClipResponse) updates) => super.copyWith((message) => updates(message as DeathClipResponse)) as DeathClipResponse;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static DeathClipResponse create() => DeathClipResponse._();
+  DeathClipResponse createEmptyInstance() => create();
+  static $pb.PbList<DeathClipResponse> createRepeated() => $pb.PbList<DeathClipResponse>();
+  @$core.pragma('dart2js:noInline')
+  static DeathClipResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DeathClipResponse>(create);
+  static DeathClipResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get ownerId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set ownerId($core.String v) { $_setString(0, v); }
+  @$pb.TagNumber(1)
+  $core.bool hasOwnerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOwnerId() => clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get requesterId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set requesterId($core.String v) { $_setString(1, v); }
+  @$pb.TagNumber(2)
+  $core.bool hasRequesterId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRequesterId() => clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get startByte => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set startByte($core.int v) { $_setSignedInt32(2, v); }
+  @$pb.TagNumber(3)
+  $core.bool hasStartByte() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStartByte() => clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get data => $_getN(3);
+  @$pb.TagNumber(4)
+  set data($core.List<$core.int> v) { $_setBytes(3, v); }
+  @$pb.TagNumber(4)
+  $core.bool hasData() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearData() => clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get totalSize => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set totalSize($core.int v) { $_setSignedInt32(4, v); }
+  @$pb.TagNumber(5)
+  $core.bool hasTotalSize() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearTotalSize() => clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get score => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set score($core.int v) { $_setSignedInt32(5, v); }
+  @$pb.TagNumber(6)
+  $core.bool hasScore() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearScore() => clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get label => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set label($core.String v) { $_setString(6, v); }
+  @$pb.TagNumber(7)
+  $core.bool hasLabel() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearLabel() => clearField(7);
 }
 
 class WebRtcNegotiationProto extends $pb.GeneratedMessage {
@@ -1875,6 +2125,7 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     $core.Iterable<StatCountProto>? killsByMod,
     $core.Iterable<$core.int>? recentMysteryWeapons,
     $core.int? highestDeathScore,
+    $core.bool? hasDeathClip,
   }) {
     final $result = create();
     if (name != null) {
@@ -1922,6 +2173,9 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     if (highestDeathScore != null) {
       $result.highestDeathScore = highestDeathScore;
     }
+    if (hasDeathClip != null) {
+      $result.hasDeathClip = hasDeathClip;
+    }
     return $result;
   }
   PlayerInfoProto._() : super();
@@ -1944,6 +2198,7 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
     ..pc<StatCountProto>(13, _omitFieldNames ? '' : 'killsByMod', $pb.PbFieldType.PM, subBuilder: StatCountProto.create)
     ..p<$core.int>(14, _omitFieldNames ? '' : 'recentMysteryWeapons', $pb.PbFieldType.P3)
     ..a<$core.int>(15, _omitFieldNames ? '' : 'highestDeathScore', $pb.PbFieldType.O3)
+    ..aOB(16, _omitFieldNames ? '' : 'hasDeathClip')
     ..hasRequiredFields = false
   ;
 
@@ -2095,6 +2350,16 @@ class PlayerInfoProto extends $pb.GeneratedMessage {
   $core.bool hasHighestDeathScore() => $_has(14);
   @$pb.TagNumber(15)
   void clearHighestDeathScore() => clearField(15);
+
+  /// Whether this player has a recorded death clip MP4 available to stream.
+  @$pb.TagNumber(16)
+  $core.bool get hasDeathClip => $_getBF(15);
+  @$pb.TagNumber(16)
+  set hasDeathClip($core.bool v) { $_setBool(15, v); }
+  @$pb.TagNumber(16)
+  $core.bool hasHasDeathClip() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearHasDeathClip() => clearField(16);
 }
 
 class ParticleEffects extends $pb.GeneratedMessage {

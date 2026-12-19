@@ -95,6 +95,7 @@ class Particles extends MovingSprite {
   late double shrinkPerStep;
   // If we should explode.
   int? damage = null;
+  Mod mod = Mod.COFFEE;
   late WormWorld world;
   // We got it from network.
   bool sendToNetwork = false;
@@ -569,9 +570,9 @@ class Particles extends MovingSprite {
       return;
     }
     if (owner != null) {
-      if (other != null && damage != null && other.takesDamage(Mod.COFFEE) &&
+      if (other != null && damage != null && other.takesDamage(mod) &&
           shouldDamageTarget(other)) {
-        other.takeDamage(damage!, owner!, Mod.COFFEE);
+        other.takeDamage(damage!, owner!, mod);
         lifeTime = 0;
       } else if (direction != null && direction != 0 && damage != null) {
         world.explosionAt(
@@ -581,6 +582,12 @@ class Particles extends MovingSprite {
             damagerDoer: owner);
         lifeTime = 0;
       }
+    } else if (other is LocalPlayerSprite &&
+        damage != null &&
+        other.inGame() &&
+        other.takesDamage(mod)) {
+      other.takeDamage(damage!, other, mod);
+      lifeTime = 0;
     }
   }
 }

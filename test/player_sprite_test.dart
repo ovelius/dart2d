@@ -11,6 +11,7 @@ import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:mockito/mockito.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/util/util.dart';
+import 'package:dart2d/worlds/world_generator.dart';
 
 import 'lib/test_mocks.mocks.dart';
 
@@ -655,5 +656,109 @@ void main() {
     expect(clientWs.rouletteSpinRemaining,
         closeTo(WeaponState.ROULETTE_SPIN_DURATION, 1e-6));
     expect(clientWs.weapons[targetIdx].unlocked, isFalse);
+  });
+
+  test("Volcano Dragon guardian flies after players and sprays large low-damage dragon breath", () {
+    final MockByteWorld mockByteWorld = MockByteWorld();
+    when(mockByteWorld.byteWorldReady()).thenReturn(true);
+    when(mockByteWorld.width).thenReturn(800);
+    when(mockByteWorld.height).thenReturn(600);
+    when(mockByteWorld.isCanvasCollide(any, any)).thenReturn(false);
+    when(mockCommanderWormWorld.byteWorld).thenReturn(mockByteWorld);
+    final SpriteIndex spriteIndex = SpriteIndex();
+    when(mockCommanderWormWorld.spriteIndex).thenReturn(spriteIndex);
+    when(mockCommanderWormWorld.addSprite(any)).thenAnswer((Invocation inv) {
+      final Sprite s = inv.positionalArguments[0] as Sprite;
+      spriteIndex.addSprite(s);
+      spriteIndex.putPendingSpritesInWorld();
+    });
+
+    commanderSprite.info.inGame = true;
+    commanderSprite.collision = true;
+    commanderSprite.position = Vec2(260.0, 140.0);
+    spriteIndex.addSprite(commanderSprite);
+    spriteIndex.putPendingSpritesInWorld();
+
+    final List<MummyPartSprite> dragon =
+        MummyPartSprite.spawnDragon(mockCommanderWormWorld, 120.0, 320.0);
+    expect(dragon, hasLength(5));
+    expect(dragon.first.guardianKind, equals(GuardianKind.dragon));
+    final double startY = dragon[1].position.y;
+
+    // Stepping chases the elevated player through the air and sprays fire breath.
+    for (int i = 0; i < 10; i++) {
+      for (final MummyPartSprite part in dragon) {
+        part.frame(0.05, 1);
+      }
+    }
+    expect(dragon[1].position.y, lessThan(startY));
+
+    final List<Particles> breaths = spriteIndex
+        .spriteIds()
+        .map((int id) => spriteIndex[id])
+        .whereType<Particles>()
+        .where((Particles p) => p.particleType == ParticleEffects_ParticleType.FIRE)
+        .toList();
+    expect(breaths, isNotEmpty);
+    final Particles breath = breaths.first;
+    expect(breath.radius, greaterThan(10.0));
+    expect(breath.damage, equals(3));
+    expect(breath.damage, lessThan(7));
+    expect(breath.mod, equals(Mod.TREX));
+
+    final int hpBefore = commanderSprite.health;
+    breath.collide(commanderSprite, null, null);
+    expect(commanderSprite.health, equals(hpBefore - 3));
+  });
+
+  test("Jungle Tree Guardian spawns from Ancient Jungle Tree bounds and hits players with large stick", () {
+    final bounds = WorldGenerator.computeJungleTreeBounds(1200, 800, 1);
+    expect(bounds.right, greaterThan(bounds.left));
+    expect(bounds.bottom, greaterThan(bounds.top));
+
+    final MockByteWorld mockByteWorld = MockByteWorld();
+    when(mockByteWorld.byteWorldReady()).thenReturn(true);
+    when(mockByteWorld.width).thenReturn(1200);
+    when(mockByteWorld.height).thenReturn(800);
+    when(mockByteWorld.isCanvasCollide(any, any)).thenReturn(false);
+    when(mockCommanderWormWorld.byteWorld).thenReturn(mockByteWorld);
+    final SpriteIndex spriteIndex = SpriteIndex();
+    when(mockCommanderWormWorld.spriteIndex).thenReturn(spriteIndex);
+
+    final List<MummyPartSprite> tree = MummyPartSprite.spawnTree(
+      mockCommanderWormWorld,
+      bounds.centerX,
+      bounds.bottomY,
+    );
+    expect(tree, hasLength(5));
+    expect(tree.first.guardianKind, equals(GuardianKind.tree));
+    expect(tree.first.renderScale, equals(1.4));
+
+    // Place player overlapping the Tree Guardian's stick arm and step.
+    commanderSprite.networkId = 0;
+    when(mockCommanderWormWorld.gaReporter()).thenReturn(FakeGaReporter());
+    final GameState gs = mockCommanderWormWorld.network().gameState;
+    when(gs.playerInfoBySpriteId(0)).thenReturn(commanderSprite.info);
+    when(gs.maybePlayerInfoBySpriteId(0)).thenReturn(commanderSprite.info);
+    when(gs.playerInfoList()).thenReturn(<PlayerInfoProto>[commanderSprite.info]);
+    commanderSprite.info.inGame = true;
+    commanderSprite.collision = true;
+    commanderSprite.shieldPoints = 0;
+    commanderSprite.health = 100;
+    commanderSprite.position = Vec2.copy(tree[2].position);
+    spriteIndex.addSprite(commanderSprite);
+    spriteIndex.putPendingSpritesInWorld();
+
+    for (int i = 0; i < 3; i++) {
+      for (final MummyPartSprite part in tree) {
+        part.frame(0.05, 1);
+      }
+      commanderSprite.position = Vec2.copy(tree[2].position);
+    }
+    for (final MummyPartSprite part in tree) {
+      part.frame(0.05, 1);
+    }
+    expect(commanderSprite.health, lessThanOrEqualTo(0));
+    expect(commanderSprite.velocity.x.abs(), greaterThanOrEqualTo(240.0));
   });
 }

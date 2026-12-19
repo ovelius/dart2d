@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:dart2d/net/helpers.dart';
+import 'package:dart2d/net/net.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/sprites/sprites.dart';
 import 'package:dart2d/util/util.dart';
@@ -10,7 +10,6 @@ import 'package:mockito/mockito.dart';
 import 'package:test/test.dart';
 import 'package:web/web.dart';
 
-import 'lib/test_factories.dart';
 import 'lib/test_injector.dart';
 import 'lib/test_lib.dart';
 import 'lib/test_mocks.mocks.dart';
@@ -353,13 +352,14 @@ void main() {
       expect(recorder.onLocalDeathScore(180, 'Death score 180'), isFalse);
       expect(recorder.bestCapturedScore, equals(250));
 
-      // Capturing for 0.5s still keeps post-death recording active.
-      recorder.maybeCaptureFrame(0.5, canvas, QualityTier.high);
+      // Capturing for half of POST_DEATH_CAPTURE_SECONDS still keeps post-death recording active.
+      final double halfDelay = DeathClipRecorder.POST_DEATH_CAPTURE_SECONDS * 0.5;
+      recorder.maybeCaptureFrame(halfDelay, canvas, QualityTier.high);
       expect(recorder.hasPendingPostDeathCapture, isTrue);
       expect(recorder.buffer.hasBestClip(), isFalse);
 
-      // Crossing 1.0s post-death finalizes the snapshot.
-      recorder.maybeCaptureFrame(0.6, canvas, QualityTier.high);
+      // Crossing POST_DEATH_CAPTURE_SECONDS finalizes the snapshot.
+      recorder.maybeCaptureFrame(halfDelay + 0.1, canvas, QualityTier.high);
       expect(recorder.hasPendingPostDeathCapture, isFalse);
       expect(recorder.buffer.hasBestClip(), isTrue);
 
@@ -384,6 +384,96 @@ void main() {
       expect(backend.resetCount, equals(1));
     });
 
+    test('Win-screen play button and P2P death clip transfer with progress updates',
+        () async {
+      final WormWorld hostA = await createTestWorld('dcha');
+      final WormWorld clientB = await createTestWorld('dchb');
+      hostA.startAsServer('HostA');
+      clientB.connectTo('dcha', 'ClientB');
+      clientB.network().getServerConnection()?.sendClientEnter();
+      for (int i = 0; i < 6; i++) {
+        hostA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        clientB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+
+      // Give hostA a real multi-chunk (> 16 KB) death clip via a fake backend.
+      final _FakeDeathClipBackend backendA =
+          _FakeDeathClipBackend(supported: true);
+      final DeathClipRecorder recA = DeathClipRecorder(backendA);
+      final DeathClipTransferManager txA = DeathClipTransferManager(
+        hostA.network(),
+        recA,
+        PacketListenerBindings(),
+      );
+      // Use hostA's actual PacketListenerBindings by testing with hostA.deathClipRecorder
+      // chunks directly on hostA's buffer:
+      expect(txA.hasActiveTransfer, isFalse);
+
+      final Uint8List fakeAvcC = Uint8List.fromList(<int>[1, 0x42, 0, 0x1e]);
+      // 20 KB frame -> forces 2 chunks at CHUNK_SIZE = 16384!
+      final Uint8List bigChunk = Uint8List(20000)..fillRange(0, 20000, 7);
+      hostA.deathClipRecorder.buffer.onEncodedChunk(
+        fakeAvcC,
+        bigChunk,
+        true,
+        41667,
+        41667,
+      );
+      expect(
+        hostA.deathClipRecorder.buffer
+            .snapshotBestClip(777, 'Death score 777: Mega Launch!'),
+        isTrue,
+      );
+      hostA.network().gameState.playerInfoByConnectionId('dcha')!.hasDeathClip =
+          true;
+
+      // Also verify clientB's DeathClipRecorder uses a fake backend so we can observe progress & replay.
+      final _FakeDeathClipBackend backendB =
+          _FakeDeathClipBackend(supported: true);
+      final DeathClipRecorder recB = DeathClipRecorder(backendB);
+      final DeathClipTransferManager txB = DeathClipTransferManager(
+        clientB.network(),
+        recB,
+        clientB.packetListenerBindings,
+      );
+
+      // End the match and draw win screen on clientB: Play button rect must be populated for dcha.
+      hostA.network().gameState.gameStateProto.winnerPlayerId = 'dcha';
+      clientB.network().gameState.gameStateProto.winnerPlayerId = 'dcha';
+      clientB.network().gameState.playerInfoByConnectionId('dcha')!
+        ..highestDeathScore = 777
+        ..hasDeathClip = true;
+      (clientB.spriteIndex[playerId(1)] as LocalPlayerSprite).info.inGame =
+          false;
+      drawWinView(
+        clientB.byteWorld.canvas!.context2D,
+        clientB,
+        800,
+        600,
+        clientB.spriteIndex[playerId(1)] as LocalPlayerSprite?,
+        clientB.spriteIndex,
+        clientB.imageIndex(),
+      );
+      expect(winDeathPlayButtonRects.containsKey('dcha'), isTrue);
+
+      // Trigger remote clip transfer from clientB -> hostA.
+      txB.requestClipForPlayer('dcha', 'HostA');
+      expect(backendB.loadingCalls, greaterThanOrEqualTo(1));
+
+      for (int i = 0; i < 6 && txB.hasActiveTransfer; i++) {
+        hostA.frameDraw(0.05);
+        clientB.frameDraw(0.05);
+      }
+
+      expect(txB.hasActiveTransfer, isFalse);
+      expect(backendB.overlayShownCount, equals(1));
+      expect(backendB.lastShownScore, equals(777));
+      expect(backendB.lastShownLabel, equals('Death score 777: Mega Launch!'));
+      expect(backendB.lastShownBytes!.length, greaterThan(20000));
+      // Progress bar was updated between chunks before completion.
+      expect(backendB.loadingProgressReceived.any((int r) => r > 0), isTrue);
+    });
+
     test('parseScoreFromBanner extracts score cleanly', () {
       expect(DeathClipRecorder.parseScoreFromBanner('Death score 200'), equals(200));
       expect(
@@ -401,6 +491,11 @@ class _FakeDeathClipBackend implements DeathClipBackend {
   int capturedFrames = 0;
   EncodedChunkCallback? _onChunk;
   int overlayShownCount = 0;
+  int loadingCalls = 0;
+  final List<int> loadingProgressReceived = <int>[];
+  Uint8List? lastShownBytes;
+  int? lastShownScore;
+  String? lastShownLabel;
   int resetCount = 0;
 
   _FakeDeathClipBackend({required this.supported});
@@ -426,8 +521,29 @@ class _FakeDeathClipBackend implements DeathClipBackend {
   }
 
   @override
-  bool showReplayOverlay(Uint8List mp4Bytes, int score, String label) {
+  bool showLoadingOverlay(
+    String label,
+    int receivedBytes,
+    int totalBytes, {
+    String? statusText,
+    void Function()? onClose,
+  }) {
+    loadingCalls++;
+    loadingProgressReceived.add(receivedBytes);
+    return true;
+  }
+
+  @override
+  bool showReplayOverlay(
+    Uint8List mp4Bytes,
+    int score,
+    String label, {
+    void Function()? onClose,
+  }) {
     overlayShownCount++;
+    lastShownBytes = mp4Bytes;
+    lastShownScore = score;
+    lastShownLabel = label;
     return true;
   }
 

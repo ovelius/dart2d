@@ -594,6 +594,9 @@ void drawCommanderBadge(CanvasRenderingContext2D context, double cx, double cy) 
   context.restore();
 }
 
+final Map<String, Rectangle<double>> winDeathPlayButtonRects =
+    <String, Rectangle<double>>{};
+
 void drawPlayerStats(
     CanvasRenderingContext2D context,
     WormWorld world,
@@ -604,6 +607,9 @@ void drawPlayerStats(
     bool blackText, {
     bool showMatchSummary = false,
 }) {
+  if (showMatchSummary) {
+    winDeathPlayButtonRects.clear();
+  }
   GameState gameState = world.network().gameState;
   List<PlayerInfoProto> infoList = world.network().gameState.playerInfoList();
   Map<String, ConnectionWrapper> connections = world.network().safeActiveConnections();
@@ -694,7 +700,11 @@ void drawPlayerStats(
     if (showMatchSummary) {
       final double dmgW = context.measureText(damageText).width.toDouble();
       final double pwrW = context.measureText(powerupsText).width.toDouble();
-      final double dsW = context.measureText(deathScoreText).width.toDouble();
+      final bool hasClip =
+          (isLocalPlayer && world.deathClipRecorder.hasLocalClip) ||
+              info.hasDeathClip;
+      final double dsW = context.measureText(deathScoreText).width.toDouble() +
+          (hasClip ? 30.0 : 0.0);
       if (dmgW > maxDamageColW) maxDamageColW = dmgW;
       if (pwrW > maxPowerupsColW) maxPowerupsColW = pwrW;
       if (dsW > maxDeathScoreColW) maxDeathScoreColW = dsW;
@@ -740,8 +750,9 @@ void drawPlayerStats(
   final double cardX = width / 2.0 - cardW / 2.0;
   final double cardY = height / 2.0 - cardH / 2.0;
 
+  double fitScale = 1.0;
   if (cardW > width - 16.0 && width > 32) {
-    final double fitScale = (width - 16.0) / cardW;
+    fitScale = (width - 16.0) / cardW;
     context.translate(width / 2.0, height / 2.0);
     context.scale(fitScale, fitScale);
     context.translate(-width / 2.0, -height / 2.0);
@@ -900,10 +911,49 @@ void drawPlayerStats(
       _drawCartoonText(context, row.powerupsText, colPowerupsCenterX - pwrW / 2, textBaselineY,
           fill: "#e0b8ff", strokeWidth: 3.5);
 
+      final bool hasClip =
+          (row.isLocalPlayer && world.deathClipRecorder.hasLocalClip) ||
+              row.info.hasDeathClip;
       final double dsW = context.measureText(row.deathScoreText).width.toDouble();
-      _drawCartoonText(
-          context, row.deathScoreText, colDeathScoreCenterX - dsW / 2, textBaselineY,
-          fill: "#ffd859", strokeWidth: 3.5);
+      if (hasClip) {
+        const double playW = 24.0;
+        const double playH = 20.0;
+        const double playGap = 6.0;
+        final double totalW = dsW + playGap + playW;
+        final double textX = colDeathScoreCenterX - totalW / 2;
+        _drawCartoonText(context, row.deathScoreText, textX, textBaselineY,
+            fill: "#ffd859", strokeWidth: 3.5);
+        final double btnX = textX + dsW + playGap;
+        final double btnY = rowCenterY - playH / 2;
+        context.fillStyle = "#ffd859".toJS;
+        context.beginPath();
+        context.roundRect(btnX, btnY, playW, playH, 5.0.toJS);
+        context.fill();
+        context.strokeStyle = "#161b24".toJS;
+        context.lineWidth = 1.6;
+        context.stroke();
+        // Play triangle icon.
+        context.fillStyle = "#161b24".toJS;
+        context.beginPath();
+        context.moveTo(btnX + 8.5, btnY + 5.0);
+        context.lineTo(btnX + 17.5, btnY + playH / 2);
+        context.lineTo(btnX + 8.5, btnY + playH - 5.0);
+        context.closePath();
+        context.fill();
+
+        final double screenX = width / 2.0 + (btnX - width / 2.0) * fitScale;
+        final double screenY = height / 2.0 + (btnY - height / 2.0) * fitScale;
+        winDeathPlayButtonRects[row.info.connectionId] = Rectangle<double>(
+          screenX,
+          screenY,
+          playW * fitScale,
+          playH * fitScale,
+        );
+      } else {
+        _drawCartoonText(
+            context, row.deathScoreText, colDeathScoreCenterX - dsW / 2, textBaselineY,
+            fill: "#ffd859", strokeWidth: 3.5);
+      }
     }
 
     rowTopY += row.rowH;

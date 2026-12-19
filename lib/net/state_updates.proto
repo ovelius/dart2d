@@ -85,6 +85,9 @@ message StateUpdate {
 
     // Player clicked Continue on the win screen and returned to player select.
     bool leave_ended_match = 27;
+
+    DeathClipRequest death_clip_request = 28;
+    DeathClipResponse death_clip_response = 29;
   }
 }
 
@@ -134,6 +137,25 @@ message ResourceRequest {
   optional int32 multiply = 4;
 }
 
+// Request a chunk of a player's best death clip MP4.
+message DeathClipRequest {
+  optional string target_player_id = 1;
+  optional string requester_id = 2;
+  optional int32 start_byte = 3;
+  optional int32 end_byte = 4;
+}
+
+// A chunk of a player's best death clip MP4.
+message DeathClipResponse {
+  optional string owner_id = 1;
+  optional string requester_id = 2;
+  optional int32 start_byte = 3;
+  optional bytes data = 4;
+  optional int32 total_size = 5;
+  optional int32 score = 6;
+  optional string label = 7;
+}
+
 // Clear part of the ByteWorld.
 message ByteWorldDestruction {
   // What position.
@@ -164,6 +186,7 @@ message PlayerUiAction {
     WORLD_SELECT = 0;
     REMATCH_VOTE = 1;
     REMATCH_START = 2;
+    DEATH_CLIP_READY = 3;
   }
   optional string name = 1;
   optional int32 world_selected_index = 2;
@@ -260,6 +283,8 @@ message PlayerInfoProto {
   repeated int32 recent_mystery_weapons = 14;
   // Highest death score achieved by this player during the match.
   optional int32 highest_death_score = 15;
+  // Whether this player has a recorded death clip MP4 available to stream.
+  optional bool has_death_clip = 16;
 }
 
 message ParticleEffects {
