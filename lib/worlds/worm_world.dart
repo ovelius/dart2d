@@ -145,6 +145,7 @@ class WormWorld extends World {
     this.hudMessages = hudMessages;
     this.mobileControls.onSendEmoji = sendReactionEmoji;
     this.mobileControls.onSendChat = sendChatMessage;
+    this.mobileControls.onLeaveGame = showLeaveGameModal;
     this.mobileControls.isWeaponSelectorOpen = () =>
         (playerSprite?.weaponState?.changeTime ?? 0.0) > 0.0 &&
         (playerSprite?.drawWeaponHelpers() ?? false);
@@ -746,12 +747,67 @@ class WormWorld extends World {
       _configParams.getString(ConfigParam.BOT_ENABLED).isNotEmpty &&
       _configParams.getBool(ConfigParam.AUTOBOT);
 
+  HTMLDivElement? _leaveModalOverlay;
+  bool _leaveModalBound = false;
+
+  void _ensureLeaveGameModalBound() {
+    if (_leaveModalBound) {
+      return;
+    }
+    _leaveModalBound = true;
+    final Element? overlay = document.querySelector('#leave-game-modal');
+    final Element? cancelBtn = document.querySelector('#leave-game-cancel');
+    final Element? confirmBtn = document.querySelector('#leave-game-confirm');
+    if (overlay is! HTMLDivElement ||
+        cancelBtn is! HTMLButtonElement ||
+        confirmBtn is! HTMLButtonElement) {
+      return;
+    }
+    _leaveModalOverlay = overlay;
+    cancelBtn.onClick.listen((_) => _closeLeaveGameModal());
+    confirmBtn.onClick.listen((_) {
+      _closeLeaveGameModal();
+      leaveGameToPlayerSelect();
+    });
+    overlay.onClick.listen((MouseEvent ev) {
+      if (ev.target == overlay) {
+        _closeLeaveGameModal();
+      }
+    });
+    window.addEventListener(
+      'keydown',
+      ((KeyboardEvent ev) {
+        if (ev.key == 'Escape' && _leaveModalOverlay?.style.display == 'flex') {
+          _closeLeaveGameModal();
+        }
+      }).toJS,
+    );
+  }
+
+  void _closeLeaveGameModal() {
+    _leaveModalOverlay?.style.display = 'none';
+  }
+
+  /// Shows the "Leave game?" confirmation modal defined in index.html.
+  void showLeaveGameModal() {
+    _ensureLeaveGameModalBound();
+    _leaveModalOverlay?.style.display = 'flex';
+  }
+
   /// Tears down match state and returns to player select when the user taps
   /// the Continue button on the win screen.
   void continueFromWinScreen() {
     if (!_winScreenActive) {
       return;
     }
+    leaveGameToPlayerSelect();
+  }
+
+  /// Leaves the current match while keeping WebRTC peer connections open,
+  /// notifies peers so this player is removed from [GameState] (and hands off
+  /// commander role if needed), and returns to the player select screen.
+  void leaveGameToPlayerSelect() {
+    _closeLeaveGameModal();
     _resetMatchAndGuardianState();
     for (ConnectionWrapper connection
         in network().safeActiveConnections().values) {
@@ -1038,7 +1094,6 @@ class WormWorld extends World {
 
     // 1 since we count how many times this method is called.
     drawFpsCounters();
-    hudMessages.render(this, _canvas, duration);
     HudMessages.drawNetworkStatusPill(
       _canvas,
       _network,
@@ -1049,6 +1104,7 @@ class WormWorld extends World {
     _mobileControls.draw(duration);
     playerSprite?.weaponState?.drawWeaponHelper(_canvas,
         _mobileControls.buttonLocation(MobileControls.WEAPON_SELECT_BUTTON), true);
+    hudMessages.render(this, _canvas, duration);
 
     _canvas.restore();
 
@@ -2070,7 +2126,22 @@ class WormWorld extends World {
   }
 
   void drawFpsCounters() {
-    // Always draw a discrete FPS readout in the top-left corner.
+    // Draw a discrete FPS readout just to the right of the top-left leave
+    // button when in-game (or at the top-left corner during loading).
+    double fpsX = 8.0;
+    double fpsY = 6.0;
+    final PlayerInfoProto? selfInfo = playerSprite?.info;
+    if (selfInfo != null && selfInfo.inGame) {
+      _mobileControls.updateCanvasSize(_width, _height);
+      if (_mobileControls.hasButton(MobileControls.LEAVE_BUTTON)) {
+        final Point<int> leaveBtn =
+            _mobileControls.buttonLocation(MobileControls.LEAVE_BUTTON);
+        final int leaveR =
+            _mobileControls.buttonRadiusFor(MobileControls.LEAVE_BUTTON);
+        fpsX = (leaveBtn.x + leaveR + 10).toDouble();
+        fpsY = max(6.0, (leaveBtn.y - 6).toDouble());
+      }
+    }
     _canvas.save();
     _canvas.font = '600 11px monospace';
     _canvas.textAlign = 'left';
@@ -2080,8 +2151,8 @@ class WormWorld extends World {
     _canvas.fillStyle = 'rgba(255, 255, 255, 0.58)'.toJS;
     final String discreteFps =
         '${_width}x${_height} ${_drawFps.fps().round()}fps';
-    _canvas.strokeText(discreteFps, 8, 6);
-    _canvas.fillText(discreteFps, 8, 6);
+    _canvas.strokeText(discreteFps, fpsX, fpsY);
+    _canvas.fillText(discreteFps, fpsX, fpsY);
     _canvas.restore();
 
     if (localKeyState.debug) {

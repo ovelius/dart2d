@@ -203,6 +203,67 @@
     #chat-send:hover {
       background: rgba(255, 233, 122, 0.36);
     }
+
+    #leave-game-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(8, 10, 18, 0.82);
+      backdrop-filter: blur(4px);
+      font-family: 'Trebuchet MS', Arial, sans-serif;
+      pointer-events: auto;
+    }
+
+    #leave-game-card {
+      width: min(340px, 90vw);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      background: rgba(16, 20, 30, 0.96);
+      border: 2px solid #ffd859;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+      color: #fff;
+      text-align: center;
+    }
+
+    #leave-game-title {
+      font-size: 20px;
+      font-weight: bold;
+      color: #ffd859;
+    }
+
+    #leave-game-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    #leave-game-cancel,
+    #leave-game-confirm {
+      flex: 1;
+      padding: 10px 16px;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #leave-game-cancel {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.10);
+    }
+
+    #leave-game-confirm {
+      border: 1px solid #ff8a75;
+      background: #c93b2b;
+    }
   </style>
   <script defer src="https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/11.6.0/firebase-auth-compat.js"></script>
@@ -275,6 +336,15 @@
     <div id="chat-bar-overlay" style="display:none;">
       <input id="chat-input" type="text" maxlength="80" placeholder="Message" autocomplete="off" />
       <button id="chat-send" type="button" title="Send chat" aria-label="Send chat">Send</button>
+    </div>
+    <div id="leave-game-modal" style="display:none;">
+      <div id="leave-game-card">
+        <div id="leave-game-title">Leave game?</div>
+        <div id="leave-game-actions">
+          <button id="leave-game-cancel" type="button">Cancel</button>
+          <button id="leave-game-confirm" type="button">Leave</button>
+        </div>
+      </div>
     </div>
   </div>
   <script type="text/javascript">
@@ -729,7 +799,7 @@
       return { init: init, isSupported: function () { return supported; }, captureFrame: captureFrame, reset: reset };
     })();
   </script>
-  <script defer src="wormworld.dart.js?v=17"></script>
+  <script defer src="wormworld.dart.js?v=18"></script>
 </body>
 
 </html>

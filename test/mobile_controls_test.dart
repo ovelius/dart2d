@@ -152,6 +152,12 @@ void main() {
             equals(expectedEmojiRadius));
         expect(controls.buttonRadiusFor(MobileControls.EMOJI_PICKER_BUTTON),
             equals(expectedEmojiRadius));
+        expect(controls.buttonRadiusFor(MobileControls.LEAVE_BUTTON),
+            equals(controls.buttonRadiusFor(MobileControls.SOUND_BUTTON)));
+        final Point<int> leavePos =
+            controls.buttonLocation(MobileControls.LEAVE_BUTTON);
+        expect(leavePos.x, lessThan(res.x ~/ 4));
+        expect(leavePos.y, lessThan(res.y ~/ 4));
         expect(controls.buttonRadiusFor(MobileControls.DEBUG_BUTTON),
             lessThan(controls.buttonRadiusFor(MobileControls.JUMP_BUTTON)));
       }
@@ -552,6 +558,58 @@ void main() {
           reason: 'Any touchDown event must auto-enable mobile controls');
       expect(phoneSelector.playerSelected(), isTrue,
           reason: 'Must be able to select player on phone even when joining an active game');
+    });
+
+    test('Leave button triggers onLeaveGame and leaveGameToPlayerSelect keeps connection open', () async {
+      final WormWorld worldA = await createTestWorld('a');
+      worldA.startAsServer('a');
+      final WormWorld worldB = await createTestWorld(
+        'b',
+        signalPeerOpen: false,
+        selectMap: false,
+        completeLoader: false,
+        initByteWorld: false,
+      );
+      final FakeImageFactory imageFactoryB =
+          getIt<ImageFactory>() as FakeImageFactory;
+      await signalOpen(worldB, <String>['a']);
+      for (int i = 0; i < 6; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+      await imageFactoryB.completeAllImages();
+      for (int i = 0; i < 30 && !worldB.loaderCompleted(); i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+      expect(worldB.loaderCompleted(), isTrue);
+      expect(worldA.network().getGameState().isInGame('b'), isTrue);
+
+      final MobileControls controlsB = worldB.mobileControls;
+      controlsB.updateCanvasSize(800, 600);
+      int leaveModalCalls = 0;
+      controlsB.onLeaveGame = () => leaveModalCalls++;
+
+      final Point<int> leavePos =
+          controlsB.buttonLocation(MobileControls.LEAVE_BUTTON);
+      expect(controlsB.handleSoundButtonClick(leavePos.x, leavePos.y), isTrue);
+      expect(leaveModalCalls, equals(1));
+
+      controlsB.touchDown(12, leavePos.x, leavePos.y);
+      controlsB.touchUp(12);
+      expect(leaveModalCalls, equals(2));
+
+      worldB.leaveGameToPlayerSelect();
+      for (int i = 0; i < 4; i++) {
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
+
+      expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(worldB.playerSprite, isNull);
+      expect(worldB.network().safeActiveConnections().containsKey('a'), isTrue);
+      expect(worldA.network().safeActiveConnections().containsKey('b'), isTrue);
+      expect(worldA.network().getGameState().isInGame('b'), isFalse);
     });
   });
 }

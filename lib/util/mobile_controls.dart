@@ -21,6 +21,7 @@ class MobileControls {
   static const int DEBUG_BUTTON = 6;
   static const int EMOJI_SEND_BUTTON = 7;
   static const int EMOJI_PICKER_BUTTON = 8;
+  static const int LEAVE_BUTTON = 9;
 
   final Logger log = new Logger('MobileControls');
   static const int BUTTON_SIZE = 50;
@@ -59,6 +60,7 @@ class MobileControls {
   DateTime? _lastChatSentAt;
   void Function(String emoji)? onSendEmoji;
   void Function(String text)? onSendChat;
+  void Function()? onLeaveGame;
   bool Function()? isWeaponSelectorOpen;
   HTMLDivElement? _chatBarOverlay;
   HTMLInputElement? _chatInput;
@@ -357,6 +359,10 @@ class MobileControls {
     final Point<int> emojiSendPos = Point<int>(emojiSendX, emojiY);
     final Point<int> emojiPickerPos = Point<int>(emojiPickerX, emojiY);
 
+    // Top-left leave game button, same size as the sound button.
+    final Point<int> leavePos =
+        Point<int>(edgeMargin + _soundButtonRadius, soundY);
+
     _buttons = <Point<int>>[
       jumpPos,
       firePos,
@@ -367,6 +373,7 @@ class MobileControls {
       debugPos,
       emojiSendPos,
       emojiPickerPos,
+      leavePos,
     ];
     _buttonRadii = <int>[
       _buttonRadius,
@@ -378,8 +385,11 @@ class MobileControls {
       debugRadius,
       emojiRadius,
       emojiRadius,
+      _soundButtonRadius,
     ];
   }
+
+  bool hasButton(int index) => index >= 0 && index < _buttons.length;
 
   Point<int> buttonLocation(int index) {
     return _buttons[index];
@@ -486,6 +496,10 @@ class MobileControls {
       _emojiWheelOpen = !_emojiWheelOpen;
       return true;
     }
+    if (_isButtonHit(LEAVE_BUTTON, x, y)) {
+      onLeaveGame?.call();
+      return true;
+    }
     return false;
   }
 
@@ -527,6 +541,7 @@ class MobileControls {
 
     if (!_isTouchSupported) {
       _canvas.save();
+      _drawLeaveButton();
       _drawSoundButton();
       _drawScoreButton();
       _drawEmojiButtons();
@@ -562,6 +577,7 @@ class MobileControls {
       fillRgb: "30, 62, 88",
     );
     _drawWeaponButtonBackdrop();
+    _drawLeaveButton();
     _drawSoundButton();
     _drawScoreButton();
     if (_configParams.getBool(ConfigParam.SANDBOX)) {
@@ -727,6 +743,48 @@ class MobileControls {
     _canvas.textBaseline = "middle";
     _canvas.fillStyle = (pressed ? "#ffe97a" : "#ffffff").toJS;
     _canvas.fillText("🏆", btn.x, btn.y + 1);
+    _canvas.restore();
+  }
+
+  void _drawLeaveButton() {
+    final Point<int> btn = _buttons[LEAVE_BUTTON];
+    final double r = _buttonRadii[LEAVE_BUTTON].toDouble();
+
+    _canvas.save();
+    _canvas.fillStyle = "rgba(18, 26, 40, 0.56)".toJS;
+    _canvas.beginPath();
+    _canvas.arc(btn.x, btn.y, r, 0, pi * 2);
+    _canvas.fill();
+    _canvas.strokeStyle = "rgba(255, 255, 255, 0.45)".toJS;
+    _canvas.lineWidth = 1.8;
+    _canvas.stroke();
+
+    // Exit door with right-pointing arrow icon.
+    final double cx = btn.x.toDouble();
+    final double cy = btn.y.toDouble();
+    final double s = r * 0.44;
+    _canvas.strokeStyle = "#ffffff".toJS;
+    _canvas.lineWidth = max(1.8, r * 0.10);
+    _canvas.lineCap = "round";
+    _canvas.lineJoin = "round";
+
+    // Open doorframe on the left.
+    _canvas.beginPath();
+    _canvas.moveTo(cx + s * 0.15, cy - s * 0.95);
+    _canvas.lineTo(cx - s * 0.85, cy - s * 0.95);
+    _canvas.lineTo(cx - s * 0.85, cy + s * 0.95);
+    _canvas.lineTo(cx + s * 0.15, cy + s * 0.95);
+    _canvas.stroke();
+
+    // Arrow pointing out to the right.
+    _canvas.beginPath();
+    _canvas.moveTo(cx - s * 0.25, cy);
+    _canvas.lineTo(cx + s * 0.95, cy);
+    _canvas.moveTo(cx + s * 0.45, cy - s * 0.48);
+    _canvas.lineTo(cx + s * 0.95, cy);
+    _canvas.lineTo(cx + s * 0.45, cy + s * 0.48);
+    _canvas.stroke();
+
     _canvas.restore();
   }
 
@@ -985,6 +1043,8 @@ class MobileControls {
           _emojiPickerDragHoveredIdx = null;
           _emojiPickerDragged = false;
         }
+      } else if (hitButton == LEAVE_BUTTON) {
+        onLeaveGame?.call();
       }
     } else {
       _touchIdToButtonDown[id] = NO_BUTTON_TOUCH;
