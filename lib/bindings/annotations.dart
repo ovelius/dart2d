@@ -99,15 +99,41 @@ abstract class GaReporter {
       {StackTrace? stackTrace}) {
     final String msg = error.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
     String text = source.isEmpty ? msg : '$source: $msg';
+    String suffix = '';
     if (stackTrace != null) {
-      final String firstFrame = stackTrace
-          .toString()
-          .split('\n')
-          .map((String line) => line.trim())
-          .firstWhere((String line) => line.isNotEmpty, orElse: () => '');
-      if (firstFrame.isNotEmpty && text.length + 3 < MAX_ERROR_DESCRIPTION_CHARS) {
-        text = '$text @ $firstFrame';
+      final List<String> coords = <String>[];
+      final RegExp coordPattern = RegExp(r':(\d+:\d+)');
+      for (final String line in stackTrace.toString().split('\n')) {
+        final Match? m = coordPattern.firstMatch(line);
+        if (m != null) {
+          final String loc = m.group(1)!;
+          if (!coords.contains(loc)) {
+            coords.add(loc);
+            if (coords.length >= 3) {
+              break;
+            }
+          }
+        }
       }
+      if (coords.isNotEmpty) {
+        suffix = ' @ ${coords.join('<')}';
+      } else {
+        final String firstFrame = stackTrace
+            .toString()
+            .split('\n')
+            .map((String line) => line.trim())
+            .firstWhere((String line) => line.isNotEmpty, orElse: () => '');
+        if (firstFrame.isNotEmpty) {
+          suffix = ' @ $firstFrame';
+        }
+      }
+    }
+    if (suffix.isNotEmpty && suffix.length < MAX_ERROR_DESCRIPTION_CHARS) {
+      final int maxPrefix = MAX_ERROR_DESCRIPTION_CHARS - suffix.length;
+      if (text.length > maxPrefix) {
+        text = text.substring(0, maxPrefix);
+      }
+      return '$text$suffix';
     }
     if (text.length > MAX_ERROR_DESCRIPTION_CHARS) {
       return text.substring(0, MAX_ERROR_DESCRIPTION_CHARS);

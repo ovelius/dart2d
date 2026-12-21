@@ -21,7 +21,8 @@ import 'package:web/web.dart';
 class PigeonStrikeFlare extends WorldDamageProjectile {
   static const int PIGEON_COUNT = 5;
   static const int BOMB_DAMAGE = 48;
-  static const double LANDED_FUSE = 2.30;
+  static const int FLARE_HEALTH = 30;
+  static const double LANDED_FUSE = 2.00;
   static const double ACTIVE_STRIKE_DURATION = 2.50;
   static const double STRIKE_SPREAD = 58.0;
   static const double SPAWN_APPROACH_DIST = 340.0;
@@ -44,7 +45,7 @@ class PigeonStrikeFlare extends WorldDamageProjectile {
     this.mod = Mod.PIGEON;
     this.gravityAffect = 0.72;
     this.bounche = 0.25;
-    this.health = 10;
+    this.health = FLARE_HEALTH;
     this.radius = 0.0;
     this.showCounter = false;
     this.invisibleOutsideCanvas = false;
@@ -63,7 +64,7 @@ class PigeonStrikeFlare extends WorldDamageProjectile {
     this.size = new Vec2(14.0, 14.0);
     this.gravityAffect = 0.72;
     this.bounche = 0.25;
-    this.health = 10;
+    this.health = FLARE_HEALTH;
     this.radius = 0.0;
     this.showCounter = false;
     this.invisibleOutsideCanvas = false;

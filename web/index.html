@@ -301,22 +301,42 @@
     (function () {
       var reported = Object.create(null);
       var count = 0;
-      function reportJsCrash(desc) {
+      function extractStackCoords(stack) {
+        if (!stack) return '';
+        var lines = String(stack).split('\n');
+        var coords = [];
+        for (var i = 0; i < lines.length && coords.length < 3; i++) {
+          var m = lines[i].match(/:(\d+:\d+)/);
+          if (m && coords.indexOf(m[1]) === -1) {
+            coords.push(m[1]);
+          }
+        }
+        return coords.join('<');
+      }
+      function reportJsCrash(msg, coords) {
         if (count >= 10) return;
-        var text = String(desc || 'unknown').replace(/\s+/g, ' ').trim().slice(0, 100);
+        var cleanMsg = String(msg || 'unknown').replace(/\s+/g, ' ').trim();
+        var suffix = coords ? (' @ ' + coords) : '';
+        var text = suffix.length < 100
+          ? cleanMsg.slice(0, 100 - suffix.length) + suffix
+          : cleanMsg.slice(0, 100);
         if (!text || reported[text]) return;
         reported[text] = true;
         count++;
         reportAnalyticsEvent('exception', 'js_error', 1, text);
       }
       window.addEventListener('error', function (ev) {
-        var loc = ev && ev.filename ? (' @ ' + ev.filename.split('/').pop() + ':' + ev.lineno) : '';
-        reportJsCrash((ev && ev.message ? ev.message : 'Script error') + loc);
+        var coords = extractStackCoords(ev && ev.error && ev.error.stack);
+        if (!coords && ev && ev.lineno) {
+          coords = ev.lineno + ':' + (ev.colno || 0);
+        }
+        reportJsCrash(ev && ev.message ? ev.message : 'Script error', coords);
       });
       window.addEventListener('unhandledrejection', function (ev) {
         var r = ev && ev.reason;
         var msg = r && r.message ? r.message : String(r || 'Unhandled rejection');
-        reportJsCrash('Promise: ' + msg);
+        var coords = extractStackCoords(r && r.stack);
+        reportJsCrash('Promise: ' + msg, coords);
       });
     })();
   </script>

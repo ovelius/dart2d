@@ -223,7 +223,7 @@ void main() {
       when(byteWorld.byteWorldReady()).thenReturn(true);
 
       tickAndAssertState(LoaderState.LOADING_ENTERING_GAME);
-      verify(connection1.sendClientEnter());
+      verify(connection1.connectToGame('playerA', 0));
 
       PlayerInfoProto info = new PlayerInfoProto()
         ..name = "test";

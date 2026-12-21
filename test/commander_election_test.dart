@@ -141,6 +141,44 @@ void main() {
       expect(worldB.network().getGameState().gameStateProto.actingCommanderId, equals('a'));
     });
 
+    test('Client ignores relayed GameState from lower-ranked commander without flip-flopping player list', () async {
+      logConnectionData = false;
+      WormWorld worldA = await createTestWorld("a");
+      WormWorld worldB = await createTestWorld("b");
+      WormWorld worldC = await createTestWorld("c");
+      worldA.startAsServer("nameA");
+      worldB.connectTo("a", "nameB");
+      worldC.connectTo("a", "nameC");
+      for (int i = 0; i < 10; i++) {
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
+      expect(worldB.network().getGameState().gameStateProto.actingCommanderId,
+          equals('a'));
+      final int initialPlayerCount =
+          worldB.network().getGameState().playerInfoList().length;
+      expect(initialPlayerCount, equals(3));
+
+      // Peer C relays a conflicting GameState claiming lower-ranked 'd' as commander
+      // with a different player list (missing 'a') for the same gameUuid.
+      final GameStateProto relayedFromLowerCommander =
+          (worldB.network().getGameState().gameStateProto.clone()
+                as GameStateProto)
+            ..actingCommanderId = 'd';
+      relayedFromLowerCommander.playerInfo
+          .removeWhere((PlayerInfoProto p) => p.connectionId == 'a');
+
+      worldC.network().safeActiveConnections()['b']!.sendSingleUpdate(
+          StateUpdate()..gameState = relayedFromLowerCommander);
+      worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+
+      expect(worldB.network().getGameState().gameStateProto.actingCommanderId,
+          equals('a'));
+      expect(worldB.network().getGameState().playerInfoList().length,
+          equals(initialPlayerCount));
+    });
+
     test('commanderIdOutranks uses lowest lexicographical peer ID', () {
       expect(commanderIdOutranks('a', 'c'), isTrue);
       expect(commanderIdOutranks('c', 'a'), isFalse);

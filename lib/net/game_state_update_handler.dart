@@ -202,6 +202,14 @@ class GameStateUpdateHandler {
     }
     log.warning(
         "Not parsing gamestate from ${connection.id} because we are commander!");
+    // Expected staggered-continue flow: when this commander is still on the
+    // win screen of an ended match (hasWinner) and a peer that already clicked
+    // Continue starts hosting a new match (winnerPlayerId is empty), keep the
+    // WebRTC connection open so this player can immediately see and join the
+    // new match once they click Continue.
+    if (_network.gameState.hasWinner() && newGameState.winnerPlayerId.isEmpty) {
+      return;
+    }
     if (!GameState.updateContainsPlayerWithId(
             newGameState, _network.peer.id!) &&
         newGameState.actingCommanderId == connection.id) {
@@ -220,9 +228,13 @@ class GameStateUpdateHandler {
     final ConnectionWrapper? oldCommanderConn = oldCommanderId.isNotEmpty
         ? _network.safeActiveConnections()[oldCommanderId]
         : null;
+    final String incomingCommanderId = newGameState.actingCommanderId;
     final bool isCompetingCommander = oldCommanderId.isNotEmpty &&
         oldCommanderId != connection.id &&
-        newGameState.actingCommanderId == connection.id;
+        incomingCommanderId.isNotEmpty &&
+        oldCommanderId != incomingCommanderId;
+    final bool isDirectCompetingCommander =
+        isCompetingCommander && incomingCommanderId == connection.id;
     final bool isSameGameHandoff =
         _network.gameState.playerInfoByConnectionId(connection.id) != null ||
             _network.gameState.getRemovedPlayerInfo(connection.id) != null ||
@@ -237,24 +249,25 @@ class GameStateUpdateHandler {
     final bool sameMatchUuid =
         localUuid.isNotEmpty && localUuid == newGameState.gameUuid;
     // Only relay split-commander state if this client is an active participant in the game.
+    final bool oldCommanderHealthy = oldCommanderConn != null &&
+        oldCommanderConn.isActiveConnection() &&
+        !oldCommanderConn.hasSendFailures();
     if (_network.peer.id != null &&
         _network.safeLoaderCompleted() &&
         _network.gameState.isInGame(_network.peer.id!) &&
         isCompetingCommander &&
         sameMatchUuid &&
-        oldCommanderConn != null &&
-        oldCommanderConn.isActiveConnection() &&
-        !oldCommanderConn.hasSendFailures()) {
-      if (commanderIdOutranks(connection.id, oldCommanderId)) {
+        oldCommanderHealthy) {
+      if (commanderIdOutranks(incomingCommanderId, oldCommanderId)) {
         log.info(
-            "Relay split-commander resolution (uuid=$localUuid): ${connection.id} outranks $oldCommanderId; notifying $oldCommanderId.");
+            "Relay split-commander resolution (uuid=$localUuid): $incomingCommanderId outranks $oldCommanderId; notifying $oldCommanderId.");
         oldCommanderConn.sendSingleUpdate(StateUpdate()
           ..gameState = newGameState
           ..attachUniqueDataReceipt(oldCommanderConn));
         return true;
       }
       log.info(
-          "Relay split-commander resolution (uuid=$localUuid): $oldCommanderId outranks ${connection.id}; notifying ${connection.id}.");
+          "Relay split-commander resolution (uuid=$localUuid): $oldCommanderId outranks $incomingCommanderId; notifying ${connection.id}.");
       connection.sendSingleUpdate(StateUpdate()
         ..gameState = _network.gameState.gameStateProto
         ..attachUniqueDataReceipt(connection));
@@ -265,7 +278,7 @@ class GameStateUpdateHandler {
     // targetGameUuid (if provided) or the lowest-latency commander, while
     // keeping connections to additional commanders open so the player can
     // browse and pick any active game.
-    if (isCompetingCommander &&
+    if (isDirectCompetingCommander &&
         !isSameGameHandoff &&
         !_network.safeLoaderCompleted() &&
         oldCommanderConn != null &&

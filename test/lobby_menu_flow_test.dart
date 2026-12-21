@@ -136,6 +136,7 @@ void main() {
 
     test('PlayerSelect_PingsAfterImagesLoad_ShowsPlayWithPlayersAndCreateNewGame',
         () async {
+      expectWarningContaining('!!Loader tick took');
       final WormWorld peerHost = await createTestWorld(
         'a',
         completeLoader: false,
@@ -1489,6 +1490,8 @@ void main() {
 
     test('Full game flow: steady stream fills maxPlayers lobby, votes map into active match, and overflow forms second lobby',
         () async {
+      expectWarningContaining('Duplicate handshake received');
+      expectWarningContaining('!!Loader tick took');
       final int cap = GameState.maxPlayers;
       final List<WormWorld> worlds = <WormWorld>[];
       final List<FakeImageFactory> imageFactories = <FakeImageFactory>[];

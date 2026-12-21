@@ -1,0 +1,37 @@
+# Production Build Guide
+
+Yes — everything you deploy lives in `build/`. Making a production build is a 3-step process:
+
+## 1. Bump Version & Cache-Bust
+
+1. **Protocol version (if gameplay/network protocol changed):**
+   Increment `PROTOCOL_VERSION` in `lib/util/gamestate.dart`.
+2. **Cache-bust `index.html`:**
+   Increment the `?v=...` query parameter on the script tag in `web/index.html` (currently `wormworld.dart.js?v=18`) so browsers fetch the new JS bundle instead of a cached copy.
+
+## 2. Build `build/` Assets
+
+Run `webdev build` to populate `build/` with `index.html`, `manifest.json`, `.htaccess`, `img/`, `snd/`, and the compiled bundle:
+
+```powershell
+webdev build
+```
+
+*(If `webdev serve` is currently running, stop it first if the build daemon reports a lock conflict.)*
+
+## 3. Generate Minified JS + Source Map
+
+`webdev build` in release mode does not emit `.js.map` files into `build/`. Run `dart compile js` afterwards to overwrite `build/wormworld.dart.js` with the minified bundle **and** generate `build/wormworld.dart.js.map`:
+
+```powershell
+dart compile js -O2 --minify -o build/wormworld.dart.js web/wormworld.dart
+```
+
+## Deploying `build/`
+
+- Upload the contents of `build/` to your web host.
+- **About `build/wormworld.dart.js.map`:**
+  - Leaving it in `build/` is fine for an open-source project (and lets browser DevTools show Dart stack traces automatically).
+  - If you prefer not to serve source maps publicly, move `build/wormworld.dart.js.map` to a local folder before uploading `build/`, and pass `--map path/to/wormworld.dart.js.map` when running `tool/decode_crash.dart`.
+
+See [DEBUG_CRASHES.md](DEBUG_CRASHES.md) for GA4 Custom Dimension setup and decoding crash reports.

@@ -63,6 +63,7 @@ void main() {
       expect(ev.label, isNotNull);
       expect(ev.label!.length, equals(GaReporter.MAX_ERROR_DESCRIPTION_CHARS));
       expect(ev.label!, startsWith('WormWorld: Bad state: '));
+      expect(ev.label!, endsWith(' @ 123:5<24:3'));
 
       // Distinct errors up to MAX_ERRORS_PER_SESSION are recorded, then capped.
       for (int i = 0; i < GaReporter.MAX_ERRORS_PER_SESSION + 5; i++) {
