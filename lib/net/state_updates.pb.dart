@@ -179,6 +179,7 @@ class StateUpdate extends $pb.GeneratedMessage {
     $core.bool? leaveEndedMatch,
     DeathClipRequest? deathClipRequest,
     DeathClipResponse? deathClipResponse,
+    $core.String? gameUuid,
   }) {
     final $result = create();
     if (dataReceipt != null) {
@@ -265,6 +266,9 @@ class StateUpdate extends $pb.GeneratedMessage {
     if (deathClipResponse != null) {
       $result.deathClipResponse = deathClipResponse;
     }
+    if (gameUuid != null) {
+      $result.gameUuid = gameUuid;
+    }
     return $result;
   }
   StateUpdate._() : super();
@@ -331,6 +335,7 @@ class StateUpdate extends $pb.GeneratedMessage {
     ..aOB(27, _omitFieldNames ? '' : 'leaveEndedMatch')
     ..aOM<DeathClipRequest>(28, _omitFieldNames ? '' : 'deathClipRequest', subBuilder: DeathClipRequest.create)
     ..aOM<DeathClipResponse>(29, _omitFieldNames ? '' : 'deathClipResponse', subBuilder: DeathClipResponse.create)
+    ..aOS(30, _omitFieldNames ? '' : 'gameUuid')
     ..hasRequiredFields = false
   ;
 
@@ -658,6 +663,15 @@ class StateUpdate extends $pb.GeneratedMessage {
   void clearDeathClipResponse() => clearField(29);
   @$pb.TagNumber(29)
   DeathClipResponse ensureDeathClipResponse() => $_ensure(27);
+
+  @$pb.TagNumber(30)
+  $core.String get gameUuid => $_getSZ(28);
+  @$pb.TagNumber(30)
+  set gameUuid($core.String v) { $_setString(28, v); }
+  @$pb.TagNumber(30)
+  $core.bool hasGameUuid() => $_has(28);
+  @$pb.TagNumber(30)
+  void clearGameUuid() => clearField(30);
 }
 
 class DeathClipRequest extends $pb.GeneratedMessage {

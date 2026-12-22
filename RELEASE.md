@@ -7,7 +7,7 @@ Yes — everything you deploy lives in `build/`. Making a production build is a 
 1. **Protocol version (if gameplay/network protocol changed):**
    Increment `PROTOCOL_VERSION` in `lib/util/gamestate.dart`.
 2. **Cache-bust `index.html`:**
-   Increment the `?v=...` query parameter on the script tag in `web/index.html` (currently `wormworld.dart.js?v=18`) so browsers fetch the new JS bundle instead of a cached copy.
+   Update the `?v=...` query parameter on the script tag in `web/index.html` (`wormworld.dart.js?v=...`) to match `PROTOCOL_VERSION` (or increment it if `PROTOCOL_VERSION` was unchanged) so browsers fetch the new JS bundle instead of a cached copy.
 
 ## 2. Build `build/` Assets
 

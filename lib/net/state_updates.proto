@@ -89,6 +89,9 @@ message StateUpdate {
     DeathClipRequest death_clip_request = 28;
     DeathClipResponse death_clip_response = 29;
   }
+
+  // Match UUID that originated this update (used to ignore stale cross-match messages).
+  optional string game_uuid = 30;
 }
 
 message WebRtcNegotiationProto {

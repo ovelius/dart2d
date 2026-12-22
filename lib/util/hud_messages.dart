@@ -81,12 +81,16 @@ class HudMessages {
   List<HudMessage> messages = [];
   final Map<String, DateTime> _lastShownAt = <String, DateTime>{};
   final Map<String, DateTime> _lastEmojiFromPeer = <String, DateTime>{};
+  bool Function(StateUpdate data)? userMessageFilter;
 
   HudMessages(
       KeyState localKeyState,
       PacketListenerBindings packetListenerBindings) {
    this._localKeyState = localKeyState;
    packetListenerBindings.bindHandler(StateUpdate_Update.userMessage, (c, StateUpdate data) {
+      if (userMessageFilter != null && !userMessageFilter!(data)) {
+        return;
+      }
       if (extractReactionEmoji(data.userMessage) != null) {
         final DateTime now = clock.now();
         final DateTime? prev = _lastEmojiFromPeer[c.id];

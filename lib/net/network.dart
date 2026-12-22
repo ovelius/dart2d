@@ -92,6 +92,9 @@ class Network {
     });
     _packetListenerBindings.bindHandler(StateUpdate_Update.userMessage,
         (ConnectionWrapper connection, StateUpdate stateUpdate) {
+      if (!matchesActiveGameUuid(stateUpdate)) {
+        return;
+      }
       _forwardUpdateToDisconnectedPeers(connection, stateUpdate);
     });
     _packetListenerBindings.bindHandler(StateUpdate_Update.particleEffects,
@@ -906,10 +909,22 @@ class Network {
   void _clearCommanderGameMetadata() =>
       _gameDiscovery.clearCommanderGameMetadata();
 
+  bool matchesActiveGameUuid(StateUpdate stateUpdate) {
+    if (!stateUpdate.hasGameUuid() || stateUpdate.gameUuid.isEmpty) {
+      return true;
+    }
+    final String localUuid = gameState.gameStateProto.gameUuid;
+    return localUuid.isNotEmpty && stateUpdate.gameUuid == localUuid;
+  }
+
   void sendMessage(String message, [String? dontSendTo]) {
     StateUpdate update = new StateUpdate()
       ..dataReceipt = message.hashCode
       ..userMessage = message;
+    final String gameUuid = gameState.gameStateProto.gameUuid;
+    if (gameUuid.isNotEmpty) {
+      update.gameUuid = gameUuid;
+    }
     GameStateUpdates state = GameStateUpdates()
       ..stateUpdate.add(update);
     peer.sendDataWithKeyFramesToAll(state, dontSendTo: dontSendTo);

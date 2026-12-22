@@ -610,6 +610,35 @@ void main() {
       expect(worldB.network().safeActiveConnections().containsKey('a'), isTrue);
       expect(worldA.network().safeActiveConnections().containsKey('b'), isTrue);
       expect(worldA.network().getGameState().isInGame('b'), isFalse);
+
+      // Simulate B starting a new match with a different gameUuid and
+      // broadcasting "Bob is back!" over the still-open connection.
+      worldA.hudMessages.messages.clear();
+      worldA.network().peer.connections['b']!.setHandshakeReceived();
+      worldB.network().getGameState().gameStateProto.gameUuid = 'new-match-uuid';
+      final StateUpdate staleMsg = StateUpdate()
+        ..dataReceipt = 'Bob is back!'.hashCode
+        ..userMessage = 'Bob is back!'
+        ..gameUuid = 'new-match-uuid';
+      worldB.network().peer.connections['a']!.sendSingleUpdate(staleMsg);
+      expect(
+        worldA.hudMessages.messages.any((m) => m.message == 'Bob is back!'),
+        isFalse,
+        reason: 'Cross-match HUD message with different gameUuid must be ignored',
+      );
+
+      // Same-game userMessage with matching gameUuid is still displayed.
+      final String matchAUuid =
+          worldA.network().getGameState().gameStateProto.gameUuid;
+      final StateUpdate sameMatchMsg = StateUpdate()
+        ..dataReceipt = 'Same match'.hashCode
+        ..userMessage = 'Same match'
+        ..gameUuid = matchAUuid;
+      worldB.network().peer.connections['a']!.sendSingleUpdate(sameMatchMsg);
+      expect(
+        worldA.hudMessages.messages.any((m) => m.message == 'Same match'),
+        isTrue,
+      );
     });
   });
 }

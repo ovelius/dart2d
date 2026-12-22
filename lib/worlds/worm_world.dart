@@ -170,8 +170,13 @@ class WormWorld extends World {
         }
       }
     });
+    this.hudMessages.userMessageFilter =
+        (StateUpdate update) => _network.matchesActiveGameUuid(update);
     this._packetListenerBindings.bindHandler(StateUpdate_Update.userMessage,
         (ConnectionWrapper connection, StateUpdate stateUpdate) {
+      if (!_network.matchesActiveGameUuid(stateUpdate)) {
+        return;
+      }
       _handleRemoteUserMessage(connection.id, stateUpdate.userMessage);
     });
     this._packetListenerBindings.bindHandler(
