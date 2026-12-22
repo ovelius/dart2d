@@ -783,6 +783,7 @@ void main() {
 
     test('Autobot auto-continues from win screen and selects a random world',
         () async {
+      expectWarningContaining('!!Loader tick took');
       configParameters = {'bot': ['AutoBot'], 'autobot': ['true']};
       addTearDown(() => configParameters = {});
       final WormWorld bot = await createTestWorld('a');
@@ -1138,6 +1139,7 @@ void main() {
     });
 
     test('Bot automatically votes for the majority selected world', () async {
+      expectWarningContaining('!!Loader tick took');
       final WormWorld worldA = await createTestWorld(
         'a',
         signalPeerOpen: true,

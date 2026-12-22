@@ -180,4 +180,11 @@ List<Weapon> _buildDefaultWeapons(Random random) => [
       sprite.spawn_sound = Sound.SWOSH;
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true),
+    new Weapon(Mod.FROG_LASH, 6, 2.2, 0.70,
+        (WeaponState weaponState) {
+      FrogLashSprite sprite = FrogLashSprite.createWithOwner(
+          weaponState.world, weaponState.owner, weaponState.owner.gun);
+      sprite.spawn_sound = Sound.FROG_LASH;
+      weaponState.world.addSprite(sprite);
+    }, hasLaserSight: true, isMysteryWeapon: true),
 ];

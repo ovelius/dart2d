@@ -651,6 +651,9 @@ class LocalPlayerSprite extends MovingSprite {
         !isCarryingReadyAnvilPortalForDisplay()) {
       context.save();
       gun.draw(context, debug);
+      if (weaponState?.getSelectedWeapon().mod == Mod.FROG_LASH) {
+        _drawFrogMouthAttachment(context);
+      }
       context.restore();
     }
     if (_shieldSec > 0) {
@@ -1817,6 +1820,54 @@ class LocalPlayerSprite extends MovingSprite {
 
   bool isCarryingReadyAnvilPortalForDisplay() => _carryingFlagForDisplay(
       _remoteCarryingReadyAnvilPortal, (ws) => ws.isCarryingReadyAnvilPortal());
+
+  void _drawFrogMouthAttachment(CanvasRenderingContext2D context) {
+    final Vec2 gCenter = gun.centerPoint();
+    final double muzzleDist = gun.size.x * 0.42;
+    context.save();
+    context.translate(gCenter.x, gCenter.y);
+    context.rotate(gun.angle);
+    if (cos(gun.angle) < 0) {
+      context.scale(1.0, -1.0);
+    }
+    context.translate(muzzleDist, 0.0);
+
+    // Green frog snout / lips at the front of the weapon.
+    context.fillStyle = "#34c759".toJS;
+    context.strokeStyle = "#14532d".toJS;
+    context.lineWidth = 1.8;
+    context.beginPath();
+    context.ellipse(0.0, 0.0, 7.5, 6.2, 0.0, 0.0, pi * 2.0);
+    context.fill();
+    context.stroke();
+
+    // Open mouth cavity + peek of pink tongue ready to lash.
+    context.fillStyle = "#4a0e24".toJS;
+    context.beginPath();
+    context.ellipse(3.0, 0.5, 4.2, 3.2, 0.0, 0.0, pi * 2.0);
+    context.fill();
+    context.fillStyle = "#ff6fa3".toJS;
+    context.beginPath();
+    context.ellipse(4.2, 0.8, 2.8, 1.9, 0.0, 0.0, pi * 2.0);
+    context.fill();
+
+    // Cute frog eye bump on top of the snout.
+    context.fillStyle = "#34c759".toJS;
+    context.beginPath();
+    context.arc(-1.5, -5.8, 3.4, 0.0, pi * 2.0);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#fde047".toJS;
+    context.beginPath();
+    context.arc(-1.5, -5.8, 2.1, 0.0, pi * 2.0);
+    context.fill();
+    context.fillStyle = "#0f172a".toJS;
+    context.beginPath();
+    context.arc(-0.9, -5.8, 1.0, 0.0, pi * 2.0);
+    context.fill();
+
+    context.restore();
+  }
 
   void _drawCarriedPencil(CanvasRenderingContext2D context) {
     final Vec2 c = centerPoint();

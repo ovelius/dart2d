@@ -493,7 +493,59 @@ extension WeaponStateHud on WeaponState {
   }
 
 
+  void _drawFrogLashGuide(CanvasRenderingContext2D context) {
+    final LaserSightTrace trace =
+        computeLaserSightTrace(maxRange: FrogLashSprite.MAX_RANGE);
+    if (trace.totalDistance <= 1.0) return;
+
+    final bool isLocalOwner = owner.drawWeaponHelpers();
+    final double reloadDim = (isLocalOwner && reloading()) ? 0.32 : 1.0;
+    final double ownerAlpha = (isLocalOwner ? 0.92 : 0.55) * reloadDim;
+    final bool lockedOnPlayer = trace.hasLivePlayerInPath;
+    final String rgb = lockedOnPlayer ? "92, 255, 141" : "255, 111, 163";
+    final double reach = trace.terrainHitDistance ?? trace.totalDistance;
+
+    context.save();
+    context.lineCap = "round";
+
+    // Dotted sticky trail along the Frog Lash aim line + target ring at endpoint.
+    const double dotSpacing = 18.0;
+    for (double dist = 16.0; dist < reach - 6.0; dist += dotSpacing) {
+      final double progress = (dist / reach).clamp(0.0, 1.0);
+      final double dotAlpha = ownerAlpha * (0.85 - progress * 0.25);
+      final double dx = trace.start.x + trace.dir.x * dist;
+      final double dy = trace.start.y + trace.dir.y * dist;
+      context.fillStyle = "rgba($rgb, ${dotAlpha.toStringAsFixed(2)})".toJS;
+      context.beginPath();
+      context.arc(dx, dy, lockedOnPlayer ? 2.8 : 2.3, 0.0, pi * 2.0);
+      context.fill();
+    }
+
+    // Target ring at exact max range / terrain or player hit point.
+    final double endX = trace.start.x + trace.dir.x * reach;
+    final double endY = trace.start.y + trace.dir.y * reach;
+    final double ringPulse = 6.5 + sin(_laserTime * 10.0) * 1.2;
+    context.strokeStyle =
+        "rgba($rgb, ${(ownerAlpha * 0.90).toStringAsFixed(2)})".toJS;
+    context.lineWidth = lockedOnPlayer ? 2.4 : 1.9;
+    context.beginPath();
+    context.arc(endX, endY, ringPulse, 0.0, pi * 2.0);
+    context.stroke();
+
+    context.fillStyle =
+        "rgba($rgb, ${(ownerAlpha * 0.95).toStringAsFixed(2)})".toJS;
+    context.beginPath();
+    context.arc(endX, endY, 2.5, 0.0, pi * 2.0);
+    context.fill();
+
+    context.restore();
+  }
+
   void _drawLaserSight(CanvasRenderingContext2D context) {
+    if (getSelectedWeapon().mod == Mod.FROG_LASH) {
+      _drawFrogLashGuide(context);
+      return;
+    }
     final LaserSightTrace trace = computeLaserSightTrace();
     if (trace.totalDistance <= 1.0) return;
 

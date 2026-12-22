@@ -17,6 +17,8 @@ const Map<String, int> SOUND_CRC32_HASHES = <String, int>{
   'extra_bingo.wav': 0x73225350,
   'fart.wav': 0x08C2C1B9,
   'fizz.mp3': 0x423F1B93,
+  'frog_heal.wav': 0x0B2BC4F4,
+  'frog_lash.wav': 0xFC6293F8,
   'hyper.mp3': 0x14258166,
   'jump.mp3': 0x1FEFA477,
   'kill.wav': 0x9D89AE10,

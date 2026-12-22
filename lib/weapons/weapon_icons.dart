@@ -38,6 +38,11 @@ part of 'weapon_state.dart';
           context, x.toDouble(), y.toDouble(), tileSize.toDouble());
       return;
     }
+    if (index == WeaponState.FROG_LASH_ICON_INDEX) {
+      _drawFrogLashWeaponIcon(
+          context, x.toDouble(), y.toDouble(), tileSize.toDouble());
+      return;
+    }
     final HTMLImageElement sheet =
         iconImages ?? imageIndex.getImageByName("weapon_icons.png");
     if ((index + 1) * 128 <= sheet.width && sheet.height >= 128) {
@@ -479,6 +484,72 @@ void _drawBluebottleWeaponIcon(
     context.moveTo(-13, -5.5);
     context.lineTo(-6.8, -7.4);
     context.lineTo(11.5, -7.4);
+    context.stroke();
+
+    context.restore();
+  }
+
+  void _drawFrogLashWeaponIcon(
+      CanvasRenderingContext2D context, double x, double y, double size) {
+    context.save();
+    final double cx = x + size * 0.5;
+    final double cy = y + size * 0.5;
+    context.translate(cx, cy);
+    final double s = (size / 64.0) * 1.35;
+    context.scale(s, s);
+
+    // Green frog snout / lips matching the gun muzzle attachment.
+    context.fillStyle = "#34c759".toJS;
+    context.strokeStyle = "#14532d".toJS;
+    context.lineWidth = 2.0;
+    context.beginPath();
+    context.ellipse(-8.0, 3.0, 12.0, 10.0, 0.0, 0.0, pi * 2.0);
+    context.fill();
+    context.stroke();
+
+    // Open dark mouth cavity on the right side of the snout.
+    context.fillStyle = "#4a0e24".toJS;
+    context.beginPath();
+    context.ellipse(-2.5, 4.0, 6.5, 5.2, 0.0, 0.0, pi * 2.0);
+    context.fill();
+
+    // Frog eye bump on top of the snout.
+    context.fillStyle = "#34c759".toJS;
+    context.beginPath();
+    context.arc(-10.5, -7.0, 5.4, 0.0, pi * 2.0);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#fde047".toJS;
+    context.beginPath();
+    context.arc(-10.5, -7.0, 3.4, 0.0, pi * 2.0);
+    context.fill();
+    context.fillStyle = "#0f172a".toJS;
+    context.beginPath();
+    context.arc(-9.6, -7.0, 1.6, 0.0, pi * 2.0);
+    context.fill();
+
+    // Pink tongue lashing straight out of the mouth to the right.
+    context.lineCap = "round";
+    context.strokeStyle = "#7a1638".toJS;
+    context.lineWidth = 7.2;
+    context.beginPath();
+    context.moveTo(-1.0, 4.0);
+    context.lineTo(17.5, 4.0);
+    context.stroke();
+
+    context.strokeStyle = "#ff6fa3".toJS;
+    context.lineWidth = 4.4;
+    context.beginPath();
+    context.moveTo(-1.0, 4.0);
+    context.lineTo(17.5, 4.0);
+    context.stroke();
+
+    context.fillStyle = "#ff4d8d".toJS;
+    context.strokeStyle = "#7a1638".toJS;
+    context.lineWidth = 1.8;
+    context.beginPath();
+    context.arc(17.5, 4.0, 4.6, 0.0, pi * 2.0);
+    context.fill();
     context.stroke();
 
     context.restore();

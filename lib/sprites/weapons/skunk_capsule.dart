@@ -43,7 +43,7 @@ class SkunkCapsuleProjectile extends WorldDamageProjectile {
     gravityAffect = 0.65;
     bounche = 0.25;
     removeOnCollision = false;
-    removeOutOfBounds = true;
+    removeOutOfBounds = false;
     particlesOnExplode = false;
     showCounter = false;
     invisibleOutsideCanvas = false;
@@ -61,7 +61,7 @@ class SkunkCapsuleProjectile extends WorldDamageProjectile {
     gravityAffect = 0.65;
     bounche = 0.25;
     removeOnCollision = false;
-    removeOutOfBounds = true;
+    removeOutOfBounds = false;
     particlesOnExplode = false;
     showCounter = false;
     invisibleOutsideCanvas = false;
@@ -81,6 +81,42 @@ class SkunkCapsuleProjectile extends WorldDamageProjectile {
 
   @override
   handleWorldCollide(ByteWorld byteWorld, int direction) {
+    final bool atTopBound = position.y - size.y < 0;
+    final bool atLeftBound = position.x < 0;
+    final bool atRightBound =
+        byteWorld.width > 0 && position.x + size.x > byteWorld.width;
+    final bool atBottomBound =
+        byteWorld.height > 0 && position.y > byteWorld.height;
+    final bool atMapEdge =
+        atTopBound || atLeftBound || atRightBound || atBottomBound;
+
+    if (atMapEdge) {
+      if (atTopBound) {
+        position.y = size.y;
+        if (velocity.y < 0) {
+          velocity.y = max(40.0, -velocity.y * bounche);
+        }
+      }
+      if (atBottomBound) {
+        position.y = byteWorld.height.toDouble();
+        if (velocity.y > 0) {
+          velocity.y = -max(120.0, velocity.y * bounche);
+        }
+      }
+      if (atLeftBound) {
+        position.x = 0.0;
+        if (velocity.x < 0) {
+          velocity.x = max(40.0, -velocity.x * bounche);
+        }
+      }
+      if (atRightBound) {
+        position.x = max(0.0, byteWorld.width - size.x);
+        if (velocity.x > 0) {
+          velocity.x = -max(40.0, velocity.x * bounche);
+        }
+      }
+      return;
+    }
     final bool hitBelow =
         (direction & MovingSprite.DIR_BELOW) == MovingSprite.DIR_BELOW;
     if (hitBelow || velocity.sum() < 45.0) {

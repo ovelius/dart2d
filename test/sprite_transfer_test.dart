@@ -2326,7 +2326,8 @@ void main() {
             ..landed = true;
       worldA.addSprite(doomedFlare);
       worldA.frameDraw(0.02);
-      doomedFlare.takeDamage(15, playerBOnA, Mod.SHOTGUN);
+      doomedFlare.takeDamage(
+          PigeonStrikeFlare.FLARE_HEALTH, playerBOnA, Mod.SHOTGUN);
       expect(doomedFlare.remove, isTrue);
       expect(doomedFlare.strikeConfirmed, isFalse);
 

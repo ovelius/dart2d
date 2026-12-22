@@ -76,6 +76,8 @@ enum Sound {
   YETI_ROAR("yeti_roar.wav"),
   YETI_SPAWN("yeti_spawn.wav"),
   PORTAL_OPEN("portal_open.wav"),
+  FROG_LASH("frog_lash.wav"),
+  FROG_HEAL("frog_heal.wav"),
   EXPLOSION_2("explosion2.wav"),
   LARGE_EXPLOSION("larg_explosion.wav"),
   EXPLOSION_LARGE("explosion_large.mp3");

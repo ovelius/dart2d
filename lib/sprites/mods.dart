@@ -25,6 +25,7 @@ enum Mod {
   BLUEBOTTLE("BlueBottle Popper", 17),
   PENCIL_YETI("Pencil twist", 18),
   ANVIL_PORTAL("Anvil Portal", 19),
+  FROG_LASH("Frog Lash", 20),
   DROWNING("Water"),
   LAVA("Lava"),
   MUMMY("Pharaoh's Mummy"),
@@ -163,6 +164,12 @@ Map<Mod, List<KillMessageBuilder>> _killedMessages = {
     (killed, killer) => "$killed looked up just in time for $killer's Anvil Portal!",
     (killed, killer) => "CLANG! $killer's sky anvil turned $killed into a pancake!",
   ],
+  Mod.FROG_LASH: [
+    (killed, killer) => "$killed got slurped by $killer's Frog Lash!",
+    (killed, killer) => "$killer drained $killed with a sticky Frog Lash!",
+    (killed, killer) => "$killed couldn't dodge $killer's frog tongue!",
+    (killed, killer) => "RIBBIT! $killer's Frog Lash snacked on $killed!",
+  ],
   Mod.DROWNING: [
     (killed, killer) => "$killed got knocked into the deep blue by $killer!",
     (killed, killer) => "$killer sent $killed sleeping with the fishes!",
@@ -228,6 +235,7 @@ Map<Mod, String Function(String player)> _selfKillMessages = {
   Mod.BLUEBOTTLE: (p) => "$p popped their own BlueBottle Popper!",
   Mod.PENCIL_YETI: (p) => _yetiSelfMessages[_modRandom.nextInt(_yetiSelfMessages.length)](p),
   Mod.ANVIL_PORTAL: (p) => "$p stood right under their own Anvil Portal!",
+  Mod.FROG_LASH: (p) => "$p somehow tied their own tongue in a knot!",
   Mod.DROWNING: (p) => _drowningSelfMessages[_modRandom.nextInt(_drowningSelfMessages.length)](p),
   Mod.LAVA: (p) => _lavaSelfMessages[_modRandom.nextInt(_lavaSelfMessages.length)](p),
   Mod.MUMMY: (p) => "$p disturbed the Pharaoh's tomb and got wrapped by the Mummy!",

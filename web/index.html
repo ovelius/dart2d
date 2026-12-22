@@ -728,6 +728,8 @@
 
     window.DeathClipEncoder = (function () {
       const W = 848, H = 480, FPS = 24, KEY_INTERVAL = 24, MAX_QUEUE = 3;
+      // Text stamped in the bottom-right corner of recorded death-clip MP4 frames.
+      const WATERMARK_TEXT = 'locutus.se/dart2d';
       let supported = false, initStarted = false, activeConfig = null;
       let encoder = null, onChunkCb = null;
       let frameCount = 0, timestampUs = 0;
@@ -790,20 +792,30 @@
         return true;
       }
 
+      function drawWatermark(ctx) {
+        ctx.save();
+        ctx.font = 'bold 14px "Trebuchet MS", Arial, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.70)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.strokeText(WATERMARK_TEXT, W - 12, H - 10);
+        ctx.fillText(WATERMARK_TEXT, W - 12, H - 10);
+        ctx.restore();
+      }
+
       function captureFrame(mainCanvas) {
         if (!supported || !mainCanvas || !ensureEncoder()) return;
         if (encoder.encodeQueueSize >= MAX_QUEUE) return;
-        let source = mainCanvas;
-        if (mainCanvas.width !== W || mainCanvas.height !== H) {
-          if (!ensureResizeCanvas()) return;
-          resizeCtx.drawImage(mainCanvas, 0, 0, W, H);
-          source = resizeCanvas;
-        }
+        if (!ensureResizeCanvas()) return;
+        resizeCtx.drawImage(mainCanvas, 0, 0, W, H);
+        drawWatermark(resizeCtx);
         let frame = null;
         try {
           const durUs = Math.round(1000000 / FPS), tsUs = timestampUs;
           timestampUs += durUs;
-          frame = new VideoFrame(source, { timestamp: tsUs, duration: durUs });
+          frame = new VideoFrame(resizeCanvas, { timestamp: tsUs, duration: durUs });
           encoder.encode(frame, { keyFrame: (frameCount++ % KEY_INTERVAL) === 0 });
         } catch (_) {} finally {
           if (frame) frame.close();
@@ -819,7 +831,7 @@
       return { init: init, isSupported: function () { return supported; }, captureFrame: captureFrame, reset: reset };
     })();
   </script>
-  <script defer src="wormworld.dart.js?v=18"></script>
+  <script defer src="wormworld.dart.js?v=19"></script>
 </body>
 
 </html>

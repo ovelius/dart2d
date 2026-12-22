@@ -1262,7 +1262,7 @@ void main() {
       final double prob7 = ws.currentSharkProbability();
 
       expect(prob0, lessThan(0.10));
-      expect(prob1, greaterThan(prob0));
+      expect(prob1, closeTo(prob0, 0.0001));
       expect(prob2, greaterThan(prob1));
       expect(prob3, greaterThan(prob2));
       expect(prob4, closeTo(0.50, 0.001));

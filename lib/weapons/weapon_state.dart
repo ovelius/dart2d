@@ -57,7 +57,9 @@ class WeaponState {
   static const int BLUEBOTTLE_ICON_INDEX = 17;
   static const int PENCIL_YETI_ICON_INDEX = 18;
   static const int ANVIL_PORTAL_ICON_INDEX = 19;
+  static const int FROG_LASH_ICON_INDEX = 20;
   static const double SHARK_MYSTERY_WEIGHT = 0.35;
+  static const int SHARK_MIN_DEFICIT_SCORE = 2;
   static const int SHARK_MAX_DEFICIT_SCORE = 4;
   static const double SHARK_MAX_DEFICIT_PROB = 0.50;
   static const int MAX_SPECIAL_WEAPONS = 4;
@@ -589,8 +591,10 @@ class WeaponState {
     }
     final int fragsBehind =
         max(0, fragsBehindOverride ?? (_leaderScore() - owner.info.score));
+    final int rampStart = SHARK_MIN_DEFICIT_SCORE - 1;
+    final int rampSpan = max(1, SHARK_MAX_DEFICIT_SCORE - rampStart);
     final double t =
-        (fragsBehind / SHARK_MAX_DEFICIT_SCORE).clamp(0.0, 1.0);
+        ((fragsBehind - rampStart) / rampSpan).clamp(0.0, 1.0);
     final double baseProb = baseWeight / (otherWeight + baseWeight);
     final double targetProb =
         (baseProb + (SHARK_MAX_DEFICIT_PROB - baseProb) * t).clamp(0.0, 0.99);
@@ -926,7 +930,7 @@ class WeaponState {
     HTMLImageElement? iconImages,
   ]) =>
       _drawWeaponIconAt(context, imageIndex, index, x, y, tileSize, iconImages);
-  LaserSightTrace computeLaserSightTrace() {
+  LaserSightTrace computeLaserSightTrace({double maxRange = 2500.0}) {
     final Vec2 center = owner.centerPoint();
     final double dirX = cos(gun.angle);
     final double dirY = sin(gun.angle);
@@ -934,7 +938,7 @@ class WeaponState {
     final double startX = center.x + dirX * muzzleOffset;
     final double startY = center.y + dirY * muzzleOffset;
 
-    double maxDist = 2500.0;
+    double maxDist = maxRange;
     final bool worldReady = world.byteWorld.byteWorldReady();
     if (worldReady) {
       final double maxW = world.byteWorld.width.toDouble();
@@ -949,7 +953,7 @@ class WeaponState {
         if (ty >= 0.0) boundDist = min(boundDist, ty);
       }
       if (boundDist.isFinite) {
-        maxDist = boundDist.clamp(0.0, 4000.0);
+        maxDist = boundDist.clamp(0.0, maxRange);
       }
     }
 

@@ -32,5 +32,6 @@ export 'weapons/jellybean_weapon.dart';
 export 'weapons/mole_drill.dart';
 export 'weapons/pencil_yeti.dart';
 export 'weapons/pigeon_strike.dart';
+export 'weapons/frog_lash.dart';
 export 'weapons/skunk_capsule.dart';
 export 'weapons/snail_projectile.dart';

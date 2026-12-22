@@ -156,11 +156,14 @@ void main() {
     commanderSprite.gun.angle = 0.0;
     WeaponState ws = commanderSprite.weaponState!;
 
-    // Only Snailgun should enable the laser sight.
+    // Only Snailgun and Frog Lash should enable the laser sight.
     int snailIndex = ws.weapons.indexWhere((w) => w.name == "Snailgun");
     expect(snailIndex, greaterThanOrEqualTo(0));
     for (int i = 0; i < ws.weapons.length; i++) {
-      expect(ws.weapons[i].hasLaserSight, equals(i == snailIndex));
+      expect(
+        ws.weapons[i].hasLaserSight,
+        equals(i == snailIndex || ws.weapons[i].mod == Mod.FROG_LASH),
+      );
     }
 
     ws.selectedWeaponIndex = snailIndex;

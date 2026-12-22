@@ -175,6 +175,7 @@ void main() {
     expectWarningContaining("Received offer from peer that has connection");
     expectWarningContaining("Commander data update for missing sprite");
     expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Recieved player sprite not in Gamestate");
     expectWarningContaining("No bound network listener");
     expectWarningContaining("Commander data update for missing sprite");
     expectWarningContaining("didn't find any commanders");
@@ -342,6 +343,7 @@ void main() {
     expectWarningContaining("Received offer from peer that has connection");
     expectWarningContaining("Commander data update for missing sprite");
     expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Recieved player sprite not in Gamestate");
     // NOTE: We intentionally do NOT expect "Commander data update for missing"
     // so this test also verifies that warning is silenced while loading!
 
@@ -426,6 +428,7 @@ void main() {
     expectWarningContaining("Received offer from peer that has connection");
     expectWarningContaining("Commander data update for missing sprite");
     expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Recieved player sprite not in Gamestate");
 
     // Create 3 lobby peers ('a' < 'b' < 'c') in WORLD_SELECT.
     WormWorld worldA = await createTestWorld("a",
@@ -613,8 +616,10 @@ void main() {
     expectWarningContaining("Received offer from peer that has connection");
     expectWarningContaining("Commander data update for missing sprite");
     expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Recieved player sprite not in Gamestate");
     expectWarningContaining("from unpinned peer");
     expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Recieved player sprite not in Gamestate");
 
     // Active game with Commander 'b' and in-game Client 'c'.
     // Joiner has ID 'a' ('a' < 'b' < 'c') to also verify a still-loading peer
@@ -688,6 +693,7 @@ void main() {
     expectWarningContaining("Received offer from peer that has connection");
     expectWarningContaining("Commander data update for missing sprite");
     expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Recieved player sprite not in Gamestate");
 
     // Case 1: Commander 'a' crashes right when joiner 'd' reaches LOADING_ENTERING_GAME.
     WormWorld worldA = await createTestWorld("a");
@@ -855,6 +861,7 @@ void main() {
   test('Non-commander receiving clientEnter forwards actual GameState so joiner learns new commander', () async {
     expectWarningContaining("Duplicate handshake received");
     expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Recieved player sprite not in Gamestate");
     expectWarningContaining("Received offer from peer that has connection");
     WormWorld worldA = await createTestWorld('a');
     WormWorld worldB = await createTestWorld('b');
@@ -905,6 +912,7 @@ void main() {
   test('Non-commander receiving clientConnect forwards actual GameState so joiner redirects to new commander', () async {
     expectWarningContaining("Duplicate handshake received");
     expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Recieved player sprite not in Gamestate");
     expectWarningContaining("Received offer from peer that has connection");
     WormWorld worldA = await createTestWorld('a');
     WormWorld worldB = await createTestWorld('b');
@@ -1203,6 +1211,7 @@ void main() {
   test('Joining client accepts CommanderGameReply despite stale actingCommanderId and keeps handshake on GameState sync', () async {
     expectWarningContaining("Duplicate handshake received");
     expectWarningContaining("Not parsing gamestate from");
+    expectWarningContaining("Recieved player sprite not in Gamestate");
     final WormWorld commander = await createTestWorld("a");
     commander.startAsServer("a");
     frameDraws(commander);
