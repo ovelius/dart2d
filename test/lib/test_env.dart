@@ -58,6 +58,22 @@ class TestLocalStorage extends LocalStorage {
   int get length => _data.length;
 }
 
+@Singleton(as: SessionStorage, scope: 'world')
+class TestSessionStorage extends SessionStorage {
+  final Map<String, String> _data = {};
+  @override
+  String? getItem(String key) => _data[key];
+
+  @override
+  void remove(String key) => _data.remove(key);
+
+  @override
+  void setItem(String key, String value) => _data[key] = value;
+
+  @override
+  Iterable<String> keys() => List<String>.of(_data.keys);
+}
+
 clearEnvironment() {
   testConnections.clear();
   testPeers.clear();

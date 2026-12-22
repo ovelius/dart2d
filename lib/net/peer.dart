@@ -12,6 +12,9 @@ class PeerWrapper {
   final Logger log = new Logger('Peer');
   static const int MAX_AUTO_CONNECTIONS = 4;
   static const int MAX_CONNECTIONS = 10;
+  /// `sessionStorage` key storing this browser tab's most recently assigned
+  /// peer ID so a fast page reload immediately ignores its former self.
+  static const String LAST_PEER_ID_SESSION_KEY = 'lastPeer';
   Network _network;
   ConnectionFactory _connectionFactory;
   ServerChannel serverChannel;
@@ -19,6 +22,7 @@ class PeerWrapper {
   HudMessages _hudMessages;
   ConfigParams _configParams;
   PacketListenerBindings _packetListenerBindings;
+  SessionStorage? _sessionStorage;
   String? id = null;
   bool _connectedToServer = false;
   bool _listeningForNewPeers = false;
@@ -36,7 +40,7 @@ class PeerWrapper {
   // Peers which we have has a connection to, but is now closed.
   Set<String> _closedConnectionPeers = new Set();
 
-  PeerWrapper(this._connectionFactory, this._network, this._hudMessages, this._configParams, this.serverChannel, this._packetListenerBindings, this._gaReporter) {
+  PeerWrapper(this._connectionFactory, this._network, this._hudMessages, this._configParams, this.serverChannel, this._packetListenerBindings, this._gaReporter, [this._sessionStorage]) {
     serverChannel.dataStream().listen((data) => _onServerMessage(data));
     serverChannel.peerAddedStream().listen(_onPeerAdded);
     serverChannel.openAndReadExistingPeers().then((peers) {
@@ -227,6 +231,20 @@ class PeerWrapper {
     this.id = id;
     _connectedToServer = true;
     log.info("Got id ${id}");
+    _rememberAndIgnorePreviousSessionPeerId(id.toString());
+  }
+
+  void _rememberAndIgnorePreviousSessionPeerId(String newId) {
+    final SessionStorage? storage = _sessionStorage;
+    if (storage == null) {
+      return;
+    }
+    final String? prevId = storage.getItem(LAST_PEER_ID_SESSION_KEY);
+    if (prevId != null && prevId.isNotEmpty && prevId != newId) {
+      _unreachablePeerIds.add(prevId);
+      log.info("Ignoring previous session peer id $prevId after reload.");
+    }
+    storage.setItem(LAST_PEER_ID_SESSION_KEY, newId);
   }
   
   /**

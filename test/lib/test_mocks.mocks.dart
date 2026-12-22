@@ -1097,6 +1097,15 @@ class MockNetwork extends _i1.Mock implements _i11.Network {
           as bool);
 
   @override
+  bool matchesActiveGameUuid(_i13.StateUpdate? stateUpdate) =>
+      (super.noSuchMethod(
+            Invocation.method(#matchesActiveGameUuid, [stateUpdate]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   void sendMessage(String? message, [String? dontSendTo]) => super.noSuchMethod(
     Invocation.method(#sendMessage, [message, dontSendTo]),
     returnValueForMissingStub: null,
@@ -1502,6 +1511,13 @@ class MockHudMessages extends _i1.Mock implements _i4.HudMessages {
     Invocation.setter(#messages, _messages),
     returnValueForMissingStub: null,
   );
+
+  @override
+  set userMessageFilter(bool Function(_i13.StateUpdate)? _userMessageFilter) =>
+      super.noSuchMethod(
+        Invocation.setter(#userMessageFilter, _userMessageFilter),
+        returnValueForMissingStub: null,
+      );
 
   @override
   void display(String? message, [double? period = 4.5]) => super.noSuchMethod(

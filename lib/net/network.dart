@@ -71,13 +71,14 @@ class Network {
       ServerChannel serverChannel,
       ConfigParams configParams,
       SpriteIndex spriteIndex,
-      KeyState localKeyState) {
+      KeyState localKeyState,
+      SessionStorage sessionStorage) {
     this._hudMessages = hudMessages;
     this._spriteIndex = spriteIndex;
     this._drawFps = clientFrameCounter;
     this._localKeyState = localKeyState;
     peer = new PeerWrapper(_connectionFactory, this, hudMessages, configParams,
-        serverChannel, _packetListenerBindings, _gaReporter);
+        serverChannel, _packetListenerBindings, _gaReporter, sessionStorage);
     targetGameUuid = configParams.getString(ConfigParam.GAME);
     final String preferredPeer = configParams.getString(ConfigParam.PEER);
     if (preferredPeer.isNotEmpty) {

@@ -32,6 +32,8 @@ abstract class LocalStorage {
   operator []=(String key, String value) => setItem(key, value);
 }
 
+abstract class SessionStorage extends LocalStorage {}
+
 abstract class ByteWorldCanvas implements WorldCanvas {
 }
 

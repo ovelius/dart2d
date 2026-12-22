@@ -265,35 +265,40 @@ class HtmlCanvasFactory implements CanvasFactory {
 
 }
 
-@Injectable(as : LocalStorage)
-class HtmlLocalStorage extends LocalStorage {
-  @override
-  String? getItem(String key) {
-    return window.localStorage.getItem(key);
-  }
+class _HtmlBrowserStorage extends SessionStorage {
+  final Storage _storage;
+  _HtmlBrowserStorage(this._storage);
 
   @override
-  void remove(String key) {
-    window.localStorage.removeItem(key);
-  }
+  String? getItem(String key) => _storage.getItem(key);
 
   @override
-  void setItem(String key, String value) {
-    window.localStorage.setItem(key, value);
-  }
+  void remove(String key) => _storage.removeItem(key);
+
+  @override
+  void setItem(String key, String value) => _storage.setItem(key, value);
 
   @override
   Iterable<String> keys() {
-    final Storage storage = window.localStorage;
     final List<String> result = <String>[];
-    for (int i = 0; i < storage.length; i++) {
-      final String? k = storage.key(i);
+    for (int i = 0; i < _storage.length; i++) {
+      final String? k = _storage.key(i);
       if (k != null) {
         result.add(k);
       }
     }
     return result;
   }
+}
+
+@Injectable(as : LocalStorage)
+class HtmlLocalStorage extends _HtmlBrowserStorage {
+  HtmlLocalStorage() : super(window.localStorage);
+}
+
+@Injectable(as : SessionStorage)
+class HtmlSessionStorage extends _HtmlBrowserStorage {
+  HtmlSessionStorage() : super(window.sessionStorage);
 }
 
 class HtmlCanvasWrapper implements WorldCanvas {

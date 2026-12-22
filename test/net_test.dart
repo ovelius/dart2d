@@ -3938,6 +3938,39 @@ void main() {
       expect(peer.connections.containsKey('latePeer'), isTrue);
     });
 
+    test('ignores previous sessionStorage peerId after simulated page reload',
+        () async {
+      await createTestWorld('oldPeer', completeLoader: false);
+
+      // Simulate tab reload: new peer 'newPeer' starts while 'oldPeer' is still
+      // lingering in signaling active peers, and sessionStorage holds 'oldPeer'.
+      final WormWorld reloaded = await createTestWorld(
+        'newPeer',
+        signalPeerOpen: false,
+        completeLoader: false,
+      );
+      getIt<SessionStorage>()[PeerWrapper.LAST_PEER_ID_SESSION_KEY] = 'oldPeer';
+      await signalOpen(reloaded, <String>['oldPeer']);
+      final PeerWrapper reloadedPeer = reloaded.network().peer;
+      expect(reloadedPeer.connections.containsKey('oldPeer'), isFalse);
+      expect(reloadedPeer.noMoreConnectionsAvailable(), isTrue);
+
+      // Also ignored if 'oldPeer' arrives later via peerAddedStream, while a
+      // genuine other peer still connects normally.
+      final TestServerChannel channel =
+          reloadedPeer.serverChannel as TestServerChannel;
+      channel.simulatePeerAdded('oldPeer');
+      await Future<void>.delayed(Duration.zero);
+      expect(reloadedPeer.connections.containsKey('oldPeer'), isFalse);
+
+      final WormWorld realWorld = await createTestWorld('realPeer',
+          signalPeerOpen: false, completeLoader: false);
+      await signalOpen(realWorld, <String>[]);
+      channel.simulatePeerAdded('realPeer');
+      await Future<void>.delayed(Duration.zero);
+      expect(reloadedPeer.connections.containsKey('realPeer'), isTrue);
+    });
+
     test('In-game client ignores cross-game GameStates from both commanders and non-commanders and closes stray links',
         () async {
       final WormWorld hostA = await createTestWorld('a');
