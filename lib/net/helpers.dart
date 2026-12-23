@@ -340,38 +340,6 @@ class ConnectionFrameHandler {
   int currentFrameRate() => _currentFrameRate;
 }
 
-class LeakyBucket {
-  final int _fillRatePerMillis;
-  late int _tokenBuffer;
-
-  late DateTime _lastCall;
-
-  LeakyBucket(this._fillRatePerMillis, [int? startBuffer = null]) {
-    _tokenBuffer = _fillRatePerMillis;
-    if (startBuffer != null) {
-      _tokenBuffer = startBuffer;
-    }
-    _lastCall = new DateTime.now();
-  }
-
-  bool removeTokens(int tokens) {
-    DateTime now = new DateTime.now();
-    int durationMillis =
-    (now.millisecondsSinceEpoch - _lastCall.millisecondsSinceEpoch);
-    _lastCall = now;
-
-    _tokenBuffer += (_fillRatePerMillis  * durationMillis).toInt();
-    // Max out to one second of buffer.
-    _tokenBuffer = min(_fillRatePerMillis * 1000, _tokenBuffer);
-
-    if (_tokenBuffer < tokens) {
-      return false;
-    }
-    _tokenBuffer -= tokens;
-    return true;
-  }
-}
-
 void _incrementStatCount(List<StatCountProto> entries, int key,
     [int delta = 1]) {
   for (final StatCountProto entry in entries) {

@@ -5,8 +5,6 @@ enum ConfigParam {
   MAX_FRAGS,
   EXPLICIT_PEERS,
   BOT_ENABLED,
-  INGRESS_BANDWIDTH,
-  EGRESS_BANDWIDTH,
   DISABLE_CACHE,
   MAX_NETWORK_FRAMERATE,
   BLOOD,
@@ -24,10 +22,6 @@ class ConfigParams {
     ConfigParam.MAX_FRAGS: "maxFrags",
     ConfigParam.EXPLICIT_PEERS: "connectTo",
     ConfigParam.BOT_ENABLED: "bot",
-    // Ingress bandwidth in kB/s.
-    ConfigParam.INGRESS_BANDWIDTH: "ingress",
-    // Egress bandwidth in kB/s.
-    ConfigParam.EGRESS_BANDWIDTH: "egress",
     // Disabled explicit image caching.
     ConfigParam.DISABLE_CACHE: "nocache",
     ConfigParam.BLOOD: "blood",
@@ -50,8 +44,6 @@ class ConfigParams {
     ConfigParam.MAX_FRAGS: 10,
     ConfigParam.EXPLICIT_PEERS: [],
     ConfigParam.BOT_ENABLED: "",
-    ConfigParam.INGRESS_BANDWIDTH: -1,
-    ConfigParam.EGRESS_BANDWIDTH: -1,
     ConfigParam.DISABLE_CACHE: false,
     ConfigParam.BLOOD: -1,
     ConfigParam.MAX_NETWORK_FRAMERATE: -1,

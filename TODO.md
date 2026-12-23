@@ -20,7 +20,6 @@ Severity levels:
 ## Networking, Game Flows & Scalability
 
 ### High
-- **Inverted `LeakyBucket` bandwidth limiter (and 1000x rate error)** (`lib/net/helpers.dart:355-370`, `lib/net/connection.dart:403,766`): `removeTokens(tokens)` returns `true` when tokens *were* available and removed, yet both ingress and egress checks drop packets when `removeTokens(...) == true`. Also `_fillRatePerMillis` is actually bytes/s (`connection.dart:187`), so multiplying by `durationMillis` and capping at `_fillRatePerMillis * 1000` inflates rate/buffer by 1000x.
 - **`fullFramesOverNetwork` decremented per recipient on broadcast** (`lib/net/network.dart:1409-1411`, `lib/net/state_updates.dart:57-64`): `stateBundle` calls `toSpriteUpdate(sprite, keyFrame)` once per recipient with default `consumeFullFrame: true`. With N peers it decrements N times per tick, starving later peers of full-frame spawn data until the next keyframe.
 - **Conflicting tie-breaker polarity between map selection and commander election** (`lib/worlds/lobby_navigator.dart:587,604,2189,2196,2206,2211` vs `lib/net/helpers.dart:13-14`, `lib/net/game_state_update_handler.dart:190,261`): `LobbyNavigator` picks the **highest** lexicographical peer ID, while `commanderIdOutranks` picks the **lowest**. Simultaneous map selections that spill past the 1s window or involve a 3rd peer can converge to opposite winners.
 
@@ -64,7 +63,6 @@ Severity levels:
 - **`_playWebAudioBuffer` calls `unlockAudio()` on every play** (`lib/res/sounds.dart:229,164-174`): While `AudioContext` is suspended, every sound calls `ctx.resume()` and allocates/starts a silent 1-sample `AudioBuffer` + `AudioBufferSourceNode`.
 
 ### Medium
-- **Asymmetric left vs right acceleration in `_applyVel`** (`lib/sprites/worm_player.dart:1363-1388`): Left checks `velocity.x > -walkAccel` (100.0) instead of `-maxWalk * left` (150.0), capping left acceleration at 100 while right accelerates to 150.
 - **Top out-of-bounds check off by a full sprite height** (`lib/worlds/worm_world.dart:450`): Uses `sprite.position.y - sprite.size.y < 0` instead of `sprite.position.y < 0`.
 - **Death camera zoom-in hardcoded to 4.95s vs 6.0s respawn** (`lib/worlds/worm_world.dart:1547-1574`): `LocalPlayerSprite.RESPAWN_TIME` is `6.0` (`worm_player.dart:38`), so the camera finishes zooming in ~1.05s early.
 - **`checkSpriteCollisions` continues after `sprite.remove = true`** (`lib/worlds/worm_world.dart:403-457`): Removed sprites still collide with remaining grid neighbors and run terrain/bounds checks.

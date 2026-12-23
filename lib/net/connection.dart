@@ -55,8 +55,6 @@ class ConnectionWrapper {
   Network _network;
   ConfigParams _configParams;
   HudMessages _hudMessages;
-  LeakyBucket? _ingressLimit = null;
-  LeakyBucket? _egressLimit = null;
   PacketListenerBindings _packetListenerBindings;
   final String id;
   RTCDataChannel? _dataChannel;
@@ -180,17 +178,6 @@ class ConnectionWrapper {
     _lastDataReceiveTime = _clock.now();
     _connectionStats = new ConnectionStats(this._clock);
     _reliableHelper = new ReliableHelper(_packetListenerBindings, this._clock);
-    // Start the connection timer.
-    if (_configParams.getInt(ConfigParam.INGRESS_BANDWIDTH) > 0) {
-      _ingressLimit = new LeakyBucket(
-          _configParams.getInt(ConfigParam.INGRESS_BANDWIDTH));
-      log.info("Limit ingress bandwidth to ${_configParams.getInt(ConfigParam.INGRESS_BANDWIDTH)  / 1000 } ~kB/s");
-    }
-    if (_configParams.getInt(ConfigParam.EGRESS_BANDWIDTH) > 0) {
-      _egressLimit = new LeakyBucket(
-          _configParams.getInt(ConfigParam.EGRESS_BANDWIDTH));
-      log.info("Limit egress bandwidth to ${_configParams.getInt(ConfigParam.EGRESS_BANDWIDTH)  / 1000 } ~kB/s");
-    }
     log.fine("Created connection to $id");
     _negotiator = Negotiator(this._network.getPeer().id!, this.id);
   }
@@ -398,10 +385,6 @@ class ConnectionWrapper {
 
   void receiveData(rawData) {
     if (closed) {
-      return;
-    }
-    if (_ingressLimit?.removeTokens(rawData.length) == true) {
-      log.fine("Dropping due to ingress bandwidth limitation");
       return;
     }
     DateTime now = _clock.now();
@@ -766,10 +749,6 @@ class ConnectionWrapper {
     _maybeCollectRtcStats(data);
     Uint8List dataBytes = data.writeToBuffer();
 
-    if (_egressLimit?.removeTokens(dataBytes.length) == true) {
-      log.fine("Dropping due to egress bandwith limitation");
-      return;
-    }
     _connectionStats.txBytes += dataBytes.length;
 
     try {
