@@ -22,6 +22,7 @@ class MobileControls {
   static const int EMOJI_SEND_BUTTON = 7;
   static const int EMOJI_PICKER_BUTTON = 8;
   static const int LEAVE_BUTTON = 9;
+  static const int ADD_PLAYERS_BUTTON = 10;
 
   final Logger log = new Logger('MobileControls');
   static const int BUTTON_SIZE = 50;
@@ -61,6 +62,7 @@ class MobileControls {
   void Function(String emoji)? onSendEmoji;
   void Function(String text)? onSendChat;
   void Function()? onLeaveGame;
+  void Function()? onAddPlayers;
   bool Function()? isWeaponSelectorOpen;
   HTMLDivElement? _chatBarOverlay;
   HTMLInputElement? _chatInput;
@@ -335,12 +337,13 @@ class MobileControls {
     final Point<int> weaponPos = Point<int>(leftColX, bottomRowY);
     final Point<int> firePos = Point<int>(rightColX, bottomRowY);
 
-    // Top-center sound mute/unmute & scoreboard pills (non-overlapping pair).
+    // Top-center trio: [SOUND]  [SCORE]  [ADD PLAYERS], with SCORE centered horizontally.
     final int soundY = (edgeMargin + _soundButtonRadius)
         .clamp(_soundButtonRadius + 6, height ~/ 2);
-    final int pairOffset = _soundButtonRadius + 10;
-    final Point<int> soundPos = Point<int>(width ~/ 2 - pairOffset, soundY);
-    final Point<int> scorePos = Point<int>(width ~/ 2 + pairOffset, soundY);
+    final int trioStep = _soundButtonRadius * 2 + 12;
+    final Point<int> scorePos = Point<int>(width ~/ 2, soundY);
+    final Point<int> soundPos = Point<int>(width ~/ 2 - trioStep, soundY);
+    final Point<int> addPlayersPos = Point<int>(width ~/ 2 + trioStep, soundY);
 
     // Center-left debug (F2) toggle button (compact so it stays clear of the left-thumb zone).
     final int debugRadius = (_soundButtonRadius * 0.70).round().clamp(14, 18);
@@ -374,6 +377,7 @@ class MobileControls {
       emojiSendPos,
       emojiPickerPos,
       leavePos,
+      addPlayersPos,
     ];
     _buttonRadii = <int>[
       _buttonRadius,
@@ -385,6 +389,7 @@ class MobileControls {
       debugRadius,
       emojiRadius,
       emojiRadius,
+      _soundButtonRadius,
       _soundButtonRadius,
     ];
   }
@@ -500,6 +505,10 @@ class MobileControls {
       onLeaveGame?.call();
       return true;
     }
+    if (_isButtonHit(ADD_PLAYERS_BUTTON, x, y)) {
+      onAddPlayers?.call();
+      return true;
+    }
     return false;
   }
 
@@ -544,6 +553,7 @@ class MobileControls {
       _drawLeaveButton();
       _drawSoundButton();
       _drawScoreButton();
+      _drawAddPlayersButton();
       _drawEmojiButtons();
       if (_emojiWheelOpen) {
         _drawEmojiWheel();
@@ -580,6 +590,7 @@ class MobileControls {
     _drawLeaveButton();
     _drawSoundButton();
     _drawScoreButton();
+    _drawAddPlayersButton();
     if (_configParams.getBool(ConfigParam.SANDBOX)) {
       _drawDebugButton();
     }
@@ -743,6 +754,51 @@ class MobileControls {
     _canvas.textBaseline = "middle";
     _canvas.fillStyle = (pressed ? "#ffe97a" : "#ffffff").toJS;
     _canvas.fillText("🏆", btn.x, btn.y + 1);
+    _canvas.restore();
+  }
+
+  void _drawAddPlayersButton() {
+    final Point<int> btn = _buttons[ADD_PLAYERS_BUTTON];
+    final double r = _buttonRadii[ADD_PLAYERS_BUTTON].toDouble();
+
+    _canvas.save();
+    _canvas.fillStyle = "rgba(18, 26, 40, 0.56)".toJS;
+    _canvas.beginPath();
+    _canvas.arc(btn.x, btn.y, r, 0, pi * 2);
+    _canvas.fill();
+    _canvas.strokeStyle = "rgba(255, 255, 255, 0.45)".toJS;
+    _canvas.lineWidth = 1.8;
+    _canvas.stroke();
+
+    // Person silhouette + plus sign.
+    final double cx = btn.x.toDouble();
+    final double cy = btn.y.toDouble();
+    final double s = r * 0.42;
+    _canvas.fillStyle = "#ffffff".toJS;
+    _canvas.strokeStyle = "#ffffff".toJS;
+    _canvas.lineWidth = max(1.8, r * 0.095);
+    _canvas.lineCap = "round";
+
+    // Head.
+    _canvas.beginPath();
+    _canvas.arc(cx - s * 0.25, cy - s * 0.42, s * 0.36, 0, pi * 2);
+    _canvas.fill();
+
+    // Shoulders arc.
+    _canvas.beginPath();
+    _canvas.arc(cx - s * 0.25, cy + s * 0.78, s * 0.68, pi * 1.15, pi * 1.85);
+    _canvas.stroke();
+
+    // Plus sign on the right.
+    final double px = cx + s * 0.68;
+    final double py = cy - s * 0.05;
+    final double arm = s * 0.36;
+    _canvas.beginPath();
+    _canvas.moveTo(px - arm, py);
+    _canvas.lineTo(px + arm, py);
+    _canvas.moveTo(px, py - arm);
+    _canvas.lineTo(px, py + arm);
+    _canvas.stroke();
     _canvas.restore();
   }
 
@@ -1045,6 +1101,8 @@ class MobileControls {
         }
       } else if (hitButton == LEAVE_BUTTON) {
         onLeaveGame?.call();
+      } else if (hitButton == ADD_PLAYERS_BUTTON) {
+        onAddPlayers?.call();
       }
     } else {
       _touchIdToButtonDown[id] = NO_BUTTON_TOUCH;

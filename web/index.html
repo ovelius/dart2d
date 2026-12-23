@@ -264,6 +264,79 @@
       border: 1px solid #ff8a75;
       background: #c93b2b;
     }
+
+    #add-players-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(8, 10, 18, 0.82);
+      backdrop-filter: blur(4px);
+      font-family: 'Trebuchet MS', Arial, sans-serif;
+      pointer-events: auto;
+    }
+
+    #add-players-card {
+      width: min(380px, 92vw);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: rgba(16, 20, 30, 0.96);
+      border: 2px solid #ffd859;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+      color: #fff;
+      text-align: center;
+    }
+
+    #add-players-title {
+      font-size: 20px;
+      font-weight: bold;
+      color: #ffd859;
+    }
+
+    #add-players-url {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    #add-players-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    #add-players-close,
+    #add-players-share {
+      flex: 1;
+      padding: 10px 16px;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #add-players-close {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.10);
+    }
+
+    #add-players-share {
+      border: 1px solid #88e6ff;
+      background: #1f7fa6;
+    }
   </style>
   <script defer src="https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/11.6.0/firebase-auth-compat.js"></script>
@@ -363,6 +436,16 @@
         <div id="leave-game-actions">
           <button id="leave-game-cancel" type="button">Cancel</button>
           <button id="leave-game-confirm" type="button">Leave</button>
+        </div>
+      </div>
+    </div>
+    <div id="add-players-modal" style="display:none;">
+      <div id="add-players-card">
+        <div id="add-players-title">Add players</div>
+        <input id="add-players-url" type="text" readonly aria-label="Game invite URL" />
+        <div id="add-players-actions">
+          <button id="add-players-close" type="button">Close</button>
+          <button id="add-players-share" type="button">Share</button>
         </div>
       </div>
     </div>

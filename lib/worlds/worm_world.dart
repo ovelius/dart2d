@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:clock/clock.dart';
 import 'package:dart2d/net/connection.dart';
@@ -146,6 +148,7 @@ class WormWorld extends World {
     this.mobileControls.onSendEmoji = sendReactionEmoji;
     this.mobileControls.onSendChat = sendChatMessage;
     this.mobileControls.onLeaveGame = showLeaveGameModal;
+    this.mobileControls.onAddPlayers = showAddPlayersModal;
     this.mobileControls.isWeaponSelectorOpen = () =>
         (playerSprite?.weaponState?.changeTime ?? 0.0) > 0.0 &&
         (playerSprite?.drawWeaponHelpers() ?? false);
@@ -797,6 +800,94 @@ class WormWorld extends World {
   void showLeaveGameModal() {
     _ensureLeaveGameModalBound();
     _leaveModalOverlay?.style.display = 'flex';
+  }
+
+  HTMLDivElement? _addPlayersModalOverlay;
+  HTMLInputElement? _addPlayersUrlInput;
+  HTMLButtonElement? _addPlayersShareButton;
+  bool _addPlayersModalBound = false;
+
+  /// Builds a shareable URL targeting the current match's `gameUuid` (if set).
+  String buildGameInviteUrl() {
+    final Uri base = Uri.parse(window.location.href);
+    final String gameUuid = _network.gameState.gameStateProto.gameUuid;
+    final Map<String, String> params =
+        Map<String, String>.from(base.queryParameters);
+    if (gameUuid.isNotEmpty) {
+      params['game'] = gameUuid;
+    }
+    return base
+        .replace(queryParameters: params.isEmpty ? null : params)
+        .toString();
+  }
+
+  void _ensureAddPlayersModalBound() {
+    if (_addPlayersModalBound) {
+      return;
+    }
+    _addPlayersModalBound = true;
+    final Element? overlay = document.querySelector('#add-players-modal');
+    final Element? urlInput = document.querySelector('#add-players-url');
+    final Element? closeBtn = document.querySelector('#add-players-close');
+    final Element? shareBtn = document.querySelector('#add-players-share');
+    if (overlay is! HTMLDivElement ||
+        urlInput is! HTMLInputElement ||
+        closeBtn is! HTMLButtonElement ||
+        shareBtn is! HTMLButtonElement) {
+      return;
+    }
+    _addPlayersModalOverlay = overlay;
+    _addPlayersUrlInput = urlInput;
+    _addPlayersShareButton = shareBtn;
+    closeBtn.onClick.listen((_) => _closeAddPlayersModal());
+    urlInput.onClick.listen((_) => urlInput.select());
+    shareBtn.onClick.listen((_) => _shareGameInviteUrl());
+    overlay.onClick.listen((MouseEvent ev) {
+      if (ev.target == overlay) {
+        _closeAddPlayersModal();
+      }
+    });
+    window.addEventListener(
+      'keydown',
+      ((KeyboardEvent ev) {
+        if (ev.key == 'Escape' &&
+            _addPlayersModalOverlay?.style.display == 'flex') {
+          _closeAddPlayersModal();
+        }
+      }).toJS,
+    );
+  }
+
+  void _shareGameInviteUrl() {
+    final String url = _addPlayersUrlInput?.value ?? buildGameInviteUrl();
+    final JSObject nav = window.navigator as JSObject;
+    if (nav.hasProperty('share'.toJS).toDart) {
+      window.navigator
+          .share(ShareData(title: 'Join my dart2d game!', url: url));
+      return;
+    }
+    window.navigator.clipboard.writeText(url);
+    final HTMLButtonElement? shareBtn = _addPlayersShareButton;
+    if (shareBtn != null) {
+      shareBtn.textContent = 'Copied!';
+      Timer(const Duration(milliseconds: 1500), () {
+        if (_addPlayersShareButton?.textContent == 'Copied!') {
+          _addPlayersShareButton?.textContent = 'Share';
+        }
+      });
+    }
+  }
+
+  void _closeAddPlayersModal() {
+    _addPlayersModalOverlay?.style.display = 'none';
+  }
+
+  /// Shows the "Add players" modal defined in index.html with the game invite URL.
+  void showAddPlayersModal() {
+    _ensureAddPlayersModalBound();
+    _addPlayersUrlInput?.value = buildGameInviteUrl();
+    _addPlayersShareButton?.textContent = 'Share';
+    _addPlayersModalOverlay?.style.display = 'flex';
   }
 
   /// Tears down match state and returns to player select when the user taps

@@ -1356,7 +1356,7 @@ class LocalPlayerSprite extends MovingSprite {
   }
 
   void _applyVel(double? right, double? left) {
-    final double speedMult = hasWingsBoost ? 2.0 : 1.0;
+    final double speedMult = hasWingsBoost ? 1.7 : 1.0;
     final double walkAccel = WALK_ACCELERATION_SPEED * speedMult;
     final double maxWalk = MAX_WALK_SPEED * speedMult;
     if (left != null) {

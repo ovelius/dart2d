@@ -146,12 +146,13 @@ class ConnectionWrapper {
     setIceRestartVisualStep(0);
   }
 
-  /// Bumps receive timestamps when signaling messages arrive for this
-  /// connection so active ICE-restart negotiation does not hit receive timeouts.
+  /// Bumps receive and open-attempt timestamps when signaling messages arrive
+  /// or are sent so active negotiation does not hit open or receive timeouts.
   void markSignalingActivity() {
     final DateTime now = _clock.now();
     _lastDataReceiveTime = now;
     _connectionStats.lastReceiveTime = now;
+    _connectionStats.gotSignalingMessage();
   }
 
   // Keeping track of remote side frames, latest frame we've seen.

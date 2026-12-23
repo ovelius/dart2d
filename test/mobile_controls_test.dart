@@ -130,10 +130,14 @@ void main() {
             controls.buttonLocation(MobileControls.SOUND_BUTTON);
         final Point<int> scorePos =
             controls.buttonLocation(MobileControls.SCORE_BUTTON);
+        final Point<int> addPlayersPos =
+            controls.buttonLocation(MobileControls.ADD_PLAYERS_BUTTON);
         expect(soundPos.x, lessThan(res.x ~/ 2));
-        expect(scorePos.x, greaterThan(res.x ~/ 2));
+        expect(scorePos.x, equals(res.x ~/ 2));
+        expect(addPlayersPos.x, greaterThan(res.x ~/ 2));
         expect(soundPos.y, lessThan(res.y * 0.25));
         expect(scorePos.y, lessThan(res.y * 0.25));
+        expect(addPlayersPos.y, lessThan(res.y * 0.25));
 
         // 4. Mid left-thumb movement & aiming area must remain button-free
         //    (above the bottom-left emoji pair).
@@ -598,6 +602,21 @@ void main() {
       controlsB.touchDown(12, leavePos.x, leavePos.y);
       controlsB.touchUp(12);
       expect(leaveModalCalls, equals(2));
+
+      int addPlayersModalCalls = 0;
+      controlsB.onAddPlayers = () => addPlayersModalCalls++;
+      final Point<int> addPlayersPos =
+          controlsB.buttonLocation(MobileControls.ADD_PLAYERS_BUTTON);
+      expect(controlsB.handleSoundButtonClick(addPlayersPos.x, addPlayersPos.y),
+          isTrue);
+      expect(addPlayersModalCalls, equals(1));
+      controlsB.touchDown(13, addPlayersPos.x, addPlayersPos.y);
+      controlsB.touchUp(13);
+      expect(addPlayersModalCalls, equals(2));
+      expect(
+        worldB.buildGameInviteUrl(),
+        contains('game=${worldB.network().getGameState().gameStateProto.gameUuid}'),
+      );
 
       worldB.leaveGameToPlayerSelect();
       for (int i = 0; i < 4; i++) {

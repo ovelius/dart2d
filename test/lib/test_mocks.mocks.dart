@@ -2915,6 +2915,27 @@ class MockWormWorld extends _i1.Mock implements _i6.WormWorld {
   );
 
   @override
+  String buildGameInviteUrl() =>
+      (super.noSuchMethod(
+            Invocation.method(#buildGameInviteUrl, []),
+            returnValue: _i17.dummyValue<String>(
+              this,
+              Invocation.method(#buildGameInviteUrl, []),
+            ),
+            returnValueForMissingStub: _i17.dummyValue<String>(
+              this,
+              Invocation.method(#buildGameInviteUrl, []),
+            ),
+          )
+          as String);
+
+  @override
+  void showAddPlayersModal() => super.noSuchMethod(
+    Invocation.method(#showAddPlayersModal, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void continueFromWinScreen() => super.noSuchMethod(
     Invocation.method(#continueFromWinScreen, []),
     returnValueForMissingStub: null,

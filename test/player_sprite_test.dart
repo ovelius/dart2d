@@ -603,7 +603,7 @@ void main() {
     expect(commanderSprite.hasWingsBoost, isTrue);
     expect(commanderSprite.wingsSec, closeTo(60.0, 1e-6));
 
-    // Walk speed caps at 2x MAX_WALK_SPEED while Wings are active.
+    // Walk speed caps at 1.7x MAX_WALK_SPEED while Wings are active.
     commanderSprite.getKeyState().world = mockCommanderWormWorld;
     commanderSprite.velocity = Vec2(0.0, 0.0);
     commanderSprite.getKeyState().onKeyDown(KeyCodeDart.D);
@@ -611,7 +611,7 @@ void main() {
       commanderSprite.frame(0.05, 1);
     }
     expect(commanderSprite.velocity.x,
-        closeTo(LocalPlayerSprite.MAX_WALK_SPEED * 2.0, 1.0));
+        closeTo(LocalPlayerSprite.MAX_WALK_SPEED * 1.7, 1.0));
     commanderSprite.getKeyState().onKeyUp(KeyCodeDart.D);
 
     // Jump velocity scales by sqrt(2) for 2x jump height.
