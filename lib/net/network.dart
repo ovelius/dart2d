@@ -1631,6 +1631,19 @@ class Network {
   bool safeIsLobbyMember(String peerId) =>
       _withLobbyNavigator(false, (nav) => nav.lobbyMemberIds.contains(peerId));
 
+  final List<void Function(String peerId)> _peerDisconnectListeners = [];
+
+  /// Registers a callback invoked whenever a peer connection is removed.
+  void addPeerDisconnectListener(void Function(String peerId) listener) {
+    _peerDisconnectListeners.add(listener);
+  }
+
+  void notifyPeerDisconnected(String peerId) {
+    for (final void Function(String peerId) listener in _peerDisconnectListeners) {
+      listener(peerId);
+    }
+  }
+
   bool safeIsLobbyRelayAvailable(String commanderConnectionId, String dstPeerId) =>
       _withLobbyNavigator(
           false,

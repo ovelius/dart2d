@@ -533,6 +533,43 @@ void main() {
           anyOf(equals(connection1.id), equals(connection2.id)));
       expect(connection1.sendCount + connection2.sendCount, equals(1));
     });
+
+    test('evictByteWorldCacheForPeer clears cached byteworld entry', () {
+      when(byteWorld.asDataUrl()).thenReturn(BYTE_WORLD_IMAGE_DATA);
+      helper.replyWithImageData(
+          ResourceRequest()
+            ..resourceIndex = ImageIndex.WORLD_IMAGE_INDEX
+            ..startByte = 0
+            ..endByte = 5,
+          connection1);
+      expect(helper.getByteWorldCache().containsKey(connection1.id), isTrue);
+
+      helper.evictByteWorldCacheForPeer(connection1.id);
+      expect(helper.getByteWorldCache().containsKey(connection1.id), isFalse);
+    });
+
+    test('Retry timer enforces MIN_IMAGE_RETRY_DURATION_MILLIS floor at 0ms RTT', () {
+      int requestedIndex = 6;
+      when(imageIndex.imageIsLoading(requestedIndex)).thenReturn(false);
+      when(imageIndex.orderedImageIds()).thenReturn([requestedIndex]);
+      connection1.testExpectedLatency = Duration.zero;
+      Map<String, ConnectionWrapper> connections = {
+        connection1.id: connection1,
+      };
+
+      // Initial request sets retry timer to at least 100ms, not 0ms.
+      helper.requestNetworkData(connections, 0.01);
+      expect(connection1.sendCount, equals(1));
+
+      // Before 100ms elapses, no retry storm occurs.
+      helper.requestNetworkData(connections, 0.01);
+      helper.requestNetworkData(connections, 0.05);
+      expect(connection1.sendCount, equals(1));
+
+      // Once 100ms has elapsed, a single retry fires.
+      helper.requestNetworkData(connections, 0.05);
+      expect(connection1.sendCount, equals(2));
+    });
   });
 
 }

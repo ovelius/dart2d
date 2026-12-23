@@ -4256,5 +4256,52 @@ void main() {
         isFalse,
       );
     });
+
+    test('removeClosedConnection notifies peer disconnect listeners', () async {
+      final WormWorld hostWorld = await createTestWorld('dcHost');
+      await createTestWorld('dcPeer');
+      final List<String> disconnected = <String>[];
+      hostWorld.network().addPeerDisconnectListener(disconnected.add);
+
+      final PeerWrapper host = hostWorld.network().peer;
+      host.connectTo('dcPeer');
+      host.removeClosedConnection('dcPeer');
+
+      expect(disconnected, equals(<String>['dcPeer']));
+    });
+
+    test('_sendNegotiatorPayload serializes passed proto on signaling path',
+        () async {
+      final WormWorld senderWorld = await createTestWorld('sigSender');
+      await createTestWorld('sigReceiver');
+      final PeerWrapper sender = senderWorld.network().peer;
+      final ConnectionWrapper conn = sender.connectTo('sigReceiver');
+      final TestServerChannel senderChannel =
+          sender.serverChannel as TestServerChannel;
+      senderChannel.sentData.clear();
+
+      final WebRtcDanceProto explicitProto = WebRtcDanceProto()
+        ..sdp = 'explicit-restart-sdp'
+        ..sdpType = 'offer'
+        ..candidates.add('explicit-candidate');
+      sender.sendNegotiatorPayloadForTest(
+        conn.negotiator,
+        explicitProto,
+        WebRtcNegotiationProto_Type.ICE_RESTART_OFFER,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final List<Map<String, String>> restartMsgs = senderChannel.sentData
+          .where((Map<String, String> d) =>
+              d['dst'] == 'sigReceiver' &&
+              d['type'] ==
+                  WebRtcNegotiationProto_Type.ICE_RESTART_OFFER.value.toString())
+          .toList();
+      expect(restartMsgs, hasLength(1));
+      final WebRtcDanceProto decoded =
+          WebRtcDanceProto.fromBuffer(base64Decode(restartMsgs.single['payload']!));
+      expect(decoded.sdp, equals('explicit-restart-sdp'));
+      expect(decoded.candidates, equals(<String>['explicit-candidate']));
+    });
   });
 }

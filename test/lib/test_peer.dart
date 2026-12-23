@@ -19,6 +19,7 @@ class TestServerChannel extends ServerChannel {
   Completer<List<String>> _existingPeers = Completer();
   bool listeningForNewPeers = false;
   final Map<String, PeerGameInfo> peerGameInfoMap = {};
+  final List<Map<String, String>> sentData = [];
   PeerGameInfo? lastPublishedGameInfo;
   int gameInfoUpdateCount = 0;
 
@@ -52,6 +53,7 @@ class TestServerChannel extends ServerChannel {
       "type": type,
       "payload": payload,
     };
+    sentData.add(data);
     otherChannel._streamController.add(data);
   }
 

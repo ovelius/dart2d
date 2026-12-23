@@ -22,9 +22,6 @@ Severity levels:
 ### Medium
 - **O(S*N^2) forwarding & per-sprite packetization in `parseBundle`** (`lib/net/network.dart:1362-1380`): Calls `safeActiveConnections()` inside the per-sprite loop and wraps each single sprite in its own `GameStateUpdates` envelope + `writeToBuffer()` per recipient instead of batching.
 - **#30: O(S*N) per-tick sprite serialization in `stateBundle`** (`lib/net/network.dart:1406-1459`): Re-serializes every `LOCAL` sprite and `gameStateProto` separately per recipient each tick (~8.4% CPU in `trace7`). Cache and serialize the shared base once per `(tickConnections pass, keyFrame)`.
-- **`_sendNegotiatorPayload` ignores its `proto` parameter on signaling-server path** (`lib/net/peer.dart:125,190-193`): Calls `negotiator.buildProto()` instead of serializing the passed `proto`, risking stale SDP/candidates or unset-SDP errors during ICE restarts.
-- **`ChunkHelper` retry storm at 0ms RTT** (`lib/net/chunk_helper.dart:465-468`): `min(IMAGE_RETRY_DURATION_MILLIS, connectionLatency.inMilliseconds * 2)` sets `_retryTimer[index] = 0.0` at 0ms RTT (localhost / early sample), retrying every single frame.
-- **`ChunkHelper` O(L^2) string concatenation & leaked byteworld cache** (`lib/net/chunk_helper.dart:210-211,55,79-82,156`): Uses `_imageBuffer[index]! + data` instead of `StringBuffer`/`BytesBuilder`, and `_byteWorldDataUrlCache` is only evicted on `clientEnter` (leaks for peers disconnecting before entering).
 - **`LobbyNavigator` leaks `window` `popstate` listener & assumes non-null `playerName`** (`lib/worlds/lobby_navigator.dart:254-255,1168`): `addEventListener('popstate', ...)` has no removal, and `_localStorage['playerName']` (nullable) is assigned to non-nullable protobuf `String name`.
 - **`PeerWrapper.sendDataWithKeyFramesToAll` assertion/null-deref on missing `onlySendTo`** (`lib/net/peer.dart:493-496`): `assert(connection != null)` crashes if `onlySendTo` disconnects between lookup and send.
 - **Unclosed `RTCPeerConnection` leak on partial-join commander loss** (`lib/net/network.dart:1622-1629`): `handleCommanderLostWhileJoining` removes unopened entries from `peer.connections` without closing `rtcConnection`.
@@ -49,7 +46,6 @@ Severity levels:
 
 ### High
 - **Unmatched `_canvas.restore()` every frame** (`lib/worlds/worm_world.dart:1176`): Previous `save`/`restore` pairs are already balanced, so `:1176` pops an extra canvas state frame every tick.
-- **Active sprite sound ID mismatch on removal** (`lib/worlds/worm_world.dart:2177` vs `:1731`): `removeSprite` calls `_sounds.stopPlayId(networkId.toString())`, while `playSoundAtSprite` uses `'sprite:${sprite.networkId}'`. Looping sprite sounds are never stopped on sprite removal.
 - **`Mod` dropped from network explosions** (`lib/worlds/worm_world.dart:1870-1874,2093-2112,1941`): `ByteWorldDestruction` omits `mod`, so `clearFromNetworkUpdate` always uses `Mod.UNKNOWN` (losing `Mod.BANANA` audio and `Mod.HYPER` `fullExplosion`). `explosionAtSprite` also omits `mod: mod` when calling `_spawnExplosionVisuals`.
 - **`bedrockStep()` forces per-column GPU->CPU `getImageData` flushes & duplicate RGB check** (`lib/worlds/byteworld.dart:195-206,223-275`): Legacy non-procedural maps read back and put back one column at a time even though `_terrainRgba` was already read in `setWorldImage`.
 - **Mojibake string in SUPERBINGO callout** (`lib/sprites/worm_player.dart:913`): `"âš¡ SUPERBINGO! âš¡"` instead of `"⚡ SUPERBINGO! ⚡"`.

@@ -1726,10 +1726,13 @@ class WormWorld extends World {
     _sounds.playSound(sound, volume:volume, multiPlay:multiPlay, playId:playId);
   }
 
+  /// Returns the sound play ID associated with a networked sprite.
+  static String spriteSoundPlayId(int networkId) => 'sprite:$networkId';
+
   void playSoundAtSprite(Sprite sprite, Sound sound, {multiPlay = false, playSpriteId = false}) {
     final String? playId = playSpriteId
         ? (sprite.networkId != null
-            ? 'sprite:${sprite.networkId}'
+            ? spriteSoundPlayId(sprite.networkId!)
             : 'identity:${identityHashCode(sprite)}')
         : null;
     playSoundAtPosition(
@@ -2175,7 +2178,7 @@ class WormWorld extends World {
       return;
     }
     // Remove any associated sound.
-    _sounds.stopPlayId(networkId.toString());
+    _sounds.stopPlayId(spriteSoundPlayId(networkId));
     spriteIndex.removeSprite(networkId);
   }
 

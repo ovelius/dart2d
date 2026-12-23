@@ -20,6 +20,7 @@ class ChunkHelper {
   // To fit nice inside your typical MTU.
   static const int MIN_CHUNK_SIZE = 1300;
   static const int IMAGE_RETRY_DURATION_MILLIS = 1500;
+  static const int MIN_IMAGE_RETRY_DURATION_MILLIS = 100;
   static const int MAX_CONSECUTIVE_TIMEOUTS_BEFORE_PEER_SWITCH = 3;
 
   ImageIndex _imageIndex;
@@ -45,7 +46,7 @@ class ChunkHelper {
   Map<int, Set<String>> _denylistedPeersByImage = new Map();
 
   // Buffer partially completed images in this map.
-  Map<int, String> _imageBuffer = new Map();
+  Map<int, StringBuffer> _imageBuffer = new Map();
   Map<int, int> _imageSizes = new Map();
 
   // Our local cache.
@@ -78,11 +79,19 @@ class ChunkHelper {
     });
     _packetListenerBindings.bindHandler(StateUpdate_Update.clientEnter,
         (var connection, dynamic unused) {
-      _byteWorldDataUrlCache.remove(connection.id);
+      evictByteWorldCacheForPeer(connection.id);
     });
   }
 
-  getImageBuffer() => new Map.from(_imageBuffer);
+  /// Drops any cached byteworld snapshot generated for [peerId].
+  void evictByteWorldCacheForPeer(String peerId) {
+    _byteWorldDataUrlCache.remove(peerId);
+  }
+
+  getImageBuffer() => {
+        for (final MapEntry<int, StringBuffer> entry in _imageBuffer.entries)
+          entry.key: entry.value.toString(),
+      };
   getByteWorldCache() => new Map.from(_byteWorldDataUrlCache);
 
   /**
@@ -208,7 +217,7 @@ class ChunkHelper {
     }
 
     if (start == _imageBuffer[index]!.length) {
-      _imageBuffer[index] = _imageBuffer[index]! + data;
+      _imageBuffer[index]!.write(data);
       _outstandingImageRequests.remove(index);
       _consecutiveTimeoutsForImage.remove(index);
     } else {
@@ -228,7 +237,7 @@ class ChunkHelper {
 
     // Image complete.
     if (_imageBuffer[index]!.length == size) {
-      String completedData = _imageBuffer[index]!;
+      String completedData = _imageBuffer[index]!.toString();
       String peerId = connection.id;
       _resetImageTransfer(index);
       final NetworkResourceStore store = _storeForIndex(index);
@@ -435,14 +444,12 @@ class ChunkHelper {
   }
 
   ResourceRequest buildImageChunkRequest(int index) {
-    if (!_imageBuffer.containsKey(index)) {
-      _imageBuffer[index] = "";
-    }
-    String currentData = _imageBuffer[index]!;
+    final StringBuffer buffer =
+        _imageBuffer.putIfAbsent(index, () => StringBuffer());
     return ResourceRequest()
         ..resourceIndex = index
-        ..startByte = currentData.length
-        ..endByte = currentData.length + _chunkSize;
+        ..startByte = buffer.length
+        ..endByte = buffer.length + _chunkSize;
   }
 
   /**
@@ -463,8 +470,9 @@ class ChunkHelper {
     connection.sendSingleUpdate(
         StateUpdate()..resourceRequest = buildImageChunkRequest(index));
     Duration connectionLatency = connection.expectedLatency();
-    int millis = min(
-        IMAGE_RETRY_DURATION_MILLIS, connectionLatency.inMilliseconds * 2);
+    int millis = max(
+        MIN_IMAGE_RETRY_DURATION_MILLIS,
+        min(IMAGE_RETRY_DURATION_MILLIS, connectionLatency.inMilliseconds * 2));
     _retryTimer[index] = millis / 1000.0;
     _outstandingImageRequests[index] = connection.id;
     return true;

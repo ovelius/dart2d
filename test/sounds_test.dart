@@ -1,5 +1,6 @@
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/util/util.dart';
+import 'package:dart2d/worlds/worm_world.dart';
 import 'package:test/test.dart';
 import 'lib/logging_helper.dart';
 import 'lib/test_env.dart';
@@ -96,6 +97,20 @@ void main() {
     sounds.stopPlayId("sprite:1");
     expect(elements[0].paused, isTrue);
     expect(elements[1].paused, isFalse);
+  });
+
+  test('spriteSoundPlayId matches format stopped by removeSprite', () async {
+    final String playId = WormWorld.spriteSoundPlayId(42);
+    expect(playId, equals('sprite:42'));
+
+    sounds.preloadSounds();
+    await fakeSoundFactory.loadAllAudio();
+    await sounds.playSound(Sound.SNAKE_CLOUD_LOOP, playId: playId);
+
+    final elements = fakeSoundFactory.getAudioElements(Sound.SNAKE_CLOUD_LOOP)!;
+    expect(elements.single.paused, isFalse);
+    sounds.stopPlayId(WormWorld.spriteSoundPlayId(42));
+    expect(elements.single.paused, isTrue);
   });
 
   test('prunes stale snd and tsnd keys from localStorage while keeping valid and unrelated keys', () {

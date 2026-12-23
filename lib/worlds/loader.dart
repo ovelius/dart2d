@@ -156,6 +156,7 @@ class Loader {
     _chunkHelper.worldMapNameProvider =
         () => _network.getGameState().gameStateProto.mapName;
     _chunkHelper.onSeedLogWorldReceived = _handleSeedLogWorldReceived;
+    _network.addPeerDisconnectListener(_chunkHelper.evictByteWorldCacheForPeer);
   }
 
   void _handleSeedLogWorldReceived(String payload) {

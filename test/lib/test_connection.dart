@@ -207,7 +207,8 @@ class TestConnectionWrapper extends ConnectionWrapper {
     print("pinged connection ${id}");
   }
 
-  expectedLatency() => new Duration(milliseconds: 400);
+  Duration testExpectedLatency = const Duration(milliseconds: 400);
+  expectedLatency() => testExpectedLatency;
 
   void sendData(GameStateUpdates data) {
     this.lastDataSent = data;

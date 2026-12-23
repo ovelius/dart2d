@@ -122,6 +122,11 @@ class PeerWrapper {
     return connectionWrapper;
   }
 
+  void sendNegotiatorPayloadForTest(
+      Negotiator negotiator, WebRtcDanceProto proto, WebRtcNegotiationProto_Type type) {
+    _sendNegotiatorPayload(negotiator, proto, type);
+  }
+
   void _sendNegotiatorPayload(Negotiator negotiator, WebRtcDanceProto proto, WebRtcNegotiationProto_Type type) {
     final String dst = negotiator.otherId;
     final String commanderId =
@@ -188,8 +193,7 @@ class PeerWrapper {
         connections[dst]?.setIceRestartVisualStep(2);
       }
     } else if (serverChannel.isConnected()) {
-      String base64Proto = base64Encode(
-          negotiator.buildProto().writeToBuffer());
+      String base64Proto = base64Encode(proto.writeToBuffer());
       serverChannel.sendData(dst, type.value.toString(), base64Proto);
       if (type == WebRtcNegotiationProto_Type.ICE_RESTART_OFFER) {
         connections[dst]?.setIceRestartVisualStep(2);
@@ -539,6 +543,7 @@ class PeerWrapper {
     this.connections = connectionsCopy;
     log.info("Removing connection for ${id}");
     _network.clearPendingCommandTransferIfStaleOrDisconnected(id);
+    _network.notifyPeerDisconnected(id);
     final String oldCommanderId =
         _network.gameState.gameStateProto.actingCommanderId;
     if (!_network.isCommander() && id == oldCommanderId && oldCommanderId.isNotEmpty) {
