@@ -198,7 +198,7 @@ class PlayerDeathEffect extends MovingSprite {
       : super(Vec2(x, y), Vec2(1.0, 1.0), SpriteType.CUSTOM) {
     this.collision = false;
     this.invisibleOutsideCanvas = false;
-    this.fullFramesOverNetwork = 3;
+    this.requestFullFrames();
   }
 
   PlayerDeathEffect.create(
@@ -211,7 +211,7 @@ class PlayerDeathEffect extends MovingSprite {
     Random rng = WorldDamageProjectile.random;
     this.collision = false;
     this.invisibleOutsideCanvas = false;
-    this.fullFramesOverNetwork = 3;
+    this.requestFullFrames();
     this.spawn_sound = Sound.OW;
 
     this.playerSize = Vec2.copy(victim.size);
@@ -1117,7 +1117,7 @@ class SharkDeathEffect extends MovingSprite {
     this.gravityAffect = 0.0;
     this.flags |= Sprite.FLAG_NO_GRAVITY;
     this.invisibleOutsideCanvas = false;
-    this.fullFramesOverNetwork = 3;
+    this.requestFullFrames();
   }
 
   double bottomExitY() {

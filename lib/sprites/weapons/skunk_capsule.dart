@@ -122,7 +122,7 @@ class SkunkCapsuleProjectile extends WorldDamageProjectile {
     if (hitBelow || velocity.sum() < 45.0) {
       if (!landed) {
         landed = true;
-        fullFramesOverNetwork = 4;
+        requestFullFrames();
       }
       velocity = Vec2.ZERO;
       flags |= Sprite.FLAG_NO_GRAVITY;
@@ -153,7 +153,7 @@ class SkunkCapsuleProjectile extends WorldDamageProjectile {
       return;
     }
     health -= dmg;
-    fullFramesOverNetwork = 2;
+    requestFullFrames();
     if (health <= 0 && !remove) {
       remove = true;
       world.playSoundAtSprite(this, Sound.THUD, playSpriteId: true);
@@ -177,7 +177,7 @@ class SkunkCapsuleProjectile extends WorldDamageProjectile {
       // Fallback: if falling/stuck too long without DIR_BELOW, reveal skunk.
       if (_animAge > 2.5 && velocity.sum() < 30.0) {
         landed = true;
-        fullFramesOverNetwork = 4;
+        requestFullFrames();
         velocity = Vec2.ZERO;
         flags |= Sprite.FLAG_NO_GRAVITY;
       }
@@ -192,7 +192,7 @@ class SkunkCapsuleProjectile extends WorldDamageProjectile {
     if (!_fartPlayed) {
       _fartPlayed = true;
       if (networkType != NetworkType.REMOTE) {
-        fullFramesOverNetwork = 4;
+        requestFullFrames();
         world.playSoundAtSprite(this, Sound.FART, playSpriteId: true);
       }
     }

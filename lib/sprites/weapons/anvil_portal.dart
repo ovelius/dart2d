@@ -281,7 +281,7 @@ class AnvilPortalSprite extends MovingSprite {
     this.gravityAffect = 0.0;
     this.flags |= Sprite.FLAG_NO_GRAVITY;
     this.invisibleOutsideCanvas = false;
-    this.fullFramesOverNetwork = 2;
+    this.requestFullFrames();
   }
 
   AnvilPortalSprite.createWithOwner(
@@ -292,7 +292,7 @@ class AnvilPortalSprite extends MovingSprite {
     this.gravityAffect = 0.0;
     this.flags |= Sprite.FLAG_NO_GRAVITY;
     this.invisibleOutsideCanvas = false;
-    this.fullFramesOverNetwork = 2;
+    this.requestFullFrames();
   }
 
   @override

@@ -574,7 +574,7 @@ class Network {
             sprite.networkType == NetworkType.REMOTE) {
           sprite.ownerId = null;
           sprite.networkType = NetworkType.LOCAL;
-          sprite.fullFramesOverNetwork = 6;
+          sprite.requestFullFrames();
         }
       }
     }
@@ -973,8 +973,6 @@ class Network {
       // pressing/releasing Fire or movement keys) so the commander receives our
       // up-to-date gun.angle, position, velocity, and selectedWeaponIndex in the
       // same packet rather than acting on stale keyframe data.
-      // `consumeFullFrame: false` ensures this out-of-band input packet does not
-      // decrement `fullFramesOverNetwork` before the regular tick broadcasts to all peers.
       if (!skipWorldSpriteBundleOnKeyUpdateForTest) {
         final ConnectionWrapper? serverConn = getServerConnection();
         final LocalPlayerSprite? selfSprite = world.playerSprite;
@@ -986,8 +984,7 @@ class Network {
             safeLoaderCompleted()) {
           bundleWithPlayer = GameStateUpdates()
             ..stateUpdate.add(keyUpdate)
-            ..spriteUpdates.add(
-                toSpriteUpdate(selfSprite, false, consumeFullFrame: false));
+            ..spriteUpdates.add(toSpriteUpdate(selfSprite, false));
         }
       }
       if (bundleWithPlayer != null) {
@@ -1445,8 +1442,10 @@ class Network {
     for (int networkId in _spriteIndex.spriteIds()) {
       Sprite sprite = _spriteIndex[networkId]!;
       if (sprite.networkType == NetworkType.LOCAL) {
-        updates.spriteUpdates.add(
-            toSpriteUpdate(sprite as MovingSprite, keyFrame));
+        updates.spriteUpdates.add(toSpriteUpdate(
+          sprite as MovingSprite,
+          keyFrame,
+        ));
       } else if (isCommander()) {
         if (keyFrame &&
             recipientId != null &&

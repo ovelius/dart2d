@@ -1076,6 +1076,7 @@ class WormWorld extends World {
     for (int networkId in spriteIndex.spriteIds()) {
       MovingSprite sprite = spriteIndex[networkId] as MovingSprite;
       if (!freeze && !_network.hasNetworkProblem()) {
+        sprite.tickFullFrameTimer(duration);
         sprite.frame(duration, frames, gravity);
       }
       if (shouldDraw(sprite)) {

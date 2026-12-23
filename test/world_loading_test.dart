@@ -422,7 +422,7 @@ void main() {
     }
   });
 
-  test('Map selection tie-breaker within 1s: highest natural ID wins and rolls back loser + updates bystander', () async {
+  test('Map selection tie-breaker within 1s: lowest natural ID wins and rolls back loser + updates bystander', () async {
     expectWarningContaining("Duplicate handshake received");
     expectWarningContaining("Got client enter before loading completed");
     expectWarningContaining("Dropping old data");
@@ -547,19 +547,19 @@ void main() {
       worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
     }
 
-    // Highest natural ID 'c' won the tie-break; 'a' rolled back its server & Villa
-    // map and joined 'c's Lunar game alongside bystander 'b'!
-    expect(worldC.isCommander, isTrue);
-    expect(worldA.isCommander, isFalse);
+    // Lowest natural ID 'a' won the tie-break (matching commanderIdOutranks);
+    // 'c' rolled back its Lunar selection and joined 'a's Villa game with 'b'!
+    expect(worldA.isCommander, isTrue);
+    expect(worldC.isCommander, isFalse);
     expect(worldB.isCommander, isFalse);
     expect(worldA.loaderCompleted(), isTrue);
     expect(worldB.loaderCompleted(), isTrue);
     expect(worldC.loaderCompleted(), isTrue);
 
     for (WormWorld w in [worldA, worldB, worldC]) {
-      expect(w.network().getGameState().gameStateProto.actingCommanderId, equals('c'));
-      expect(w.network().getGameState().gameStateProto.mapName, equals(mapChosenByC));
-      expect(w.gravity.y, equals(LUNAR_WORLD_GRAVITY));
+      expect(w.network().getGameState().gameStateProto.actingCommanderId, equals('a'));
+      expect(w.network().getGameState().gameStateProto.mapName, equals(mapChosenByA));
+      expect(w.gravity.y, isNot(equals(LUNAR_WORLD_GRAVITY)));
       expect(w.network().getGameState().playerInfoList(), hasLength(3));
     }
   });

@@ -124,7 +124,7 @@ class HedgehogMine extends WorldDamageProjectile {
       velocity.y = -115.0;
     }
     velocity.x *= 0.25;
-    fullFramesOverNetwork = 5;
+    requestFullFrames();
     world.playSoundAtSprite(this, Sound.JUMP);
   }
 

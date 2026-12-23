@@ -19,10 +19,6 @@ Severity levels:
 
 ## Networking, Game Flows & Scalability
 
-### High
-- **`fullFramesOverNetwork` decremented per recipient on broadcast** (`lib/net/network.dart:1409-1411`, `lib/net/state_updates.dart:57-64`): `stateBundle` calls `toSpriteUpdate(sprite, keyFrame)` once per recipient with default `consumeFullFrame: true`. With N peers it decrements N times per tick, starving later peers of full-frame spawn data until the next keyframe.
-- **Conflicting tie-breaker polarity between map selection and commander election** (`lib/worlds/lobby_navigator.dart:587,604,2189,2196,2206,2211` vs `lib/net/helpers.dart:13-14`, `lib/net/game_state_update_handler.dart:190,261`): `LobbyNavigator` picks the **highest** lexicographical peer ID, while `commanderIdOutranks` picks the **lowest**. Simultaneous map selections that spill past the 1s window or involve a 3rd peer can converge to opposite winners.
-
 ### Medium
 - **O(S*N^2) forwarding & per-sprite packetization in `parseBundle`** (`lib/net/network.dart:1362-1380`): Calls `safeActiveConnections()` inside the per-sprite loop and wraps each single sprite in its own `GameStateUpdates` envelope + `writeToBuffer()` per recipient instead of batching.
 - **#30: O(S*N) per-tick sprite serialization in `stateBundle`** (`lib/net/network.dart:1406-1459`): Re-serializes every `LOCAL` sprite and `gameStateProto` separately per recipient each tick (~8.4% CPU in `trace7`). Cache and serialize the shared base once per `(tickConnections pass, keyFrame)`.

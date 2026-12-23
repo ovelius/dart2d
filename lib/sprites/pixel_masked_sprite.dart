@@ -55,7 +55,7 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
     collision = true;
     invisibleOutsideCanvas = false;
     networkType = NetworkType.LOCAL;
-    fullFramesOverNetwork = 4;
+    requestFullFrames();
   }
 
   int get extraNetworkVariant => 0;
@@ -223,7 +223,7 @@ abstract class PixelMaskedMovingSprite extends MovingSprite
       _carvedOps.addAll([lx, ly, radius]);
       _destructionVersion++;
       _appliedCarvedOpsCount = _carvedOps.length ~/ 3;
-      fullFramesOverNetwork = 4;
+      requestFullFrames();
     }
   }
 

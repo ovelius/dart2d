@@ -596,9 +596,9 @@ class LobbyNavigator {
             "Ignoring remote map '$remoteMap' from '$remoteId' (> ${MAP_TIE_BREAK_WINDOW_SECONDS}s after local map selection '$_selectedWorldName').");
         return;
       }
-      if (remoteId.compareTo(localId) > 0) {
+      if (commanderIdOutranks(remoteId, localId)) {
         _log.info(
-            "Map tie-break won by higher natural ID '$remoteId' over '$localId'; rolling back '$_selectedWorldName' -> '$remoteMap'.");
+            "Map tie-break won by lower natural ID '$remoteId' over '$localId'; rolling back '$_selectedWorldName' -> '$remoteMap'.");
         _applyRemoteWinningSelection(remoteId, remoteMap);
       } else {
         _log.info(
@@ -613,9 +613,9 @@ class LobbyNavigator {
     final String? currentOwner = _selectedWorldOwnerId;
     if (_isWithinRemoteTieBreakWindow() &&
         currentOwner != null &&
-        remoteId.compareTo(currentOwner) > 0) {
+        commanderIdOutranks(remoteId, currentOwner)) {
       _log.info(
-          "Bystander switching simultaneous map selection from '$currentOwner' to higher ID '$remoteId' ('$remoteMap').");
+          "Bystander switching simultaneous map selection from '$currentOwner' to lower ID '$remoteId' ('$remoteMap').");
       _applyRemoteWinningSelection(remoteId, remoteMap);
     } else if (_selectedWorldName != remoteMap && currentOwner == remoteId) {
       _loadSelectedWorldMap(remoteMap);
@@ -2198,14 +2198,14 @@ class LobbyNavigator {
 
     if (_selectedLocally) {
       if (_isWithinLocalTieBreakWindow() &&
-          remoteId.compareTo(localId) > 0) {
+          commanderIdOutranks(remoteId, localId)) {
         LobbyNavigator._log.info(
-            "GameState tie-break won by higher natural ID '$remoteId' over '$localId'; rolling back local selection.");
+            "GameState tie-break won by lower natural ID '$remoteId' over '$localId'; rolling back local selection.");
         _applyRemoteWinningSelection(remoteId, newGameState.mapName);
         return CommanderTieBreakOutcome.remoteWinsRollbackToRemote;
       }
       if (_isWithinLocalInFlightGrace() &&
-          localId.compareTo(remoteId) > 0) {
+          commanderIdOutranks(localId, remoteId)) {
         _resendLocalWinningMapTo(connection);
         return CommanderTieBreakOutcome.localWinsIgnoreRemote;
       }
@@ -2215,12 +2215,12 @@ class LobbyNavigator {
     if (_selectedWorldName != null && _selectedWorldOwnerId != null) {
       final String currentOwner = _selectedWorldOwnerId!;
       if (_isWithinRemoteTieBreakWindow() &&
-          remoteId.compareTo(currentOwner) > 0) {
+          commanderIdOutranks(remoteId, currentOwner)) {
         _applyRemoteWinningSelection(remoteId, newGameState.mapName);
         return CommanderTieBreakOutcome.remoteWinsRollbackToRemote;
       }
       if (_isWithinRemoteInFlightGrace() &&
-          currentOwner.compareTo(remoteId) > 0) {
+          commanderIdOutranks(currentOwner, remoteId)) {
         return CommanderTieBreakOutcome.localWinsIgnoreRemote;
       }
     }

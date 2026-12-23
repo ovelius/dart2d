@@ -120,7 +120,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
     setCenter(Vec2(ownerCenter.x + forwardX, ownerCenter.y - 6.0));
     _lastProgressX = position.x;
     velocity = Vec2(0.0, 0.0);
-    fullFramesOverNetwork = 4;
+    requestFullFrames();
   }
 
   void _configureDefaults(WormWorld world) {
@@ -203,9 +203,9 @@ class PencilYetiProjectile extends WorldDamageProjectile {
       _lockedTargetId = null;
       _chasingCrownTarget = false;
       world.playSoundAtSprite(this, Sound.YETI_ROAR);
-      fullFramesOverNetwork = 4;
+      requestFullFrames();
     }
-    fullFramesOverNetwork = max(fullFramesOverNetwork, 2);
+    requestFullFrames();
     if (health <= 0 && !remove) {
       health = 0;
       explode();
@@ -257,7 +257,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
       // When ownerless/rogue, pass victim as inflictor so no one is credited the kill.
       other.takeDamage(BITE_DAMAGE, owner ?? other, Mod.PENCIL_YETI);
       velocity.x = 0.0;
-      fullFramesOverNetwork = 6;
+      requestFullFrames();
       world.playSoundAtSprite(this, Sound.SHARK_BITE);
 
       final bool killedTarget = other.health <= 0 || !other.inGame();
@@ -389,7 +389,7 @@ class PencilYetiProjectile extends WorldDamageProjectile {
           _patrolInitialized = false;
           _facingLeft = target.centerPoint().x < centerPoint().x;
           world.playSoundAtSprite(this, Sound.YETI_ROAR);
-          fullFramesOverNetwork = 4;
+          requestFullFrames();
         } else if (target != null) {
           _lockedTargetId = target.networkId;
           _chasingCrownTarget = world.network().gameState

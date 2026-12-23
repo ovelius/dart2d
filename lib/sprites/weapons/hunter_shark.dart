@@ -110,7 +110,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
     // Spawn on owner's shoulder where it was mounted.
     this.setCenter(Vec2(ownerCenter.x, owner.position.y + 4.0));
     this.velocity = Vec2(0.0, 0.0);
-    this.fullFramesOverNetwork = 4;
+    this.requestFullFrames();
   }
 
   void _configureDefaults(WormWorld world) {
@@ -174,7 +174,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
       return;
     }
     health -= dmg;
-    fullFramesOverNetwork = 2;
+    requestFullFrames();
     if (health <= 0 && !remove) {
       health = 0;
       explode();
@@ -239,7 +239,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
       _biteAnimRemaining = BITE_ANIM_SECONDS;
       velocity = Vec2(0.0, 0.0);
       _chewingTerrain = false;
-      fullFramesOverNetwork = 6;
+      requestFullFrames();
       world.playSoundAtSprite(this, Sound.SHARK_BITE);
       final Particles biteSparks = Particles(
         world,
@@ -332,7 +332,7 @@ class HunterSharkProjectile extends WorldDamageProjectile {
           _patrolInitialized = false;
           _facingLeft = target.centerPoint().x < centerPoint().x;
           angle = _facingLeft ? pi : 0.0;
-          fullFramesOverNetwork = 4;
+          requestFullFrames();
         } else if (target != null) {
           _patrolInitialized = false;
           _chewingTerrain = inTerrain;

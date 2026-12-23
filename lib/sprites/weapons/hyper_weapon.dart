@@ -402,7 +402,7 @@ class HyperExplosion extends MovingSprite {
     this.color = Hyper.COLOR;
     this.collision = false;
     this.invisibleOutsideCanvas = false;
-    this.fullFramesOverNetwork = 3;
+    this.requestFullFrames();
     _initPlasmaSparks();
   }
 
@@ -411,7 +411,7 @@ class HyperExplosion extends MovingSprite {
     this.color = Hyper.COLOR;
     this.collision = false;
     this.invisibleOutsideCanvas = false;
-    this.fullFramesOverNetwork = 3;
+    this.requestFullFrames();
     _initPlasmaSparks();
   }
 

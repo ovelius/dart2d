@@ -55,7 +55,7 @@ class BluebottleProjectile extends WorldDamageProjectile {
       _detonator = detonator;
     }
     velocity = velocity.multiply(0.18);
-    fullFramesOverNetwork = 5;
+    requestFullFrames();
   }
 
   BluebottleProjectile.remote(WormWorld world)
@@ -93,7 +93,7 @@ class BluebottleProjectile extends WorldDamageProjectile {
     this.collision = true;
     this.health = 1;
     this.mod = Mod.BLUEBOTTLE;
-    this.fullFramesOverNetwork = 15;
+    this.requestFullFrames(0.5);
     this.invisibleOutsideCanvas = false;
   }
 

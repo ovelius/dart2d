@@ -54,14 +54,8 @@ Set<SpriteType> _colorSpriteTypes =
     new Set.from([SpriteType.RECT, SpriteType.CIRCLE, SpriteType.CUSTOM]);
 
 
-SpriteUpdate toSpriteUpdate(MovingSprite sprite, bool keyFrame,
-    {bool consumeFullFrame = true}) {
-  final bool sendFullFrame =
-      keyFrame || (consumeFullFrame && sprite.fullFramesOverNetwork > 0);
-  if (!keyFrame && consumeFullFrame && sprite.fullFramesOverNetwork > 0) {
-    sprite.fullFramesOverNetwork--;
-  }
-  keyFrame = sendFullFrame;
+SpriteUpdate toSpriteUpdate(MovingSprite sprite, bool keyFrame) {
+  keyFrame = keyFrame || sprite.fullFrameSecondsRemaining > 0;
   SpriteUpdate update = SpriteUpdate();
   update.spriteId = sprite.networkId!;
   update.flags = sprite.extraSendFlags() | (keyFrame ? Sprite.FLAG_FULL_FRAME : 0);

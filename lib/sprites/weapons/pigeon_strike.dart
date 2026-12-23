@@ -197,7 +197,7 @@ class PigeonStrikeFlare extends WorldDamageProjectile {
     velocity = Vec2.ZERO;
     explodeAfter = null;
     _activeStrikeRemaining = ACTIVE_STRIKE_DURATION;
-    fullFramesOverNetwork = 4;
+    requestFullFrames();
 
     if (owner != null) {
       final Vec2 target = centerPoint();

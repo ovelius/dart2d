@@ -89,8 +89,27 @@ class Sprite {
   // The connection that originally created this sprite.
   // If the local world is owner, can be left null.
   String? ownerId;
-  // Send a couple of frames of full data for newly added sprites.
-  int fullFramesOverNetwork = 3;
+  /// Default duration (in game seconds) to send full-frame updates for newly
+  /// spawned or significantly changed sprites.
+  static const double FULL_FRAME_TTL_SECONDS = 0.3;
+
+  // Send full-frame data for newly added or recently changed sprites until
+  // this game-time countdown reaches zero.
+  double fullFrameSecondsRemaining = FULL_FRAME_TTL_SECONDS;
+
+  /// Requests full-frame network updates for at least [seconds] of game time.
+  void requestFullFrames([double seconds = FULL_FRAME_TTL_SECONDS]) {
+    if (seconds > fullFrameSecondsRemaining) {
+      fullFrameSecondsRemaining = seconds;
+    }
+  }
+
+  /// Decays [fullFrameSecondsRemaining] by [duration] game seconds.
+  void tickFullFrameTimer(double duration) {
+    if (fullFrameSecondsRemaining > 0) {
+      fullFrameSecondsRemaining = max(0.0, fullFrameSecondsRemaining - duration);
+    }
+  }
   // Will be removed by the engine.
   bool remove = false;
 

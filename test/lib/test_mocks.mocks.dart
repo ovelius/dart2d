@@ -1340,6 +1340,12 @@ class MockNetwork extends _i1.Mock implements _i11.Network {
   );
 
   @override
+  void consumeFullFramesAfterBroadcast() => super.noSuchMethod(
+    Invocation.method(#consumeFullFramesAfterBroadcast, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void stateBundle(
     bool? keyFrame,
     _i13.GameStateUpdates? updates, {
@@ -3938,10 +3944,13 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
           as int);
 
   @override
-  void tick(double? duration, List<int>? removals) => super.noSuchMethod(
-    Invocation.method(#tick, [duration, removals]),
-    returnValueForMissingStub: null,
-  );
+  bool tick(double? duration, List<int>? removals) =>
+      (super.noSuchMethod(
+            Invocation.method(#tick, [duration, removals]),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
 
   @override
   void sendSingleUpdate(_i13.StateUpdate? singleUpdate) => super.noSuchMethod(
@@ -5640,17 +5649,33 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   );
 
   @override
-  int get fullFramesOverNetwork =>
+  double get fullFrameSecondsRemaining =>
       (super.noSuchMethod(
-            Invocation.getter(#fullFramesOverNetwork),
-            returnValue: 0,
-            returnValueForMissingStub: 0,
+            Invocation.getter(#fullFrameSecondsRemaining),
+            returnValue: 0.0,
+            returnValueForMissingStub: 0.0,
           )
-          as int);
+          as double);
 
   @override
-  set fullFramesOverNetwork(int? _fullFramesOverNetwork) => super.noSuchMethod(
-    Invocation.setter(#fullFramesOverNetwork, _fullFramesOverNetwork),
+  set fullFrameSecondsRemaining(double? _fullFrameSecondsRemaining) =>
+      super.noSuchMethod(
+        Invocation.setter(
+          #fullFrameSecondsRemaining,
+          _fullFrameSecondsRemaining,
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void requestFullFrames([double? seconds = 0.3]) => super.noSuchMethod(
+    Invocation.method(#requestFullFrames, [seconds]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void tickFullFrameTimer(double? duration) => super.noSuchMethod(
+    Invocation.method(#tickFullFrameTimer, [duration]),
     returnValueForMissingStub: null,
   );
 

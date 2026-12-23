@@ -102,7 +102,7 @@ class FrogLashSprite extends WorldDamageProjectile {
             if (hitDraggable != null) {
               _resolvedHit = true;
               _draggedSprite = hitDraggable;
-              fullFramesOverNetwork = 3;
+              requestFullFrames();
               break;
             }
           }
@@ -135,7 +135,7 @@ class FrogLashSprite extends WorldDamageProjectile {
               _retracting = true;
               _maxReachedLength = d;
               _draggedSprite = hit;
-              fullFramesOverNetwork = 3;
+              requestFullFrames();
               break;
             }
           }
@@ -194,7 +194,7 @@ class FrogLashSprite extends WorldDamageProjectile {
         _retracting = true;
         _resolvedHit = true;
         _draggedSprite = hitDraggable;
-        fullFramesOverNetwork = 3;
+        requestFullFrames();
         return;
       }
 
@@ -285,7 +285,7 @@ class FrogLashSprite extends WorldDamageProjectile {
       return;
     }
     _resolvedHit = true;
-    fullFramesOverNetwork = 3;
+    requestFullFrames();
 
     final int targetHealthBefore = max(0, target.health);
     final int targetShieldBefore = max(0, target.shieldPoints);

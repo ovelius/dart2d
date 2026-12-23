@@ -4107,6 +4107,42 @@ void main() {
       });
     });
 
+    test('fullFrameSecondsRemaining sends full frames to multiple peers until TTL expires',
+        () async {
+      final WormWorld hostWorld = await createTestWorld('ffHost');
+      hostWorld.startAsServer('host');
+      hostWorld.spriteIndex.putPendingSpritesInWorld();
+
+      final LocalPlayerSprite self = hostWorld.playerSprite!;
+      self.fullFrameSecondsRemaining = 0.0;
+      self.requestFullFrames();
+      expect(self.fullFrameSecondsRemaining,
+          equals(Sprite.FULL_FRAME_TTL_SECONDS));
+
+      // Multiple peers reading within the TTL window all receive FLAG_FULL_FRAME
+      // and serializing does not consume the timer.
+      for (int peer = 0; peer < 3; peer++) {
+        final SpriteUpdate update = toSpriteUpdate(self, false);
+        expect(update.flags & Sprite.FLAG_FULL_FRAME,
+            equals(Sprite.FLAG_FULL_FRAME),
+            reason: 'Peer $peer must receive full frame during TTL');
+      }
+      expect(self.fullFrameSecondsRemaining,
+          equals(Sprite.FULL_FRAME_TTL_SECONDS));
+
+      // Halfway through the TTL window, full frames are still sent.
+      self.tickFullFrameTimer(Sprite.FULL_FRAME_TTL_SECONDS / 2);
+      expect(self.fullFrameSecondsRemaining, greaterThan(0.0));
+      expect(toSpriteUpdate(self, false).flags & Sprite.FLAG_FULL_FRAME,
+          equals(Sprite.FLAG_FULL_FRAME));
+
+      // Once the TTL expires, non-keyframe updates are delta-only again.
+      self.tickFullFrameTimer(Sprite.FULL_FRAME_TTL_SECONDS / 2);
+      expect(self.fullFrameSecondsRemaining, equals(0.0));
+      expect(toSpriteUpdate(self, false).flags & Sprite.FLAG_FULL_FRAME,
+          equals(0));
+    });
+
     test('In-game client ignores cross-game GameStates from both commanders and non-commanders and closes stray links',
         () async {
       final WormWorld hostA = await createTestWorld('a');

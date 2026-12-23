@@ -57,6 +57,9 @@ class GameStateUpdateHandler {
     // GameStates from any different match UUID so stray or relayed peers from
     // other games cannot overwrite or flip-flop our GameState.
     final String localUuid = _network.gameState.gameStateProto.gameUuid;
+    if (_ignoreAfterLocalMapTieBreakWin(connection, newGameState)) {
+      return;
+    }
     final String? selfId = _network.peer.id;
     final bool selfInGameState = selfId != null &&
         _network.gameState.playerInfoByConnectionId(selfId) != null;
@@ -75,9 +78,6 @@ class GameStateUpdateHandler {
       return;
     }
     if (!_network.matchesTargetGameUuid(newGameState.gameUuid)) {
-      return;
-    }
-    if (_ignoreAfterLocalMapTieBreakWin(connection, newGameState)) {
       return;
     }
     if (_network.isCommander() && _network.pendingCommandTransfer() == null) {
