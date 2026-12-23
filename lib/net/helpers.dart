@@ -137,15 +137,17 @@ class ReliableHelper {
   // Receipts we should send next tick (deduplicated).
   final Set<int> _pendingDataReceipts = <int>{};
 
-  PacketListenerBindings _packetListenerBindings;
   final Clock _clock;
 
-  ReliableHelper(this._packetListenerBindings, [Clock? clock])
-      : _clock = clock ?? const Clock() {
-    _packetListenerBindings.bindHandler(StateUpdate_Update.ackedDataReceipts, (_, StateUpdate update) {
-      reliableDataBuffer.remove(update.ackedDataReceipts);
-      _reliableEntries.remove(update.ackedDataReceipts);
-    });
+  ReliableHelper(PacketListenerBindings _ignored, [Clock? clock])
+      : _clock = clock ?? const Clock();
+
+  /// Removes [receiptId] from this connection's reliable resend buffer.
+  /// Called directly by the owning [ConnectionWrapper] so ACKs from one peer
+  /// never cancel retransmits to other peers or leak global listener bindings.
+  void ackDataReceipt(int receiptId) {
+    reliableDataBuffer.remove(receiptId);
+    _reliableEntries.remove(receiptId);
   }
 
   bool reliableBufferOverFlow() => reliableDataBuffer.length > MAX_RELIABLE_BUFFER_SIZE;

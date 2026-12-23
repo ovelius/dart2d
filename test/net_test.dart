@@ -4055,6 +4055,58 @@ void main() {
       });
     });
 
+    test('sendDataWithKeyFramesToAll isolates per-peer GameStateUpdates', () async {
+      logConnectionData = false;
+      final WormWorld hostWorld = await createTestWorld('hostIso');
+      await createTestWorld('peerA');
+      await createTestWorld('peerB');
+      final PeerWrapper host = hostWorld.network().peer;
+      final ConnectionWrapper connA = host.connectTo('peerA');
+      final ConnectionWrapper connB = host.connectTo('peerB');
+      expect(connA.isActiveConnection(), isTrue);
+      expect(connB.isActiveConnection(), isTrue);
+
+      // Put a peer-A-only reliable update into A's buffer.
+      final StateUpdate onlyForA = StateUpdate()
+        ..dataReceipt = 77701
+        ..spriteRemoval = 555;
+      connA.reliableHelper().reliableDataBuffer[77701] = onlyForA;
+
+      // Broadcast a keyframe to both A and B.
+      final GameStateUpdates broadcast = GameStateUpdates()..keyFrame = 1;
+      host.sendDataWithKeyFramesToAll(broadcast);
+
+      // Peer B must NOT inherit Peer A's reliable update!
+      expect(connB.reliableHelper().reliableDataBuffer.containsKey(77701), isFalse);
+      expect(broadcast.stateUpdate, isEmpty);
+    });
+
+    test('clears stuck pendingCommandTransfer on target disconnect and timeout',
+        () async {
+      DateTime now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+      await withClock(Clock(() => now), () async {
+        final WormWorld hostWorld = await createTestWorld('cmdHost');
+        await createTestWorld('cmdTarget');
+        final Network hostNet = hostWorld.network();
+        hostWorld.startAsServer('host');
+        hostNet.peer.connectTo('cmdTarget');
+
+        // 1. Disconnecting the transfer target clears _pendingCommandTransfer immediately.
+        hostNet.setPendingCommandTransferForTest('cmdTarget');
+        expect(hostNet.pendingCommandTransfer(), equals('cmdTarget'));
+        hostNet.peer.removeClosedConnection('cmdTarget');
+        expect(hostNet.pendingCommandTransfer(), isNull);
+
+        // 2. Unacknowledged transfer clears automatically after COMMAND_TRANSFER_TIMEOUT.
+        await createTestWorld('cmdTarget2');
+        hostNet.peer.connectTo('cmdTarget2');
+        hostNet.setPendingCommandTransferForTest('cmdTarget2');
+        now = now.add(Network.COMMAND_TRANSFER_TIMEOUT);
+        hostNet.clearPendingCommandTransferIfStaleOrDisconnected();
+        expect(hostNet.pendingCommandTransfer(), isNull);
+      });
+    });
+
     test('In-game client ignores cross-game GameStates from both commanders and non-commanders and closes stray links',
         () async {
       final WormWorld hostA = await createTestWorld('a');

@@ -105,6 +105,8 @@ class WorldListener {
           connection.close("Rejected by commander ${reply.challengeReply}");
           return;
         case CommanderGameReply_ChallengeReply.REJECT_FULL:
+          _world.loader.lobbyNavigator
+              .clearRemoteSelectedWorldIfOwnedBy(connection.id);
           connection.close("Rejected by commander ${reply.challengeReply}");
           return;
         default:

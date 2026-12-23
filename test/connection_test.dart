@@ -235,6 +235,49 @@ void main() {
           ..keyFrame = 2));
   });
 
+  test('TestReliableAckScopedToConnection', () {
+    final ConnectionWrapper connectionB = ConnectionWrapper(
+      mockNetwork,
+      mockHudMessages,
+      'b',
+      packetListenerBindings,
+      testConfigParams,
+      ConnectionFrameHandler(testConfigParams),
+      fakeClock,
+    );
+    final TestConnection testConnB = TestConnection('b', connectionB)
+      ..buffer = true;
+    connectionB.setRtcConnection(
+        createJSInteropWrapper<TestConnection>(testConnB) as RTCPeerConnection);
+    connectionB.readyDataChannel(
+        createJSInteropWrapper<TestConnection>(testConnB) as RTCDataChannel);
+    connectionB.open();
+    connectionB.setHandshakeReceived();
+
+    // No global ackedDataReceipts handler should be bound (prevents leaks & cross-peer cancels).
+    expect(
+      packetListenerBindings.hasHandler(StateUpdate_Update.ackedDataReceipts),
+      isFalse,
+    );
+
+    final StateUpdate sharedUpdate = StateUpdate()
+      ..dataReceipt = 999
+      ..spriteRemoval = 42;
+    connection.sendSingleUpdate(sharedUpdate);
+    connectionB.sendSingleUpdate(sharedUpdate);
+    expect(connection.reliableHelper().reliableDataBuffer.containsKey(999), isTrue);
+    expect(connectionB.reliableHelper().reliableDataBuffer.containsKey(999), isTrue);
+
+    // Only peer A ACKs receipt 999 -> peer B MUST still keep it for resend!
+    final GameStateUpdates ackFromA = GameStateUpdates()
+      ..lastFrameSeen = 1
+      ..stateUpdate.add(StateUpdate()..ackedDataReceipts = 999);
+    connection.receiveData(PacketWrapper(ackFromA.writeToBuffer()));
+
+    expect(connection.reliableHelper().reliableDataBuffer.containsKey(999), isFalse);
+    expect(connectionB.reliableHelper().reliableDataBuffer.containsKey(999), isTrue);
+  });
+
 
   test('TestReliableData_addsAck', () {
     StateUpdate reliableUpdate =

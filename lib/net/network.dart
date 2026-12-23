@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:dart2d/net/peer.dart';
 import 'package:dart2d/net/state_updates.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -52,8 +53,10 @@ class Network {
   Set<String> _lastProblematicConnectionIds = <String>{};
   // If we are client, this indicates that the commander
   // is unable to ack our data.
+  static const Duration COMMAND_TRANSFER_TIMEOUT = Duration(seconds: 5);
   int commanderFramesBehind = 0;
   String? _pendingCommandTransfer = null;
+  DateTime? _pendingCommandTransferStartedAt;
   String? formerCommanderId;
   // Disables automatic command role transfer when the commander's FPS is low.
   // Used in tests that step frames manually with large durations (e.g. KEY_FRAME_DEFAULT),
@@ -749,6 +752,36 @@ class Network {
       _demoteCommanderSpritesTo(newCommanderId);
       log.info("Successfully command transfer to ${newCommanderId}");
       _pendingCommandTransfer = null;
+      _pendingCommandTransferStartedAt = null;
+    }
+  }
+
+  /// Clears a stuck pending commander transfer if its target disconnected or
+  /// did not acknowledge within [COMMAND_TRANSFER_TIMEOUT].
+  void clearPendingCommandTransferIfStaleOrDisconnected([String? closedPeerId]) {
+    final String? pending = _pendingCommandTransfer;
+    if (pending == null) {
+      return;
+    }
+    if (closedPeerId != null && closedPeerId == pending) {
+      log.warning("Pending command transfer target $pending disconnected; clearing transfer.");
+      _pendingCommandTransfer = null;
+      _pendingCommandTransferStartedAt = null;
+      return;
+    }
+    final ConnectionWrapper? conn = peer.connections[pending];
+    if (conn == null || conn.closed) {
+      log.warning("Pending command transfer target $pending no longer connected; clearing transfer.");
+      _pendingCommandTransfer = null;
+      _pendingCommandTransferStartedAt = null;
+      return;
+    }
+    final DateTime? startedAt = _pendingCommandTransferStartedAt;
+    if (startedAt != null &&
+        clock.now().difference(startedAt) >= COMMAND_TRANSFER_TIMEOUT) {
+      log.warning("Pending command transfer to $pending timed out; clearing transfer.");
+      _pendingCommandTransfer = null;
+      _pendingCommandTransferStartedAt = null;
     }
   }
 
@@ -1130,6 +1163,7 @@ class Network {
    * Returns true if a command transfer was initiated.
    */
   bool transferCommander(String reason) {
+    clearPendingCommandTransferIfStaleOrDisconnected();
     if (peer.id == null || !isCommander() || _pendingCommandTransfer != null) {
       return false;
     }
@@ -1148,6 +1182,7 @@ class Network {
    * on each before closing the underlying WebRTC transport.
    */
   void sendGoodbye(String reason) {
+    clearPendingCommandTransferIfStaleOrDisconnected();
     if (isCommander() && _pendingCommandTransfer != null) {
       // Notify other active clients of the chosen successor before closing our
       // channels so they don't run a competing election upon seeing goodbye.
@@ -1191,6 +1226,7 @@ class Network {
     _fpsGovernor.resetSlowState();
     log.info("Attempting to transfer command rule due to $reason");
     _pendingCommandTransfer = connection.id;
+    _pendingCommandTransferStartedAt = clock.now();
   }
 
   /// Records an actual wall-clock timer step interval (before any gameplay
@@ -1201,6 +1237,7 @@ class Network {
   String? pendingCommandTransfer() => _pendingCommandTransfer;
   void setPendingCommandTransferForTest(String pendingCommandTransfer) {
     _pendingCommandTransfer = pendingCommandTransfer;
+    _pendingCommandTransferStartedAt = clock.now();
   }
 
   bool isCommander() {
@@ -1404,6 +1441,7 @@ class Network {
   }
 
   void stateBundle(bool keyFrame, GameStateUpdates updates, {String? recipientId}) {
+    clearPendingCommandTransferIfStaleOrDisconnected();
     for (int networkId in _spriteIndex.spriteIds()) {
       Sprite sprite = _spriteIndex[networkId]!;
       if (sprite.networkType == NetworkType.LOCAL) {
@@ -1611,6 +1649,10 @@ class Network {
     if (gameState.gameStateProto.actingCommanderId == droppedCommanderId) {
       gameState.gameStateProto.actingCommanderId = "";
     }
+    _withLobbyNavigator(
+      null,
+      (nav) => nav.clearRemoteSelectedWorldIfOwnedBy(droppedCommanderId),
+    );
 
     // Connect (or re-initiate never-opened commander-relayed attempts) to any
     // surviving peers we knew from GameState so we can discover the new commander.

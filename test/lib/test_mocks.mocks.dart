@@ -1049,6 +1049,16 @@ class MockNetwork extends _i1.Mock implements _i11.Network {
   );
 
   @override
+  void clearPendingCommandTransferIfStaleOrDisconnected([
+    String? closedPeerId,
+  ]) => super.noSuchMethod(
+    Invocation.method(#clearPendingCommandTransferIfStaleOrDisconnected, [
+      closedPeerId,
+    ]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void demoteSplitCommanderTo(
     String? winnerCommanderId,
     _i13.GameStateProto? winningState,
@@ -6334,6 +6344,12 @@ class MockLobbyNavigator extends _i1.Mock implements _i6.LobbyNavigator {
             returnValueForMissingStub: 0,
           )
           as int);
+
+  @override
+  void clearRemoteSelectedWorldIfOwnedBy(String? ownerId) => super.noSuchMethod(
+    Invocation.method(#clearRemoteSelectedWorldIfOwnedBy, [ownerId]),
+    returnValueForMissingStub: null,
+  );
 
   @override
   bool isLobbyRelayAvailable(

@@ -460,6 +460,9 @@ class ConnectionWrapper {
           sampleLatency(new Duration(milliseconds: latencyMillis.toInt()));
             _initialPongReceived = true;
           continue;
+        case StateUpdate_Update.ackedDataReceipts:
+          _reliableHelper.ackDataReceipt(update.ackedDataReceipts);
+          continue;
         case StateUpdate_Update.goodbye:
           _handleGoodbye(update.goodbye);
           return;

@@ -503,8 +503,9 @@ class PeerWrapper {
       if (!connection.isActiveConnection()) {
         continue;
       }
-      data.frame = connection.getCurrentFrame();
-      connection.sendData(data);
+      final GameStateUpdates perPeer = GameStateUpdates()..mergeFromMessage(data);
+      perPeer.frame = connection.getCurrentFrame();
+      connection.sendData(perPeer);
     }
     if (closedConnections.length > 0) {
       for (String id in closedConnections) {
@@ -537,6 +538,7 @@ class PeerWrapper {
     ConnectionWrapper? wrapper = connectionsCopy.remove(id);
     this.connections = connectionsCopy;
     log.info("Removing connection for ${id}");
+    _network.clearPendingCommandTransferIfStaleOrDisconnected(id);
     final String oldCommanderId =
         _network.gameState.gameStateProto.actingCommanderId;
     if (!_network.isCommander() && id == oldCommanderId && oldCommanderId.isNotEmpty) {

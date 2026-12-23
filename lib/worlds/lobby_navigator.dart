@@ -107,6 +107,18 @@ class LobbyNavigator {
   String? _selectedWorldName = null;
   String? get selectedWorldName => _selectedWorldName;
 
+  /// Clears a remotely chosen map when the commander who selected it rejects
+  /// us (e.g. `REJECT_FULL`) or drops before we finish joining, so we return
+  /// to `WORLD_SELECT` instead of bouncing back into `WORLD_LOADING`.
+  void clearRemoteSelectedWorldIfOwnedBy(String ownerId) {
+    if (_selectedWorldName != null &&
+        _selectedWorldOwnerId == ownerId &&
+        ownerId != _network.peer.getId()) {
+      _selectedWorldName = null;
+      _selectedWorldOwnerId = null;
+    }
+  }
+
   String? _selectedWorldOwnerId = null;
   bool _selectedLocally = false;
   DateTime? _localSelectionWallTime = null;

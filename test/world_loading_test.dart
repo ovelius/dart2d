@@ -179,6 +179,7 @@ void main() {
     expectWarningContaining("No bound network listener");
     expectWarningContaining("Commander data update for missing sprite");
     expectWarningContaining("didn't find any commanders");
+    expectWarningContaining("!!Loader tick took");
 
     GameState.maxPlayers = 3;
     addTearDown(() => GameState.maxPlayers = GameState.DEFAULT_MAX_PLAYERS);
