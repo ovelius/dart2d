@@ -212,6 +212,17 @@ class ConnectionWrapper {
     return _lastSeenKeyFrame != null || _network.isCommander();
   }
 
+  bool _remoteAnswerReceived = false;
+
+  void markRemoteAnswerReceived() {
+    _remoteAnswerReceived = true;
+  }
+
+  /// True for an outbound offer that has not yet been closed or opened and
+  /// still has no remote SDP answer (eligible for tombstoning on open timeout).
+  bool get awaitingRemoteAnswer =>
+      _isOfferer && !closed && !_opened && !_remoteAnswerReceived;
+
   void close(String reason, {bool sendGoodbye = true, bool silentHud = false}) {
     final bool wasClosed = closed;
     closed = true;

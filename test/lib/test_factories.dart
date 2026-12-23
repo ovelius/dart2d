@@ -17,11 +17,15 @@ class TestConnectionFactory extends ConnectionFactory {
   Map<String, Map<String, TestConnection>> connections = {};
   Map<String, List<String>> failConnectionsTo = {};
   Map<String, Set<String>> _closeImmediatelyOnFail = {};
+  bool deferInboundAnswerForTest = false;
+  Negotiator? deferredInboundNegotiatorForTest;
 
   void reset() {
     connections.clear();
     failConnectionsTo.clear();
     _closeImmediatelyOnFail.clear();
+    deferInboundAnswerForTest = false;
+    deferredInboundNegotiatorForTest = null;
     expectPeerToExist = true;
   }
 
@@ -111,6 +115,10 @@ class TestConnectionFactory extends ConnectionFactory {
 
     negotiator.sdpReceived("sdp_${ourPeerId}_${otherPeerId}", "answer");
     negotiator.onIceCandidate("candidate1");
+    if (deferInboundAnswerForTest) {
+      deferredInboundNegotiatorForTest = negotiator;
+      return;
+    }
     negotiator.onIceCandidate(null);
   }
   static final List<String> addedIceCandidates = [];

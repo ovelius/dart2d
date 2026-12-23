@@ -2086,6 +2086,15 @@ class MockPeerWrapper extends _i1.Mock implements _i5.PeerWrapper {
           as bool);
 
   @override
+  int get tombstonedCountForTest =>
+      (super.noSuchMethod(
+            Invocation.getter(#tombstonedCountForTest),
+            returnValue: 0,
+            returnValueForMissingStub: 0,
+          )
+          as int);
+
+  @override
   _i9.ConnectionWrapper connectTo(String? id) =>
       (super.noSuchMethod(
             Invocation.method(#connectTo, [id]),
@@ -3607,6 +3616,15 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
           as _i15.Negotiator);
 
   @override
+  bool get awaitingRemoteAnswer =>
+      (super.noSuchMethod(
+            Invocation.getter(#awaitingRemoteAnswer),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
   bool get hasLatencySample =>
       (super.noSuchMethod(
             Invocation.getter(#hasLatencySample),
@@ -3752,6 +3770,12 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
             returnValueForMissingStub: false,
           )
           as bool);
+
+  @override
+  void markRemoteAnswerReceived() => super.noSuchMethod(
+    Invocation.method(#markRemoteAnswerReceived, []),
+    returnValueForMissingStub: null,
+  );
 
   @override
   void close(

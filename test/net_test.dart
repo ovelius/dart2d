@@ -3971,6 +3971,90 @@ void main() {
       expect(reloadedPeer.connections.containsKey('realPeer'), isTrue);
     });
 
+    test('tombstones timed-out outbound connection and resurfaces it on late ANSWER',
+        () async {
+      logConnectionData = false;
+      final WormWorld callerWorld =
+          await createTestWorld('caller', completeLoader: false);
+      await createTestWorld('slowPeer', completeLoader: false);
+      final PeerWrapper caller = callerWorld.network().peer;
+      final TestConnectionFactory connFactory =
+          getIt<ConnectionFactory>() as TestConnectionFactory;
+      final TestServerChannel callerChannel =
+          caller.serverChannel as TestServerChannel;
+
+      // Initiate outbound OFFER to 'slowPeer', holding back its delivery first.
+      connFactory.failConnectionsTo['caller'] = ['slowPeer'];
+      final ConnectionWrapper outbound = caller.connectTo('slowPeer');
+      expect(caller.connections.containsKey('slowPeer'), isTrue);
+      expect(outbound.awaitingRemoteAnswer, isTrue);
+
+      // Simulate open timeout removal -> tombstoned (not destroyed yet).
+      caller.removeClosedConnection('slowPeer');
+      expect(caller.connections.containsKey('slowPeer'), isFalse);
+      expect(caller.tombstonedCountForTest, equals(1));
+      expect(caller.noMoreConnectionsAvailable(), isTrue);
+
+      // Delayed OFFER finally reaches 'slowPeer', whose ANSWER arrives after
+      // timeout -> caller resurfaces the exact tombstoned connection and opens!
+      connFactory.failConnectionsTo.remove('caller');
+      final WebRtcDanceProto delayedOffer = WebRtcDanceProto()
+        ..sdp = 'sdp_caller_slowPeer'
+        ..sdpType = 'offer'
+        ..candidates.add('candidate1');
+      callerChannel.sendData(
+        'slowPeer',
+        WebRtcNegotiationProto_Type.OFFER.value.toString(),
+        base64Encode(delayedOffer.writeToBuffer()),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(caller.tombstonedCountForTest, equals(0));
+      expect(caller.connections['slowPeer'], same(outbound));
+      expect(outbound.awaitingRemoteAnswer, isFalse);
+      expect(outbound.isActiveConnection(), isTrue);
+    });
+
+    test('answerer resets open timeout window when sending delayed ANSWER',
+        () async {
+      DateTime now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+      await withClock(Clock(() => now), () async {
+        final WormWorld answererWorld =
+            await createTestWorld('answerer', completeLoader: false);
+        final PeerWrapper answerer = answererWorld.network().peer;
+        final TestConnectionFactory connFactory =
+            getIt<ConnectionFactory>() as TestConnectionFactory;
+        connFactory.deferInboundAnswerForTest = true;
+
+        final TestServerChannel offererChannel =
+            TestServerChannel.withExplicitId('offerer');
+        offererChannel.connectedToServer = true;
+        final WebRtcDanceProto offer = WebRtcDanceProto()
+          ..sdp = 'sdp_offerer_answerer'
+          ..sdpType = 'offer'
+          ..candidates.add('candidate1');
+        offererChannel.sendData(
+          'answerer',
+          WebRtcNegotiationProto_Type.OFFER.value.toString(),
+          base64Encode(offer.writeToBuffer()),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        final ConnectionWrapper inbound = answerer.connections['offerer']!;
+        expect(connFactory.deferredInboundNegotiatorForTest, isNotNull);
+
+        // Simulate tab pause / slow ICE gathering past the 6s open timeout.
+        now = now.add(const Duration(seconds: 7));
+        expect(inbound.isClosedConnection(), isTrue);
+
+        // Sending ANSWER triggers wrapper.markSignalingActivity(), giving a
+        // fresh 6s window for ICE/DTLS to finish instead of instant timeout.
+        connFactory.deferredInboundNegotiatorForTest!.onIceCandidate(null);
+        await Future<void>.delayed(Duration.zero);
+        expect(inbound.isClosedConnection(), isFalse);
+      });
+    });
+
     test('In-game client ignores cross-game GameStates from both commanders and non-commanders and closes stray links',
         () async {
       final WormWorld hostA = await createTestWorld('a');

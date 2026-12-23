@@ -35,10 +35,30 @@ class PeerWrapper {
   List<String>? get activeIds =>
       _activeIds;
 
+  /// How long a timed-out outbound connection stays tombstoned so a late
+  /// WebRTC ANSWER can resurface it without a new signaling round-trip.
+  static const Duration TOMBSTONE_TTL = Duration(seconds: 30);
+
   // Peers we tried to connect with where opening failed completely.
   Set<String> _unreachablePeerIds = new Set();
   // Peers which we have has a connection to, but is now closed.
   Set<String> _closedConnectionPeers = new Set();
+  // Timed-out outbound offers parked briefly so a late ANSWER can resurface them.
+  final Map<String, ({ConnectionWrapper wrapper, DateTime tombstonedAt})>
+      _tombstonedConnections = {};
+
+  int get tombstonedCountForTest => _tombstonedConnections.length;
+
+  void _evictTombstone(String peerId, {bool closeRtc = true}) {
+    final entry = _tombstonedConnections.remove(peerId);
+    if (entry != null && closeRtc) {
+      try {
+        entry.wrapper.rtcConnection()?.close();
+      } catch (e, _) {
+        log.warning("Failed to close tombstoned RTCConnection $e");
+      }
+    }
+  }
 
   PeerWrapper(this._connectionFactory, this._network, this._hudMessages, this._configParams, this.serverChannel, this._packetListenerBindings, this._gaReporter, [this._sessionStorage]) {
     serverChannel.dataStream().listen((data) => _onServerMessage(data));
@@ -86,6 +106,7 @@ class PeerWrapper {
       log.warning("Already a connection to ${id}!");
       return existingConnection;
     }
+    _evictTombstone(id);
     ConnectionWrapper connectionWrapper = new ConnectionWrapper(
         _network, _hudMessages,
         id, _packetListenerBindings, _configParams, new ConnectionFrameHandler(_configParams), clock);
@@ -447,6 +468,16 @@ class PeerWrapper {
         removeClosedConnection(id);
       }
     }
+    if (_tombstonedConnections.isNotEmpty) {
+      final DateTime now = clock.now();
+      for (final String peerId in List.of(_tombstonedConnections.keys)) {
+        final entry = _tombstonedConnections[peerId]!;
+        if (now.difference(entry.tombstonedAt) >= TOMBSTONE_TTL) {
+          log.info("Tombstone expired for $peerId; closing RTCConnection.");
+          _evictTombstone(peerId);
+        }
+      }
+    }
   }
 
   void sendSingleStateUpdate(StateUpdate data,
@@ -581,6 +612,13 @@ class PeerWrapper {
       _closedConnectionPeers.add(id);
       _gaReporter.reportEvent("closed_after_open", "Connection", 1, closeContext);
     }
+    if (wrapper != null && !wrapper.wasOpen() && wrapper.awaitingRemoteAnswer) {
+      _evictTombstone(id);
+      _tombstonedConnections[id] =
+          (wrapper: wrapper, tombstonedAt: clock.now());
+      log.info("Tombstoned connection to $id awaiting late ANSWER.");
+      return;
+    }
     // Close the underlying WebRTC connection.
     try {
       wrapper?.rtcConnection()?.close();
@@ -675,8 +713,10 @@ class PeerWrapper {
         }
         if (acceptOffer) {
           log.info("Handling offer from ${src} offer: ${proto.toDebugString()}");
+          _evictTombstone(src);
           ConnectionWrapper wrapper = _createWrapper(src);
           wrapper.negotiator.onNegotiationComplete((WebRtcDanceProto proto) {
+            wrapper.markSignalingActivity();
             _sendNegotiatorPayload(wrapper.negotiator, proto, WebRtcNegotiationProto_Type.ANSWER);
           });
           wrapper.negotiator.onIceRestartCompleted((WebRtcDanceProto proto) {
@@ -693,9 +733,26 @@ class PeerWrapper {
       case WebRtcNegotiationProto_Type.ANSWER:
         ConnectionWrapper? connection = connections[src];
         if (connection == null) {
+          final entry = _tombstonedConnections[src];
+          if (entry != null) {
+            if (clock.now().difference(entry.tombstonedAt) < TOMBSTONE_TTL) {
+              _tombstonedConnections.remove(src);
+              connection = entry.wrapper;
+              connections[src] = connection;
+              _unreachablePeerIds.remove(src);
+              _closedConnectionPeers.remove(src);
+              connection.markSignalingActivity();
+              log.info("Resurfaced tombstoned connection to '$src' on late ANSWER.");
+            } else {
+              _evictTombstone(src);
+            }
+          }
+        }
+        if (connection == null) {
           log.warning("Received answer from unknown connection '$src'! Connections: ${connections.keys}");
         } else {
           log.info("Handling answer from ${src} offer: ${proto.toDebugString()}");
+          connection.markRemoteAnswerReceived();
           _connectionFactory.handleGotAnswer(connection.rtcConnection(), proto);
         }
         break;
