@@ -65,30 +65,6 @@ class WormWorld extends World {
   late SpatialGrid _spatialGrid;
 
   late int _width, _height;
-  // Realistic damped camera shake trauma in [0.0, 1.0] on local player hits.
-  static const double MAX_CAMERA_SHAKE_PX = 16.0;
-  double _cameraShakeTrauma = 0.0;
-  double get cameraShakeTrauma => _cameraShakeTrauma;
-
-  void addCameraShake(double trauma) {
-    if (trauma <= 0.0) {
-      return;
-    }
-    _cameraShakeTrauma = (_cameraShakeTrauma + trauma).clamp(0.0, 1.0);
-  }
-
-  Vec2 currentCameraShakeOffset() {
-    if (_cameraShakeTrauma <= 0.001) {
-      return Vec2.ZERO;
-    }
-    final double mag =
-        _cameraShakeTrauma * _cameraShakeTrauma * MAX_CAMERA_SHAKE_PX;
-    final double ox =
-        (sin(_skyTime * 53.0) * 0.65 + cos(_skyTime * 89.0) * 0.35) * mag;
-    final double oy =
-        (cos(_skyTime * 47.0) * 0.65 + sin(_skyTime * 79.0) * 0.35) * mag;
-    return Vec2(ox, oy);
-  }
   double _skyTime = 0.0;
   int _frameDebrisEffectCount = 0;
   bool soundEnabled = true;
@@ -1074,29 +1050,24 @@ class WormWorld extends World {
 
 
     _updateCamera(duration);
-    final Vec2 shakeOffset = currentCameraShakeOffset();
-    if (_cameraShakeTrauma > 0.0) {
-      _cameraShakeTrauma = max(0.0, _cameraShakeTrauma - duration * 2.4);
-    }
 
     if (_cameraZoom < 0.999 && byteWorld.canvas != null) {
-      _canvas.translate(_width / 2.0 + shakeOffset.x, _height / 2.0 + shakeOffset.y);
+      _canvas.translate(_width / 2.0, _height / 2.0);
       _canvas.scale(_cameraZoom, _cameraZoom);
       _canvas.translate(-_cameraCenter.x, -_cameraCenter.y);
       _canvas.drawImage(byteWorld.canvas!, 0, 0);
       _canvas.restore();
 
       _canvas.save();
-      _canvas.translate(_width / 2.0 + shakeOffset.x, _height / 2.0 + shakeOffset.y);
+      _canvas.translate(_width / 2.0, _height / 2.0);
       _canvas.scale(_cameraZoom, _cameraZoom);
       _canvas.translate(-_cameraCenter.x, -_cameraCenter.y);
     } else {
-      _canvas.translate(shakeOffset.x, shakeOffset.y);
       byteWorld.drawAt(_canvas, viewPoint.x, viewPoint.y);
       _canvas.restore();
 
       _canvas.save();
-      _canvas.translate(-viewPoint.x + shakeOffset.x, -viewPoint.y + shakeOffset.y);
+      _canvas.translate(-viewPoint.x, -viewPoint.y);
     }
     // Pass 1: step physics/collisions for all sprites and draw DrawLayer.WORLD
     // sprites in ID order. Non-WORLD sprites (e.g. Rope on DrawLayer.OVERLAY)
@@ -2156,17 +2127,11 @@ class WormWorld extends World {
           if (damageDoer == null) {
             if (sprite is LocalPlayerSprite) {
               sprite.takeDamage(damageTaken.toInt(), sprite, mod);
-              if (sprite == this.playerSprite) {
-                addCameraShake((damageTaken / 45.0).clamp(0.25, 0.95));
-              }
             } else {
               log.info("Skipping damage $damageTaken - not inflicted by player.");
             }
           } else {
             sprite.takeDamage(damageTaken.toInt(), damageDoer, mod);
-            if (sprite == this.playerSprite) {
-              addCameraShake((damageTaken / 45.0).clamp(0.25, 0.95));
-            }
           }
         }
       }

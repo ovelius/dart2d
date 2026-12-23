@@ -1,14 +1,8 @@
-Full game restart flow.
-Exit menu from game.
-Recap death action with score (also final score?)+ share
-Exit game button 
 Powersave detect?
-index.html instead!
 
 
 --- Added from codebase review ---
 17: Copy / Share Invite Link button in lobby & HUD for #!game=<uuid>&peer=<id> (and clear #! hash on match end).
-20: Client-side camera shake when remote damage reduces local player health over network sync (currently fires on commander takeDamage & explosions).
 21: Dynamic WebAudio pan/volume updates for moving looping sprites (e.g. Snake cloud) instead of freezing pan/volume at sound start.
 safeActiveConnections().length == 1).
 

@@ -1598,28 +1598,6 @@ void main() {
       expect(spectatorNear.volume, greaterThan(0.0));
     });
 
-    test('Local player damage triggers damped camera shake instead of white flash', () async {
-      final WormWorld world = await createTestWorld('shake1');
-      world.startAsServer('name1');
-      for (int i = 0; i < 40; i++) {
-        world.frameDraw(0.05);
-      }
-      final LocalPlayerSprite player = world.playerSprite!;
-      expect(world.cameraShakeTrauma, equals(0.0));
-      expect(world.currentCameraShakeOffset(), equals(Vec2.ZERO));
-
-      // Taking damage adds camera shake trauma and decays smoothly to zero.
-      player.takeDamage(30, player, Mod.ZOOKA);
-      expect(world.cameraShakeTrauma, greaterThan(0.2));
-      expect(world.currentCameraShakeOffset().sum(), greaterThan(0.0));
-
-      for (int i = 0; i < 30; i++) {
-        world.frameDraw(0.05);
-      }
-      expect(world.cameraShakeTrauma, equals(0.0));
-      expect(world.currentCameraShakeOffset(), equals(Vec2.ZERO));
-    });
-
     test('Remote client projectile fast-forwards by clamped one-way delay on fire', () async {
       final WormWorld worldA = await createTestWorld('ffa');
       final WormWorld worldB = await createTestWorld('ffb');

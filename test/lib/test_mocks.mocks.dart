@@ -2619,15 +2619,6 @@ class MockWormWorld extends _i1.Mock implements _i6.WormWorld {
           as _i12.PacketListenerBindings);
 
   @override
-  double get cameraShakeTrauma =>
-      (super.noSuchMethod(
-            Invocation.getter(#cameraShakeTrauma),
-            returnValue: 0.0,
-            returnValueForMissingStub: 0.0,
-          )
-          as double);
-
-  @override
   double get cameraZoom =>
       (super.noSuchMethod(
             Invocation.getter(#cameraZoom),
@@ -2785,27 +2776,6 @@ class MockWormWorld extends _i1.Mock implements _i6.WormWorld {
     Invocation.setter(#controlHelperTime, _controlHelperTime),
     returnValueForMissingStub: null,
   );
-
-  @override
-  void addCameraShake(double? trauma) => super.noSuchMethod(
-    Invocation.method(#addCameraShake, [trauma]),
-    returnValueForMissingStub: null,
-  );
-
-  @override
-  _i8.Vec2 currentCameraShakeOffset() =>
-      (super.noSuchMethod(
-            Invocation.method(#currentCameraShakeOffset, []),
-            returnValue: _FakeVec2_7(
-              this,
-              Invocation.method(#currentCameraShakeOffset, []),
-            ),
-            returnValueForMissingStub: _FakeVec2_7(
-              this,
-              Invocation.method(#currentCameraShakeOffset, []),
-            ),
-          )
-          as _i8.Vec2);
 
   @override
   void sendReactionEmoji(String? emoji) => super.noSuchMethod(
