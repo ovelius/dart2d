@@ -45,7 +45,6 @@ Severity levels:
 ## Gameplay, Rendering, Weapons, Audio & Death Clips
 
 ### High
-- **Unmatched `_canvas.restore()` every frame** (`lib/worlds/worm_world.dart:1176`): Previous `save`/`restore` pairs are already balanced, so `:1176` pops an extra canvas state frame every tick.
 - **`Mod` dropped from network explosions** (`lib/worlds/worm_world.dart:1870-1874,2093-2112,1941`): `ByteWorldDestruction` omits `mod`, so `clearFromNetworkUpdate` always uses `Mod.UNKNOWN` (losing `Mod.BANANA` audio and `Mod.HYPER` `fullExplosion`). `explosionAtSprite` also omits `mod: mod` when calling `_spawnExplosionVisuals`.
 - **`bedrockStep()` forces per-column GPU->CPU `getImageData` flushes & duplicate RGB check** (`lib/worlds/byteworld.dart:195-206,223-275`): Legacy non-procedural maps read back and put back one column at a time even though `_terrainRgba` was already read in `setWorldImage`.
 - **Mojibake string in SUPERBINGO callout** (`lib/sprites/worm_player.dart:913`): `"âš¡ SUPERBINGO! âš¡"` instead of `"⚡ SUPERBINGO! ⚡"`.

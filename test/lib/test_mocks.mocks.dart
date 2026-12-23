@@ -1340,12 +1340,6 @@ class MockNetwork extends _i1.Mock implements _i11.Network {
   );
 
   @override
-  void consumeFullFramesAfterBroadcast() => super.noSuchMethod(
-    Invocation.method(#consumeFullFramesAfterBroadcast, []),
-    returnValueForMissingStub: null,
-  );
-
-  @override
   void stateBundle(
     bool? keyFrame,
     _i13.GameStateUpdates? updates, {
@@ -1480,6 +1474,19 @@ class MockNetwork extends _i1.Mock implements _i11.Network {
             returnValueForMissingStub: false,
           )
           as bool);
+
+  @override
+  void addPeerDisconnectListener(void Function(String)? listener) =>
+      super.noSuchMethod(
+        Invocation.method(#addPeerDisconnectListener, [listener]),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void notifyPeerDisconnected(String? peerId) => super.noSuchMethod(
+    Invocation.method(#notifyPeerDisconnected, [peerId]),
+    returnValueForMissingStub: null,
+  );
 
   @override
   bool safeIsLobbyRelayAvailable(
@@ -2124,6 +2131,16 @@ class MockPeerWrapper extends _i1.Mock implements _i5.PeerWrapper {
             ),
           )
           as _i9.ConnectionWrapper);
+
+  @override
+  void sendNegotiatorPayloadForTest(
+    _i15.Negotiator? negotiator,
+    _i13.WebRtcDanceProto? proto,
+    _i13.WebRtcNegotiationProto_Type? type,
+  ) => super.noSuchMethod(
+    Invocation.method(#sendNegotiatorPayloadForTest, [negotiator, proto, type]),
+    returnValueForMissingStub: null,
+  );
 
   @override
   void setListenForNewPeers(bool? enabled) => super.noSuchMethod(
@@ -3944,13 +3961,10 @@ class MockConnectionWrapper extends _i1.Mock implements _i9.ConnectionWrapper {
           as int);
 
   @override
-  bool tick(double? duration, List<int>? removals) =>
-      (super.noSuchMethod(
-            Invocation.method(#tick, [duration, removals]),
-            returnValue: false,
-            returnValueForMissingStub: false,
-          )
-          as bool);
+  void tick(double? duration, List<int>? removals) => super.noSuchMethod(
+    Invocation.method(#tick, [duration, removals]),
+    returnValueForMissingStub: null,
+  );
 
   @override
   void sendSingleUpdate(_i13.StateUpdate? singleUpdate) => super.noSuchMethod(
@@ -4811,6 +4825,12 @@ class MockChunkHelper extends _i1.Mock implements _i11.ChunkHelper {
       );
 
   @override
+  void evictByteWorldCacheForPeer(String? peerId) => super.noSuchMethod(
+    Invocation.method(#evictByteWorldCacheForPeer, [peerId]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void replyWithImageData(
     _i13.ResourceRequest? request,
     _i9.ConnectionWrapper? connection,
@@ -5668,18 +5688,6 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
       );
 
   @override
-  void requestFullFrames([double? seconds = 0.3]) => super.noSuchMethod(
-    Invocation.method(#requestFullFrames, [seconds]),
-    returnValueForMissingStub: null,
-  );
-
-  @override
-  void tickFullFrameTimer(double? duration) => super.noSuchMethod(
-    Invocation.method(#tickFullFrameTimer, [duration]),
-    returnValueForMissingStub: null,
-  );
-
-  @override
   bool get remove =>
       (super.noSuchMethod(
             Invocation.getter(#remove),
@@ -6114,6 +6122,18 @@ class MockLocalPlayerSprite extends _i1.Mock implements _i10.LocalPlayerSprite {
   @override
   void moveToClosestNonSolid(_i6.ByteWorld? world) => super.noSuchMethod(
     Invocation.method(#moveToClosestNonSolid, [world]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void requestFullFrames([double? seconds = 0.3]) => super.noSuchMethod(
+    Invocation.method(#requestFullFrames, [seconds]),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void tickFullFrameTimer(double? duration) => super.noSuchMethod(
+    Invocation.method(#tickFullFrameTimer, [duration]),
     returnValueForMissingStub: null,
   );
 

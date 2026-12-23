@@ -24,7 +24,7 @@ webdev build
 `webdev build` in release mode does not emit `.js.map` files into `build/`. Run `dart compile js` afterwards to overwrite `build/wormworld.dart.js` with the minified bundle **and** generate `build/wormworld.dart.js.map`:
 
 ```powershell
-dart compile js -O2 --minify -o build/wormworld.dart.js web/wormworld.dart
+dart compile js -O3 --minify -o build/wormworld.dart.js web/wormworld.dart
 ```
 
 ## Deploying `build/`

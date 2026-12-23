@@ -1174,8 +1174,6 @@ class WormWorld extends World {
         _mobileControls.buttonLocation(MobileControls.WEAPON_SELECT_BUTTON), true);
     hudMessages.render(this, _canvas, duration);
 
-    _canvas.restore();
-
     if (_network.getGameState().hasWinner()) {
       deathClipRecorder.finalizePendingOnMatchEnd();
       _syncLocalDeathClipAvailability();
