@@ -1,5 +1,6 @@
 library dart2d;
 
+import 'package:clock/clock.dart';
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
@@ -82,6 +83,7 @@ void main() {
 
   test('Test worlds loads together', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Got client enter before loading completed");
     expectWarningContaining("Commander data update for missing");
     expectWarningContaining("Dropping old data");
@@ -143,6 +145,7 @@ void main() {
   test('Buffers byteworld data while loading', () async {
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     WormWorld w = await createTestWorld("w");
     w.startAsServer("w");
     // Step through each phase of world loading.
@@ -170,6 +173,7 @@ void main() {
 
   test('FiveLobbyPlayers_MaxThree_FirstThreeStartGame_RemainingTwoStayInLobbyAndStartOwnGame', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Got client enter before loading completed");
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Received offer from peer that has connection");
@@ -340,6 +344,7 @@ void main() {
 
   test('E2E_FourthPlayerCompletesFullLoaderJoinWithoutFullGameDisconnect', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Received offer from peer that has connection");
     expectWarningContaining("Commander data update for missing sprite");
@@ -424,6 +429,7 @@ void main() {
 
   test('Map selection tie-breaker within 1s: lowest natural ID wins and rolls back loser + updates bystander', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Got client enter before loading completed");
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Received offer from peer that has connection");
@@ -431,137 +437,146 @@ void main() {
     expectWarningContaining("Not parsing gamestate from");
     expectWarningContaining("Recieved player sprite not in Gamestate");
 
-    // Create 3 lobby peers ('a' < 'b' < 'c') in WORLD_SELECT.
-    WormWorld worldA = await createTestWorld("a",
-        signalPeerOpen: true,
-        setPlayer: true,
-        setPlayerImage: false,
-        selectMap: false,
-        completeLoader: false,
-        loadImages: true,
-        initByteWorld: false);
-    FakeImageFactory imageFactoryA = getIt<ImageFactory>() as FakeImageFactory;
-    LobbyNavigator selectorA = worldA.loader.lobbyNavigator;
+    DateTime now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+    await withClock(Clock(() => now), () async {
+      // Create 3 lobby peers ('a' < 'b' < 'c') in WORLD_SELECT.
+      WormWorld worldA = await createTestWorld("a",
+          signalPeerOpen: true,
+          setPlayer: true,
+          setPlayerImage: false,
+          selectMap: false,
+          completeLoader: false,
+          loadImages: true,
+          initByteWorld: false);
+      FakeImageFactory imageFactoryA = getIt<ImageFactory>() as FakeImageFactory;
+      LobbyNavigator selectorA = worldA.loader.lobbyNavigator;
 
-    WormWorld worldB = await createTestWorld("b",
-        signalPeerOpen: false,
-        setPlayer: true,
-        setPlayerImage: false,
-        selectMap: false,
-        completeLoader: false,
-        loadImages: true,
-        initByteWorld: false);
-    FakeImageFactory imageFactoryB = getIt<ImageFactory>() as FakeImageFactory;
+      WormWorld worldB = await createTestWorld("b",
+          signalPeerOpen: false,
+          setPlayer: true,
+          setPlayerImage: false,
+          selectMap: false,
+          completeLoader: false,
+          loadImages: true,
+          initByteWorld: false);
+      FakeImageFactory imageFactoryB = getIt<ImageFactory>() as FakeImageFactory;
 
-    WormWorld worldC = await createTestWorld("c",
-        signalPeerOpen: false,
-        setPlayer: true,
-        setPlayerImage: true,
-        selectMap: false,
-        completeLoader: false,
-        loadImages: true,
-        initByteWorld: false);
-    FakeImageFactory imageFactoryC = getIt<ImageFactory>() as FakeImageFactory;
-    LobbyNavigator selectorC = worldC.loader.lobbyNavigator;
+      WormWorld worldC = await createTestWorld("c",
+          signalPeerOpen: false,
+          setPlayer: true,
+          setPlayerImage: true,
+          selectMap: false,
+          completeLoader: false,
+          loadImages: true,
+          initByteWorld: false);
+      FakeImageFactory imageFactoryC = getIt<ImageFactory>() as FakeImageFactory;
+      LobbyNavigator selectorC = worldC.loader.lobbyNavigator;
 
-    await signalOpen(worldB, ["a"]);
-    await signalOpen(worldC, ["a", "b"]);
+      await signalOpen(worldB, ["a"]);
+      await signalOpen(worldC, ["a", "b"]);
 
-    // Let all peers finish initial ping/pong while 'a' & 'b' are still in
-    // PLAYER_SELECT and 'c' reaches WORLD_SELECT (1/1 vote).
-    for (int i = 0; i < 8; i++) {
+      // Let all peers finish initial ping/pong while 'a' & 'b' are still in
+      // PLAYER_SELECT and 'c' reaches WORLD_SELECT (1/1 vote).
+      for (int i = 0; i < 8; i++) {
+        now = now.add(const Duration(milliseconds: 50));
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+      expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
+      expect(worldC.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+
+      // Buffer 'c' so 'c' (1/1 on Lunar) and 'a'+'b' (2/2 on Villa) can start
+      // simultaneously before their WORLD_SELECT votes cross.
+      for (TestConnection conn in testConnections['c'] ?? const <TestConnection>[]) {
+        conn.buffer = true;
+      }
+
+      // Now 'a' and 'b' enter WORLD_SELECT and pick Villa (0); 'c' picks Lunar (5).
+      selectorA.maybeSelectPlayerOrMap();
+      worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
+      now = now.add(const Duration(milliseconds: 50));
       worldA.frameDraw(0.05);
       worldB.frameDraw(0.05);
-      worldC.frameDraw(0.05);
-    }
-    expect(worldA.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
-    expect(worldB.loader.currentState(), equals(LoaderState.PLAYER_SELECT));
-    expect(worldC.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+      expect(worldA.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+      expect(worldB.loader.currentState(), equals(LoaderState.WORLD_SELECT));
 
-    // Buffer 'c' so 'c' (1/1 on Lunar) and 'a'+'b' (2/2 on Villa) can start
-    // simultaneously before their WORLD_SELECT votes cross.
-    for (TestConnection conn in testConnections['c'] ?? const <TestConnection>[]) {
-      conn.buffer = true;
-    }
+      selectorA.setSelectedMapIndexForTest(0);
+      worldB.loader.lobbyNavigator.setSelectedMapIndexForTest(0);
+      selectorC.setSelectedMapIndexForTest(5);
+      for (int i = 0; i < 12; i++) {
+        now = now.add(const Duration(milliseconds: 50));
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+      }
 
-    // Now 'a' and 'b' enter WORLD_SELECT and pick Villa (0); 'c' picks Lunar (5).
-    selectorA.maybeSelectPlayerOrMap();
-    worldB.loader.lobbyNavigator.maybeSelectPlayerOrMap();
-    worldA.frameDraw(0.05);
-    worldB.frameDraw(0.05);
-    expect(worldA.loader.currentState(), equals(LoaderState.WORLD_SELECT));
-    expect(worldB.loader.currentState(), equals(LoaderState.WORLD_SELECT));
+      // t = 0.0s: 'a' selects Villa! Bystander 'b' receives 'a's Villa selection first.
+      selectorA.maybeSelectPlayerOrMap();
+      final String mapChosenByA = selectorA.selectedWorldName!;
+      expect(parseGeneratedMapName(mapChosenByA)!.theme.id, equals(WorldThemeId.villa));
 
-    selectorA.setSelectedMapIndexForTest(0);
-    worldB.loader.lobbyNavigator.setSelectedMapIndexForTest(0);
-    selectorC.setSelectedMapIndexForTest(5);
-    for (int i = 0; i < 12; i++) {
-      worldA.frameDraw(0.05);
-      worldB.frameDraw(0.05);
-    }
+      await imageFactoryA.completeAllImages();
+      await imageFactoryB.completeAllImages();
+      // Advance 0.35s (< 1.0s tie-break window!): 'a' even completes startAsServer()!
+      for (int i = 0; i < 7; i++) {
+        now = now.add(const Duration(milliseconds: 50));
+        worldA.frameDraw(0.05);
+        worldB.frameDraw(0.05);
+        worldC.frameDraw(0.05);
+      }
+      expect(worldA.loaderCompleted(), isTrue);
+      expect(worldA.isCommander, isTrue);
 
-    // t = 0.0s: 'a' selects Villa! Bystander 'b' receives 'a's Villa selection first.
-    selectorA.maybeSelectPlayerOrMap();
-    final String mapChosenByA = selectorA.selectedWorldName!;
-    expect(parseGeneratedMapName(mapChosenByA)!.theme.id, equals(WorldThemeId.villa));
+      // t = 0.35s (< 1.0s!): 'c' (higher natural ID: 'c' > 'a') selects Lunar!
+      selectorC.maybeSelectPlayerOrMap();
+      final String mapChosenByC = selectorC.selectedWorldName!;
+      expect(parseGeneratedMapName(mapChosenByC)!.theme.id, equals(WorldThemeId.lunar));
+      expect(mapChosenByC, isNot(equals(mapChosenByA)));
 
-    await imageFactoryA.completeAllImages();
-    await imageFactoryB.completeAllImages();
-    // Advance 0.35s (< 1.0s tie-break window!): 'a' even completes startAsServer()!
-    for (int i = 0; i < 7; i++) {
-      worldA.frameDraw(0.05);
-      worldB.frameDraw(0.05);
-      worldC.frameDraw(0.05);
-    }
-    expect(worldA.loaderCompleted(), isTrue);
-    expect(worldA.isCommander, isTrue);
+      // Flush packets so 'a's and 'c's selections cross on the wire!
+      for (TestConnection conn in testConnections['c'] ?? const <TestConnection>[]) {
+        conn.buffer = false;
+        conn.flushBuffer();
+      }
 
-    // t = 0.35s (< 1.0s!): 'c' (higher natural ID: 'c' > 'a') selects Lunar!
-    selectorC.maybeSelectPlayerOrMap();
-    final String mapChosenByC = selectorC.selectedWorldName!;
-    expect(parseGeneratedMapName(mapChosenByC)!.theme.id, equals(WorldThemeId.lunar));
-    expect(mapChosenByC, isNot(equals(mapChosenByA)));
-
-    // Flush packets so 'a's and 'c's selections cross on the wire!
-    for (TestConnection conn in testConnections['c'] ?? const <TestConnection>[]) {
-      conn.buffer = false;
-      conn.flushBuffer();
-    }
-
-    await imageFactoryA.completeAllImages();
-    await imageFactoryB.completeAllImages();
-    await imageFactoryC.completeAllImages();
-
-    for (int i = 0; i < 6; i++) {
-      worldC.frameDraw(0.08);
-      worldA.frameDraw(0.08);
-      worldB.frameDraw(0.08);
       await imageFactoryA.completeAllImages();
       await imageFactoryB.completeAllImages();
       await imageFactoryC.completeAllImages();
-    }
 
-    for (int i = 0; i < 20; i++) {
-      worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
-      worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
-      worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
-    }
+      for (int i = 0; i < 6; i++) {
+        now = now.add(const Duration(milliseconds: 80));
+        worldC.frameDraw(0.08);
+        worldA.frameDraw(0.08);
+        worldB.frameDraw(0.08);
+        await imageFactoryA.completeAllImages();
+        await imageFactoryB.completeAllImages();
+        await imageFactoryC.completeAllImages();
+      }
 
-    // Lowest natural ID 'a' won the tie-break (matching commanderIdOutranks);
-    // 'c' rolled back its Lunar selection and joined 'a's Villa game with 'b'!
-    expect(worldA.isCommander, isTrue);
-    expect(worldC.isCommander, isFalse);
-    expect(worldB.isCommander, isFalse);
-    expect(worldA.loaderCompleted(), isTrue);
-    expect(worldB.loaderCompleted(), isTrue);
-    expect(worldC.loaderCompleted(), isTrue);
+      for (int i = 0; i < 20; i++) {
+        now = now.add(Duration(milliseconds: (KEY_FRAME_DEFAULT / 5 * 1000).round()));
+        worldC.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldA.frameDraw(KEY_FRAME_DEFAULT / 5);
+        worldB.frameDraw(KEY_FRAME_DEFAULT / 5);
+      }
 
-    for (WormWorld w in [worldA, worldB, worldC]) {
-      expect(w.network().getGameState().gameStateProto.actingCommanderId, equals('a'));
-      expect(w.network().getGameState().gameStateProto.mapName, equals(mapChosenByA));
-      expect(w.gravity.y, isNot(equals(LUNAR_WORLD_GRAVITY)));
-      expect(w.network().getGameState().playerInfoList(), hasLength(3));
-    }
+      // Lowest natural ID 'a' won the tie-break (matching commanderIdOutranks);
+      // 'c' rolled back its Lunar selection and joined 'a's Villa game with 'b'!
+      expect(worldA.isCommander, isTrue);
+      expect(worldC.isCommander, isFalse);
+      expect(worldB.isCommander, isFalse);
+      expect(worldA.loaderCompleted(), isTrue);
+      expect(worldB.loaderCompleted(), isTrue);
+      expect(worldC.loaderCompleted(), isTrue);
+
+      for (WormWorld w in [worldA, worldB, worldC]) {
+        expect(w.network().getGameState().gameStateProto.actingCommanderId, equals('a'));
+        expect(w.network().getGameState().gameStateProto.mapName, equals(mapChosenByA));
+        expect(w.gravity.y, isNot(equals(LUNAR_WORLD_GRAVITY)));
+        expect(w.network().getGameState().playerInfoList(), hasLength(3));
+      }
+    });
   });
 
   test('Map selection tie-breaker does NOT rollback local map after 1 second window expires', () async {
@@ -613,6 +628,7 @@ void main() {
 
   test('Commander change mid-join: graceful transferCommander during LOADING_GAMESTATE elects in-game peer and completes join', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Received offer from peer that has connection");
     expectWarningContaining("Commander data update for missing sprite");
@@ -690,6 +706,7 @@ void main() {
   test('Commander change mid-join: abrupt commander crash during LOADING_ENTERING_GAME and unsynced handshake', () async {
     ConnectionWrapper.THROW_SEND_ERRORS_FOR_TEST = false;
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Dropping old data");
     expectWarningContaining("Received offer from peer that has connection");
     expectWarningContaining("Commander data update for missing sprite");
@@ -861,6 +878,7 @@ void main() {
 
   test('Non-commander receiving clientEnter forwards actual GameState so joiner learns new commander', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Not parsing gamestate from");
     expectWarningContaining("Recieved player sprite not in Gamestate");
     expectWarningContaining("Received offer from peer that has connection");
@@ -912,6 +930,7 @@ void main() {
 
   test('Non-commander receiving clientConnect forwards actual GameState so joiner redirects to new commander', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Not parsing gamestate from");
     expectWarningContaining("Recieved player sprite not in Gamestate");
     expectWarningContaining("Received offer from peer that has connection");
@@ -954,6 +973,7 @@ void main() {
 
   test('connectToAllPeersInGameState resets hasHadConnectionTo and reconnects to actingCommanderId', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     WormWorld worldA = await createTestWorld('a');
     WormWorld worldB = await createTestWorld('b');
     worldA.startAsServer('nameA');
@@ -983,6 +1003,7 @@ void main() {
 
   test('connectToAllPeersInGameState with third peer requires bridge to reach actingCommanderId', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Received offer from peer that has connection?");
     WormWorld worldA = await createTestWorld('a');
     WormWorld bridgeB = await createTestWorld('b');
@@ -1020,6 +1041,7 @@ void main() {
 
   test('connectToAllPeersInGameState auto-heals dropped client-to-client connections up to retry cap', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Received offer from peer that has connection?");
     WormWorld worldA = await createTestWorld('a');
     WormWorld clientB = await createTestWorld('b');
@@ -1128,6 +1150,7 @@ void main() {
 
   test('Client recovers when commander has stale handshake with missing playerInfo', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     final WormWorld commander = await createTestWorld("a");
     commander.startAsServer("a");
     frameDraws(commander);
@@ -1166,6 +1189,7 @@ void main() {
 
   test('Client recovers when commander has existing inGame playerInfo and client lost handshake', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     final WormWorld commander = await createTestWorld("a");
     commander.startAsServer("a");
     frameDraws(commander);
@@ -1211,6 +1235,7 @@ void main() {
 
   test('Joining client accepts CommanderGameReply despite stale actingCommanderId and keeps handshake on GameState sync', () async {
     expectWarningContaining("Duplicate handshake received");
+    expectWarningContaining("!!Loader tick took");
     expectWarningContaining("Not parsing gamestate from");
     expectWarningContaining("Recieved player sprite not in Gamestate");
     final WormWorld commander = await createTestWorld("a");

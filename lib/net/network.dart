@@ -1437,48 +1437,147 @@ class Network {
     return gameState.isConnected(a, b) && gameState.isConnected(b, a);
   }
 
+  _StateBundlePassCache? _stateBundlePassCache;
+
+  /// Begins a per-tick broadcast cache so shared `LOCAL` sprite updates,
+  /// commander-to-owner updates, key states, and the urgent `GameStateProto`
+  /// flag are computed once across all peer recipients in a single pass.
+  void beginStateBundlePass() {
+    _stateBundlePassCache = _StateBundlePassCache();
+  }
+
+  /// Ends the current per-tick broadcast cache.
+  void endStateBundlePass() {
+    _stateBundlePassCache = null;
+  }
+
   void stateBundle(bool keyFrame, GameStateUpdates updates, {String? recipientId}) {
     clearPendingCommandTransferIfStaleOrDisconnected();
-    for (int networkId in _spriteIndex.spriteIds()) {
-      Sprite sprite = _spriteIndex[networkId]!;
-      if (sprite.networkType == NetworkType.LOCAL) {
-        updates.spriteUpdates.add(toSpriteUpdate(
-          sprite as MovingSprite,
-          keyFrame,
-        ));
-      } else if (isCommander()) {
-        if (keyFrame &&
-            recipientId != null &&
-            sprite is MovingSprite &&
-            sprite.networkType == NetworkType.REMOTE_FORWARD &&
-            sprite.ownerId != null &&
-            sprite.ownerId != recipientId &&
-            !_hasMutualDirectConnection(sprite.ownerId!, recipientId)) {
-          // Guarantee non-commanders without a confirmed mutual direct P2P
-          // link receive full-frame client-owned sprites (player sprites,
-          // ropes) on the commander's regular monotonic keyframes.
-          updates.spriteUpdates.add(toSpriteUpdate(sprite, true));
+    final _StateBundlePassCache? cache = _stateBundlePassCache;
+    final bool commander = isCommander();
+    final bool includeCommanderData =
+        commander && _pendingCommandTransfer == null;
+
+    if (cache != null) {
+      List<SpriteUpdate>? localUpdates =
+          keyFrame ? cache.localKeyFrameSprites : cache.localDeltaSprites;
+      if (localUpdates == null) {
+        localUpdates = <SpriteUpdate>[];
+        final List<SpriteUpdate>? commanderDataUpdates =
+            includeCommanderData && cache.commanderDataSprites == null
+                ? <SpriteUpdate>[]
+                : null;
+        for (int networkId in _spriteIndex.spriteIds()) {
+          Sprite sprite = _spriteIndex[networkId]!;
+          if (sprite.networkType == NetworkType.LOCAL) {
+            localUpdates.add(toSpriteUpdate(sprite as MovingSprite, keyFrame));
+          } else if (commanderDataUpdates != null &&
+              sprite.hasCommanderToOwnerData()) {
+            commanderDataUpdates.add(SpriteUpdate()
+              ..spriteId = networkId
+              ..flags = Sprite.FLAG_COMMANDER_DATA
+              ..commanderToOwnerData = sprite.getCommanderToOwnerData());
+          }
         }
-        if (_pendingCommandTransfer == null &&
-            sprite.hasCommanderToOwnerData()) {
-          SpriteUpdate update = SpriteUpdate()
-            ..spriteId = networkId
-            ..flags = Sprite.FLAG_COMMANDER_DATA
-            ..commanderToOwnerData = sprite.getCommanderToOwnerData();
-          updates.spriteUpdates.add(update);
+        if (keyFrame) {
+          cache.localKeyFrameSprites = localUpdates;
+        } else {
+          cache.localDeltaSprites = localUpdates;
+        }
+        if (commanderDataUpdates != null) {
+          cache.commanderDataSprites = commanderDataUpdates;
+        }
+      }
+      updates.spriteUpdates.addAll(localUpdates);
+      if (includeCommanderData) {
+        List<SpriteUpdate>? commanderDataUpdates = cache.commanderDataSprites;
+        if (commanderDataUpdates == null) {
+          commanderDataUpdates = <SpriteUpdate>[];
+          for (int networkId in _spriteIndex.spriteIds()) {
+            Sprite sprite = _spriteIndex[networkId]!;
+            if (sprite.networkType != NetworkType.LOCAL &&
+                sprite.hasCommanderToOwnerData()) {
+              commanderDataUpdates.add(SpriteUpdate()
+                ..spriteId = networkId
+                ..flags = Sprite.FLAG_COMMANDER_DATA
+                ..commanderToOwnerData = sprite.getCommanderToOwnerData());
+            }
+          }
+          cache.commanderDataSprites = commanderDataUpdates;
+        }
+        updates.spriteUpdates.addAll(commanderDataUpdates);
+      }
+      if (commander && keyFrame && recipientId != null) {
+        for (int networkId in _spriteIndex.spriteIds()) {
+          Sprite sprite = _spriteIndex[networkId]!;
+          if (sprite.networkType == NetworkType.REMOTE_FORWARD &&
+              sprite is MovingSprite &&
+              sprite.ownerId != null &&
+              sprite.ownerId != recipientId &&
+              !_hasMutualDirectConnection(sprite.ownerId!, recipientId)) {
+            updates.spriteUpdates.add(toSpriteUpdate(sprite, true));
+          }
+        }
+      }
+    } else {
+      for (int networkId in _spriteIndex.spriteIds()) {
+        Sprite sprite = _spriteIndex[networkId]!;
+        if (sprite.networkType == NetworkType.LOCAL) {
+          updates.spriteUpdates.add(toSpriteUpdate(
+            sprite as MovingSprite,
+            keyFrame,
+          ));
+        } else if (commander) {
+          if (keyFrame &&
+              recipientId != null &&
+              sprite is MovingSprite &&
+              sprite.networkType == NetworkType.REMOTE_FORWARD &&
+              sprite.ownerId != null &&
+              sprite.ownerId != recipientId &&
+              !_hasMutualDirectConnection(sprite.ownerId!, recipientId)) {
+            // Guarantee non-commanders without a confirmed mutual direct P2P
+            // link receive full-frame client-owned sprites (player sprites,
+            // ropes) on the commander's regular monotonic keyframes.
+            updates.spriteUpdates.add(toSpriteUpdate(sprite, true));
+          }
+          if (_pendingCommandTransfer == null &&
+              sprite.hasCommanderToOwnerData()) {
+            SpriteUpdate update = SpriteUpdate()
+              ..spriteId = networkId
+              ..flags = Sprite.FLAG_COMMANDER_DATA
+              ..commanderToOwnerData = sprite.getCommanderToOwnerData();
+            updates.spriteUpdates.add(update);
+          }
         }
       }
     }
-    final Set<String> currentConnectionIds = _currentValidConnectionIds();
-    final bool clientStatusChanged =
+
+    final Set<String> currentConnectionIds =
+        cache?.currentConnectionIds ?? _currentValidConnectionIds();
+    final bool clientStatusChanged = cache?.clientStatusChanged ??
         !_sameConnectionIdSet(_lastReportedConnectionIds, currentConnectionIds);
-    if (isCommander() && (keyFrame || clientStatusChanged) && peer.id != null) {
+    if (cache != null) {
+      cache.currentConnectionIds = currentConnectionIds;
+      cache.clientStatusChanged = clientStatusChanged;
+    }
+
+    if (commander &&
+        (keyFrame || clientStatusChanged) &&
+        peer.id != null &&
+        (cache == null || !cache.commanderStatusUpdated)) {
       _handleClientStatusData(peer.id!, _createClientStatusData());
       _lastReportedConnectionIds = currentConnectionIds;
+      if (cache != null) {
+        cache.commanderStatusUpdated = true;
+      }
     }
-    if (!isCommander()) {
-      updates.stateUpdate.add(StateUpdate()
-        ..keyState = _localKeyState.toKeyStateProto());
+    if (!commander) {
+      final KeyStateProto keyStateProto =
+          cache?.keyStateProto ?? _localKeyState.toKeyStateProto();
+      if (cache != null) {
+        cache.keyStateProto = keyStateProto;
+      }
+      updates.stateUpdate.add(StateUpdate()..keyState = keyStateProto);
       final String commanderId = gameState.gameStateProto.actingCommanderId;
       if ((keyFrame || clientStatusChanged) &&
           (recipientId == null || recipientId == commanderId)) {
@@ -1486,12 +1585,17 @@ class Network {
           ..clientStatusData = _createClientStatusData());
         _lastReportedConnectionIds = currentConnectionIds;
       }
-    } else if (keyFrame || gameState.retrieveAndResetUrgentData()) {
-      gameState
-          .playerInfoByConnectionId(peer.id!)
-          ?.fps = _drawFps.fps();
-      updates.stateUpdate.add(StateUpdate()
-        ..gameState = gameState.gameStateProto);
+    } else {
+      final bool sendUrgent = cache != null
+          ? (cache.urgentGameState ??= gameState.retrieveAndResetUrgentData())
+          : gameState.retrieveAndResetUrgentData();
+      if (keyFrame || sendUrgent) {
+        gameState
+            .playerInfoByConnectionId(peer.id!)
+            ?.fps = _drawFps.fps();
+        updates.stateUpdate.add(StateUpdate()
+          ..gameState = gameState.gameStateProto);
+      }
     }
   }
 
@@ -1701,4 +1805,15 @@ class Network {
       world.resetPartialJoinForNewCommander(null);
     }
   }
+}
+
+class _StateBundlePassCache {
+  List<SpriteUpdate>? localDeltaSprites;
+  List<SpriteUpdate>? localKeyFrameSprites;
+  List<SpriteUpdate>? commanderDataSprites;
+  KeyStateProto? keyStateProto;
+  bool? urgentGameState;
+  Set<String>? currentConnectionIds;
+  bool? clientStatusChanged;
+  bool commanderStatusUpdated = false;
 }

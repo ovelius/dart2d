@@ -2340,6 +2340,17 @@ void main() {
       expect(flareA.strikeConfirmed, isTrue);
       expect(flareA.remove, isFalse,
           reason: "Confirmed flare stays active to animate INCOMING! airstrike beacon");
+      // Verify pigeons spawn far away from their drop column (> 200px upwind)
+      // before stepping keyframes forward to sync them to client B.
+      List<BomberPigeonProjectile> pigeonsA = worldA.spriteIndex
+          .spriteIds()
+          .map((id) => worldA.spriteIndex[id])
+          .whereType<BomberPigeonProjectile>()
+          .toList();
+      expect(pigeonsA.length, equals(PigeonStrikeFlare.PIGEON_COUNT));
+      for (final BomberPigeonProjectile p in pigeonsA) {
+        expect((p.centerPoint().x - p.dropX).abs(), greaterThan(200.0));
+      }
       // Flush network keyframe so client B receives strikeConfirmed = true AND newly spawned pigeons!
       for (int i = 0; i < 2; i++) {
         worldA.frameDraw(KEY_FRAME_DEFAULT);
@@ -2348,22 +2359,12 @@ void main() {
       expect(flareB.strikeConfirmed, isTrue);
       flareB.draw(canvas.context2D, false);
 
-      List<BomberPigeonProjectile> pigeonsA = worldA.spriteIndex
-          .spriteIds()
-          .map((id) => worldA.spriteIndex[id])
-          .whereType<BomberPigeonProjectile>()
-          .toList();
       List<BomberPigeonProjectile> pigeonsB = worldB.spriteIndex
           .spriteIds()
           .map((id) => worldB.spriteIndex[id])
           .whereType<BomberPigeonProjectile>()
           .toList();
-      expect(pigeonsA.length, equals(PigeonStrikeFlare.PIGEON_COUNT));
       expect(pigeonsB.length, equals(PigeonStrikeFlare.PIGEON_COUNT));
-      // Verify pigeons spawn far away from their drop column (> 200px upwind)!
-      for (final BomberPigeonProjectile p in pigeonsA) {
-        expect((p.centerPoint().x - p.dropX).abs(), greaterThan(200.0));
-      }
       pigeonsB.first.draw(canvas.context2D, false);
 
       // Step flight so pigeons fly in from afar, cross dropX across the wider carpet spread, and drop all 5 bird droppings!

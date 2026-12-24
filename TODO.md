@@ -21,7 +21,7 @@ Severity levels:
 
 ### Medium
 - **O(S*N^2) forwarding & per-sprite packetization in `parseBundle`** (`lib/net/network.dart:1362-1380`): Calls `safeActiveConnections()` inside the per-sprite loop and wraps each single sprite in its own `GameStateUpdates` envelope + `writeToBuffer()` per recipient instead of batching.
-- **#30: O(S*N) per-tick sprite serialization in `stateBundle`** (`lib/net/network.dart:1406-1459`): Re-serializes every `LOCAL` sprite and `gameStateProto` separately per recipient each tick (~8.4% CPU in `trace7`). Cache and serialize the shared base once per `(tickConnections pass, keyFrame)`.
+- **#30 (Phase 2 remaining): Share serialized `Uint8List` base bytes across recipients** (`lib/net/network.dart:1440-1596`): Phase 1 (per-pass proto caching + `retrieveAndResetUrgentData()` fix) is done; Phase 2 can pre-serialize the shared `GameStateUpdates` base once per `(pass, keyFrame)` to skip redundant `CodedBufferWriter.writeTo` + `_isInt` per peer on 4–6 player games.
 - **`LobbyNavigator` leaks `window` `popstate` listener & assumes non-null `playerName`** (`lib/worlds/lobby_navigator.dart:254-255,1168`): `addEventListener('popstate', ...)` has no removal, and `_localStorage['playerName']` (nullable) is assigned to non-nullable protobuf `String name`.
 - **`PeerWrapper.sendDataWithKeyFramesToAll` assertion/null-deref on missing `onlySendTo`** (`lib/net/peer.dart:493-496`): `assert(connection != null)` crashes if `onlySendTo` disconnects between lookup and send.
 - **Unclosed `RTCPeerConnection` leak on partial-join commander loss** (`lib/net/network.dart:1622-1629`): `handleCommanderLostWhileJoining` removes unopened entries from `peer.connections` without closing `rtcConnection`.

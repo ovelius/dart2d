@@ -451,6 +451,7 @@ class PeerWrapper {
 
   void tickConnections(double duration, List<int> removals) {
     List<String> closedConnections = [];
+    _network.beginStateBundlePass();
     for (String key in List.of(connections.keys)) {
       ConnectionWrapper? connection = connections[key];
       if (connection == null) {
@@ -467,6 +468,7 @@ class PeerWrapper {
       _unreachablePeerIds.remove(key);
       connection.tick(duration, removals);
     }
+    _network.endStateBundlePass();
     if (closedConnections.length > 0) {
       for (String id in closedConnections) {
         removeClosedConnection(id);

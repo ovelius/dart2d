@@ -4303,5 +4303,41 @@ void main() {
       expect(decoded.sdp, equals('explicit-restart-sdp'));
       expect(decoded.candidates, equals(<String>['explicit-candidate']));
     });
+
+    test('stateBundle pass cache delivers urgent GameState to all peers and reuses local sprite protos',
+        () async {
+      final WormWorld hostWorld = await createTestWorld('ubHost');
+      hostWorld.startAsServer('host');
+      hostWorld.spriteIndex.putPendingSpritesInWorld();
+
+      final Network net = hostWorld.network();
+      net.gameState.markAsUrgent();
+
+      final GameStateUpdates peer1Bundle = GameStateUpdates();
+      final GameStateUpdates peer2Bundle = GameStateUpdates();
+
+      net.beginStateBundlePass();
+      net.stateBundle(false, peer1Bundle, recipientId: 'peer1');
+      net.stateBundle(false, peer2Bundle, recipientId: 'peer2');
+      net.endStateBundlePass();
+
+      // Both peers must receive the urgent GameState update on this single pass.
+      expect(peer1Bundle.stateUpdate.any((StateUpdate u) => u.hasGameState()),
+          isTrue);
+      expect(peer2Bundle.stateUpdate.any((StateUpdate u) => u.hasGameState()),
+          isTrue);
+      // Local sprite update protos are shared across peers within the pass.
+      expect(peer1Bundle.spriteUpdates, isNotEmpty);
+      expect(peer2Bundle.spriteUpdates.first,
+          same(peer1Bundle.spriteUpdates.first));
+
+      // Urgent flag is cleared after the pass completes.
+      final GameStateUpdates nextPassBundle = GameStateUpdates();
+      net.beginStateBundlePass();
+      net.stateBundle(false, nextPassBundle, recipientId: 'peer1');
+      net.endStateBundlePass();
+      expect(nextPassBundle.stateUpdate.any((StateUpdate u) => u.hasGameState()),
+          isFalse);
+    });
   });
 }
