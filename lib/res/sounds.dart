@@ -285,8 +285,6 @@ class Sounds implements NetworkResourceStore {
   }
 
   stopPlayId(String playId) {
-    if (!soundEnabled) return;
-
     final AudioBufferSourceNode? activeBufferSource =
         _uniqueBufferSources.remove(playId);
     if (activeBufferSource != null) {
@@ -310,7 +308,7 @@ class Sounds implements NetworkResourceStore {
     if (!element.paused) {
       element.pause();
     }
-    element.volume = volume;
+    element.volume = volume.clamp(0.0, 1.0);
     element.currentTime = 0;
     if (element.readyState == HTMLMediaElement.HAVE_NOTHING) {
       if (!_pendingCanPlay.add(element)) {
@@ -548,8 +546,13 @@ class Sounds implements NetworkResourceStore {
       final String timestampKey = cacheTimestampKeyFor(sound.url);
       if (storage.containsKey(key) && storage.containsKey(timestampKey)) {
         final String millis = storage[timestampKey];
+        final int? parsedMillis = int.tryParse(millis);
+        if (parsedMillis == null) {
+          _removeFromLocalStorage(sound.url);
+          continue;
+        }
         final DateTime cacheTime =
-            DateTime.fromMillisecondsSinceEpoch(int.parse(millis));
+            DateTime.fromMillisecondsSinceEpoch(parsedMillis);
         if (cacheTime.add(CACHE_TIME).isAfter(now)) {
           final String data = storage[key];
           if (!verifyResourceDataHash(index, data)) {

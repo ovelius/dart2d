@@ -71,6 +71,7 @@ class Weapon {
   }
   
   int reloadPercent() {
+    if (reloadTime <= 0) return 0;
     return (untilReload * 100 ~/ reloadTime);
   }
 

@@ -736,6 +736,9 @@ class ConnectionWrapper {
       // Check how many keyframes the remote peer is currenlty behind.
       // We might decide to close the connection because of this.
       checkIfShouldClose(data.keyFrame);
+      if (closed) {
+        return;
+      }
     }
     // Resend any unacked reliable updates that are due via fast retransmit or keyframe,
     // then store newly sent reliable updates with their sentFrame and timestamp.

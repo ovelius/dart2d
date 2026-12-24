@@ -498,11 +498,13 @@ class PeerWrapper {
     List<String> closedConnections = [];
     for (String key in onlySendTo == null ? List.of(connections.keys) : [onlySendTo]) {
       ConnectionWrapper? connection = connections[key];
-      assert(connection != null);
-      if (dontSendTo != null && dontSendTo == connection!.id) {
+      if (connection == null) {
         continue;
       }
-      if (connection!.isClosedConnection()) {
+      if (dontSendTo != null && dontSendTo == connection.id) {
+        continue;
+      }
+      if (connection.isClosedConnection()) {
         closedConnections.add(key);
         continue;
       }
@@ -702,6 +704,7 @@ class PeerWrapper {
             log.info(
                 "Glare tie-break: yielding unopened outbound connection to $src and accepting offer.");
             connections.remove(src);
+            connection.closed = true;
             connection.rtcConnection()?.close();
             acceptOffer = true;
           } else if (!connection.wasOpen() && !connection.isActiveConnection()) {

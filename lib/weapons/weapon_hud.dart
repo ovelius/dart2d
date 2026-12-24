@@ -853,7 +853,7 @@ extension WeaponStateHud on WeaponState {
         _drawLaserSight(context);
       } else if (owner.drawWeaponHelpers()) {
         _drawTrajectoryGuide(context);
-        if (getSelectedWeapon().name == "Brick builder") {
+        if (getSelectedWeapon().mod == Mod.BRICK) {
           _drawBrickBuildPreview(context);
         }
       }

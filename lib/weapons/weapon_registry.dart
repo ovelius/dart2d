@@ -9,7 +9,7 @@ List<Weapon> _buildDefaultWeapons(Random random) => [
       sprite.spawn_sound = Sound.SWOSH;
       weaponState.world.addSprite(sprite);
     }, isMysteryWeapon: true),
-    new Weapon(Mod.BRICK, 20, 5.0, 0.3, (WeaponState weaponState) {
+    new Weapon(Mod.BRICK, 20, 1.5, 0.3, (WeaponState weaponState) {
       WorldDamageProjectile sprite = new BrickBuilder.createWithOwner(weaponState.world, weaponState.owner, 2, weaponState.owner.gun);
       sprite.mod = Mod.BRICK;
       sprite.spawn_sound = Sound.THUD;

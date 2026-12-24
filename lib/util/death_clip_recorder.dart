@@ -401,8 +401,10 @@ class DeathClipRecorder {
   bool get hasPendingPostDeathCapture => _pendingSnapshotScore != null;
   DeathClipBuffer get buffer => _buffer;
 
+  static final RegExp _scoreBannerRegExp = RegExp(r'^Death score (\d+)');
+
   static int? parseScoreFromBanner(String banner) {
-    final Match? m = RegExp(r'^Death score (\d+)').firstMatch(banner);
+    final Match? m = _scoreBannerRegExp.firstMatch(banner);
     if (m == null) return null;
     return int.tryParse(m.group(1)!);
   }

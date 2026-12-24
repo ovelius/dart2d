@@ -67,7 +67,6 @@ class WormWorld extends World {
   late int _width, _height;
   double _skyTime = 0.0;
   int _frameDebrisEffectCount = 0;
-  bool soundEnabled = true;
 
   // Death camera state: smoothly zooms out to reveal the full battlefield,
   // then zooms back in on the new spawn location until the player spawns.
@@ -447,7 +446,7 @@ class WormWorld extends World {
           sprite.position.y = byteWorld.height - sprite.size.y;
           outOfBounds = true;
         }
-        if (sprite.position.y - sprite.size.y < 0) {
+        if (sprite.position.y < 0) {
           sprite.collide(null, byteWorld, MovingSprite.DIR_ABOVE);
           outOfBounds = true;
         }

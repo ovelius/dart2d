@@ -1,7 +1,6 @@
 import 'package:dart2d/bindings/annotations.dart';
 import 'package:dart2d/net/connection.dart';
 import 'package:dart2d/net/network.dart';
-import 'package:dart2d/net/peer.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/util/gamestate.dart';
 import 'package:logging/logging.dart' show Logger;

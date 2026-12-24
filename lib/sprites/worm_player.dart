@@ -910,7 +910,7 @@ class LocalPlayerSprite extends MovingSprite {
 
     // 3. Floating world-space comic callout above remote players so opponents see it too!
     if (!_ownedByThisWorld() && isSuper) {
-      const String badge = "âš¡ SUPERBINGO! âš¡";
+      const String badge = "⚡ SUPERBINGO! ⚡";
       context.font = '900 12px "Trebuchet MS", Arial, sans-serif';
       context.textAlign = "center";
       context.textBaseline = "middle";
@@ -1373,7 +1373,6 @@ class LocalPlayerSprite extends MovingSprite {
         gun.angle -= (gun.angle + pi / 2) * 2;
         if (_gunAngleTouchLock != null) {
           _gunAngleTouchLock = _gunAngleTouchLock! - (_gunAngleTouchLock! + pi / 2) * 2;
-          ;
         }
         angle = pi * 2 + 0.01;
       }
@@ -1390,10 +1389,8 @@ class LocalPlayerSprite extends MovingSprite {
       if (angle != 0.0) {
         angle = 0.0;
         gun.angle -= (gun.angle + pi / 2) * 2;
-        ;
         if (_gunAngleTouchLock != null) {
           _gunAngleTouchLock = _gunAngleTouchLock! - (_gunAngleTouchLock! + pi / 2) * 2;
-          ;
         }
       }
     } else {
