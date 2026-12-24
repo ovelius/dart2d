@@ -4,6 +4,7 @@ import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/phys/vec2.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/sprites/sprites.dart';
+import 'package:dart2d/util/death_score_reporter.dart';
 import 'package:dart2d/weapons/abstractweapon.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:dart2d/worlds/worm_world.dart';
@@ -300,6 +301,58 @@ void main() {
           reason: 'Player A takes 50 damage from client B Frog Lash');
       expect(Sound.FROG_LASH.url, equals('frog_lash.wav'));
       expect(Sound.FROG_HEAL.url, equals('frog_heal.wav'));
+    });
+
+    test('latching onto a projectile records ropeAttachProjectile in DeathScoreReporter', () async {
+      final WormWorld world = await createTestWorld('a');
+      world.startAsServer('a');
+      world.frameDraw(0.6);
+      world.frameDraw(0.6);
+
+      // Ensure open 600x400 world so the projectile stays alive in open air.
+      world.byteWorld.setWorldImage(
+          world.imageIndex().imageFactory.createWithSize(600, 400));
+      while (!world.byteWorld.bedrockComputed()) {
+        world.byteWorld.bedrockStep();
+      }
+
+      final LocalPlayerSprite owner = world.playerSprite!;
+      owner.position = Vec2(40.0, 200.0);
+      owner.velocity = Vec2(0.0, 0.0);
+      owner.gun.angle = 0.0;
+
+      final Vec2 c = owner.centerPoint();
+      final WorldDamageProjectile proj = WorldDamageProjectile(
+        world,
+        c.x + 140.0,
+        c.y,
+        world.imageIndex().getImageIdByName('cake.png'),
+        world.imageIndex(),
+      )
+        ..size = Vec2(16.0, 16.0)
+        ..gravityAffect = 0.0
+        ..velocity = Vec2(0.0, 0.0)
+        ..ownerId = 'enemy';
+      proj.setCenter(Vec2(c.x + 140.0, c.y));
+      world.addSprite(proj);
+
+      final FrogLashSprite lash =
+          FrogLashSprite.createWithOwner(world, owner, owner.gun);
+      world.addSprite(lash);
+      for (int i = 0; i < 12; i++) {
+        world.frameDraw(0.02);
+      }
+      expect(proj.centerPoint().x, lessThan(c.x + 130.0));
+
+      final DeathScoreReport? report = world.deathScoreReporter()!.evaluateDeath(
+            victimId: owner.info.connectionId,
+            killerId: 'enemy',
+            killingMod: Mod.SNAIL,
+          );
+      expect(report, isNotNull);
+      expect(report!.tags, contains('Roped Killer Shot'));
+      expect(report.score, greaterThanOrEqualTo(
+          DeathScoreReporter.ROPE_ON_KILLER_PROJECTILE_POINTS));
     });
   });
 }

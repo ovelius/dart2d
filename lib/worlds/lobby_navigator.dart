@@ -2,6 +2,7 @@ import 'dart:js_interop';
 import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:dart2d/net/net.dart';
+import 'package:dart2d/util/player_stats_store.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart' show Logger;
@@ -157,6 +158,10 @@ class LobbyNavigator {
   HTMLDivElement? _nameOverlay = null;
   HTMLInputElement? _nameInput = null;
   HTMLButtonElement? _randomNameButton = null;
+  HTMLButtonElement? _statsChip = null;
+  late final PlayerStatsStore _playerStatsStore =
+      PlayerStatsStore(_localStorage);
+  bool _statsRemoteRequested = false;
   final Map<
       String,
       ({String name, int worldIndex, int spriteIndex, DateTime lastSeen})>
@@ -451,6 +456,13 @@ class LobbyNavigator {
         _nameInput!.value = randomName;
         _localStorage['playerName'] = randomName;
       });
+      final Element? statsChip = document.querySelector('#player-stats-chip');
+      if (statsChip is HTMLButtonElement) {
+        _statsChip = statsChip;
+        statsChip.onClick.listen((MouseEvent _) {
+          _playerStatsStore.showModal();
+        });
+      }
     } catch (_) {
       // Headless / test environments may not define the HTML overlay elements.
     }
@@ -462,6 +474,7 @@ class LobbyNavigator {
     }
     if (!visible) {
       _nameOverlay!.style.display = 'none';
+      _statsChip?.style.display = 'none';
       _nameInput?.blur();
       return;
     }
@@ -472,11 +485,27 @@ class LobbyNavigator {
         final double topY = rect.top + max(50.0, rect.height * 0.135);
         _nameOverlay!.style.left = '${centerX.toStringAsFixed(1)}px';
         _nameOverlay!.style.top = '${topY.toStringAsFixed(1)}px';
+        final HTMLButtonElement? chip = _statsChip;
+        if (chip != null) {
+          chip.style.left = '${centerX.toStringAsFixed(1)}px';
+          chip.style.top = '${(topY + 42.0).toStringAsFixed(1)}px';
+        }
       }
     } catch (_) {
       // FakeCanvas in unit tests does not implement DOMRect positioning.
     }
     _nameOverlay!.style.display = 'flex';
+    final HTMLButtonElement? chip = _statsChip;
+    if (chip != null) {
+      chip.textContent = _playerStatsStore.stats.summaryBadgeText;
+      chip.style.display = 'flex';
+      if (!_statsRemoteRequested) {
+        _statsRemoteRequested = true;
+        _playerStatsStore.refreshFromRemote(onUpdated: (LifetimePlayerStats s) {
+          _statsChip?.textContent = s.summaryBadgeText;
+        });
+      }
+    }
     if (_nameInput != null && document.activeElement != _nameInput) {
       final String stored = _localStorage['playerName'] ?? '';
       if (_nameInput!.value != stored) {

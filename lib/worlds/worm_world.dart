@@ -6,6 +6,8 @@ import 'package:clock/clock.dart';
 import 'package:dart2d/net/connection.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/worlds/powerup_manager.dart';
+import 'package:dart2d/util/firebase_interop.dart';
+import 'package:dart2d/util/player_stats_store.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:dart2d/worlds/world.dart';
 import 'package:dart2d/worlds/world_listener.dart';
@@ -581,8 +583,13 @@ class WormWorld extends World {
     deathClipTransfer.requestClipForPlayer(playerId, playerName);
   }
 
+  bool _statsSavedForMatch = false;
+  late final PlayerStatsStore _playerStatsStore =
+      PlayerStatsStore(_localStorage);
+
   void _resetMatchAndGuardianState() {
     removeLocalBot();
+    _statsSavedForMatch = false;
     _winScreenActive = false;
     _autobotWinElapsedSeconds = 0.0;
     _rematchSyncCooldown = 0.0;
@@ -784,6 +791,24 @@ class WormWorld extends World {
   HTMLDivElement? _addPlayersBotSection;
   HTMLButtonElement? _addPlayersBotButton;
   bool _addPlayersModalBound = false;
+
+  void _saveMatchStatsIfNeeded() {
+    if (_statsSavedForMatch || playerSprite == null) {
+      return;
+    }
+    final String? selfId = _network.peer.id;
+    if (selfId == null) {
+      return;
+    }
+    final PlayerInfoProto? selfInfo =
+        _network.getGameState().playerInfoByConnectionId(selfId);
+    if (selfInfo == null) {
+      return;
+    }
+    _statsSavedForMatch = true;
+    final String winnerId = _network.getGameState().gameStateProto.winnerPlayerId;
+    _playerStatsStore.recordMatch(selfInfo, won: winnerId == selfId);
+  }
 
   // Optional in-process local AI bot hosted by the commander.
   Bot? _localBot;
@@ -1290,6 +1315,7 @@ class WormWorld extends World {
     hudMessages.render(this, _canvas, duration);
 
     if (_network.getGameState().hasWinner()) {
+      _saveMatchStatsIfNeeded();
       deathClipRecorder.finalizePendingOnMatchEnd();
       _syncLocalDeathClipAvailability();
       deathClipTransfer.tick(duration);
@@ -2306,6 +2332,19 @@ class WormWorld extends World {
     spriteIndex.clear();
   }
 
+  // Cached Firebase anonymous auth UID; populated once sign-in completes so
+  // drawFpsCounters avoids per-frame JS interop lookups.
+  String? _cachedFirebaseUid;
+
+  /// Returns the signed-in Firebase UID, or `null` if unavailable or not yet
+  /// signed in. Only caches non-null values so late sign-ins are still picked up.
+  String? _currentFirebaseUid() {
+    if (_cachedFirebaseUid != null) {
+      return _cachedFirebaseUid;
+    }
+    return _cachedFirebaseUid = FirebaseInterop.currentUid();
+  }
+
   void drawFpsCounters() {
     // Draw a discrete FPS readout just to the right of the top-left leave
     // button when in-game (or at the top-left corner during loading).
@@ -2330,8 +2369,10 @@ class WormWorld extends World {
     _canvas.strokeStyle = 'rgba(0, 0, 0, 0.45)'.toJS;
     _canvas.lineWidth = 2.0;
     _canvas.fillStyle = 'rgba(255, 255, 255, 0.58)'.toJS;
-    final String discreteFps =
-        '${_width}x${_height} ${_drawFps.fps().round()}fps';
+    final String? uid = _currentFirebaseUid();
+    final String discreteFps = uid != null && uid.isNotEmpty
+        ? '${_width}x${_height} ${_drawFps.fps().round()}fps uid: $uid'
+        : '${_width}x${_height} ${_drawFps.fps().round()}fps';
     _canvas.strokeText(discreteFps, fpsX, fpsY);
     _canvas.fillText(discreteFps, fpsX, fpsY);
     _canvas.restore();

@@ -14,6 +14,7 @@ Severity levels:
 - [Medium] #21: Dynamic WebAudio pan/volume updates for moving looping sprites (e.g. Snake cloud) instead of freezing `gain`/`panner` at sound start (`lib/res/sounds.dart:244-251`).
 - [Low] #28: Adjust mystery powerup probability of "Pencil twist" (currently shares `WeaponState.SHARK_MYSTERY_WEIGHT = 0.35` with Shark in `lib/weapons/weapon_registry.dart:155-175`).
 - Enable Identity Platform: https://console.cloud.google.com/marketplace/details/google-cloud-platform/customer-identity?project=dart2d-73e64
+- Update Firebase Realtime Database security rules to allow per-user stats under `/users/$uid` (`".read": "auth != null && auth.uid == $uid"`, `".write": "auth != null && auth.uid == $uid"`).
 
 ---
 

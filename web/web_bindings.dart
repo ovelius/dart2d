@@ -7,6 +7,7 @@ import 'package:dart2d/net/connection.dart';
 import 'package:dart2d/net/negotiator.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
 import 'package:dart2d/res/sounds.dart';
+import 'package:dart2d/util/firebase_interop.dart';
 import 'package:dart2d/util/util.dart';
 import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';
@@ -20,20 +21,13 @@ external bool isTouchDevice();
 @JS()
 external String getRtcConnectionStats(RTCStatsReport stats);
 @JS()
-external void sendSignalingMessage(String src, String dst,String type, String payload);
-@JS()
 external void openFirebaseChannel(String id,
     JSFunction existingPeersCallback,
     JSFunction messageCallback,
     JSFunction errorCallback);
 @JS()
-external void setFireBaseConnection(bool online);
-
-@JS()
 external void setFirebasePeerListener(
     bool enabled, JSFunction? peerAddedCallback);
-@JS()
-external void setFirebaseGameMetadata(String selfId, String? gameJson);
 @JS()
 external void reportAnalyticsEvent(
     String action, String? category, int? value, String? label);
@@ -68,7 +62,7 @@ class WebSocketServerChannel extends ServerChannel {
   void updateGameInfo(PeerGameInfo? info) {
     _selfGameInfo = info;
     if (_isConnected) {
-      setFirebaseGameMetadata(
+      FirebaseInterop.setGameMetadata(
           id, info == null ? null : jsonEncode(info.toJson()));
     }
   }
@@ -105,7 +99,7 @@ class WebSocketServerChannel extends ServerChannel {
     }
     _isConnected = true;
     if (_selfGameInfo != null) {
-      setFirebaseGameMetadata(id, jsonEncode(_selfGameInfo!.toJson()));
+      FirebaseInterop.setGameMetadata(id, jsonEncode(_selfGameInfo!.toJson()));
     }
     if (!_existingPeers.isCompleted) {
       _existingPeers.complete(peers);
@@ -139,7 +133,7 @@ class WebSocketServerChannel extends ServerChannel {
   }
 
   sendData(String dst, String type, String payload) {
-    sendSignalingMessage(id, dst, type, payload);
+    FirebaseInterop.sendSignalingMessage(id, dst, type, payload);
   }
 
   Stream<Map<String,String>> dataStream() {
@@ -147,7 +141,7 @@ class WebSocketServerChannel extends ServerChannel {
   }
 
   void disconnect() {
-    setFireBaseConnection(false);
+    FirebaseInterop.setConnectionOnline(false);
     _isConnected = false;
   }
 
@@ -155,7 +149,7 @@ class WebSocketServerChannel extends ServerChannel {
     if (_existingPeers.isCompleted) {
       _existingPeers = Completer();
     }
-    setFireBaseConnection(true);
+    FirebaseInterop.setConnectionOnline(true);
     openFirebaseChannel(id,
         this.existingPeersCallback.toJS,
         this.signalingMessageReceived.toJS,

@@ -152,6 +152,101 @@
       background: rgba(255, 228, 77, 0.32);
     }
 
+    #player-stats-chip {
+      position: fixed;
+      z-index: 25;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      transform: translate(-50%, -50%);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 216, 89, 0.65);
+      background: rgba(16, 20, 30, 0.86);
+      color: #ffe44d;
+      font-family: 'Trebuchet MS', Arial, sans-serif;
+      font-size: 12.5px;
+      font-weight: bold;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+
+    #player-stats-chip:hover {
+      background: rgba(34, 42, 62, 0.94);
+      border-color: #ffd859;
+    }
+
+    #player-stats-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 62;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(8, 10, 18, 0.82);
+      backdrop-filter: blur(4px);
+      font-family: 'Trebuchet MS', Arial, sans-serif;
+      pointer-events: auto;
+    }
+
+    #player-stats-card {
+      width: min(360px, 92vw);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: rgba(16, 20, 30, 0.96);
+      border: 2px solid #ffd859;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+      color: #fff;
+    }
+
+    #player-stats-title {
+      font-size: 20px;
+      font-weight: bold;
+      color: #ffd859;
+      text-align: center;
+    }
+
+    #player-stats-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .player-stats-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .player-stats-label {
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .player-stats-value {
+      font-weight: bold;
+      color: #fff;
+    }
+
+    #player-stats-close {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.10);
+      color: #fff;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
     #chat-bar-overlay {
       position: fixed;
       z-index: 22;
@@ -457,6 +552,7 @@
       <input id="player-name-input" type="text" maxlength="24" placeholder="Enter your name" autocomplete="off" />
       <button id="player-name-random" type="button" title="Random name" aria-label="Random name">&#x1F3B2;</button>
     </div>
+    <button id="player-stats-chip" type="button" style="display:none;" title="View lifetime stats" aria-label="View lifetime stats">&#x1F4CA; Stats</button>
     <div id="chat-bar-overlay" style="display:none;">
       <input id="chat-input" type="text" maxlength="80" placeholder="Message" autocomplete="off" />
       <button id="chat-send" type="button" title="Send chat" aria-label="Send chat">Send</button>
@@ -482,6 +578,13 @@
           <button id="add-players-bot-btn" type="button">🤖 Add local bot</button>
           <div id="add-players-bot-note">Leaves automatically when a player joins.</div>
         </div>
+      </div>
+    </div>
+    <div id="player-stats-modal" style="display:none;">
+      <div id="player-stats-card">
+        <div id="player-stats-title">Lifetime Stats</div>
+        <div id="player-stats-body"></div>
+        <button id="player-stats-close" type="button">Close</button>
       </div>
     </div>
   </div>
@@ -537,31 +640,6 @@
       return _firebaseAuthPromise;
     }
 
-    function sendSignalingMessage(src, dst, type, payload) {
-      ensureFirebaseAuth().then(function () {
-        return firebase.database().ref('/messages/' + dst).child(src).set({
-          src: src,
-          dst: dst,
-          type: type,
-          payload: payload,
-        });
-      }).catch(function (err) {
-        reportFirebaseError('Failed to send signaling message:', err);
-      });
-    }
-
-    function setFireBaseConnection(online) {
-      ensureFirebaseAuth().then(function () {
-        if (online) {
-          firebase.database().goOnline();
-        } else {
-          firebase.database().goOffline();
-        }
-      }).catch(function (err) {
-        reportFirebaseError('Failed to update Firebase connection state:', err);
-      });
-    }
-
     var _statusRef = null;
     var _statusAddedListener = null;
     var _peerListenerEnabled = false;
@@ -593,18 +671,6 @@
         _statusRef.on('child_added', _statusAddedListener);
       }).catch(function (err) {
         reportFirebaseError('Failed to listen for Firebase peers:', err);
-      });
-    }
-
-    function setFirebaseGameMetadata(selfId, gameJson) {
-      ensureFirebaseAuth().then(function () {
-        var gameRef = firebase.database().ref('/status/' + selfId + '/game');
-        if (!gameJson) {
-          return gameRef.remove();
-        }
-        return gameRef.set(JSON.parse(gameJson));
-      }).catch(function (err) {
-        reportFirebaseError('Failed to update Firebase game metadata:', err);
       });
     }
 
