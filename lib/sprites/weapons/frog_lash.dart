@@ -100,9 +100,7 @@ class FrogLashSprite extends WorldDamageProjectile {
             final MovingSprite? hitDraggable =
                 _findHitDraggableAt(origin.x + dx * d, origin.y + dy * d);
             if (hitDraggable != null) {
-              _resolvedHit = true;
-              _draggedSprite = hitDraggable;
-              requestFullFrames();
+              _latchDraggable(hitDraggable);
               break;
             }
           }
@@ -131,11 +129,9 @@ class FrogLashSprite extends WorldDamageProjectile {
             final MovingSprite? hit =
                 _findHitDraggableAt(origin.x + dx * d, origin.y + dy * d);
             if (hit != null) {
-              _resolvedHit = true;
               _retracting = true;
               _maxReachedLength = d;
-              _draggedSprite = hit;
-              requestFullFrames();
+              _latchDraggable(hit);
               break;
             }
           }
@@ -192,9 +188,7 @@ class FrogLashSprite extends WorldDamageProjectile {
         _length = nextLen;
         _maxReachedLength = nextLen;
         _retracting = true;
-        _resolvedHit = true;
-        _draggedSprite = hitDraggable;
-        requestFullFrames();
+        _latchDraggable(hitDraggable);
         return;
       }
 
@@ -208,6 +202,21 @@ class FrogLashSprite extends WorldDamageProjectile {
       }
 
       _length = nextLen;
+    }
+  }
+
+  void _latchDraggable(MovingSprite target) {
+    _resolvedHit = true;
+    _draggedSprite = target;
+    requestFullFrames();
+    if (owner != null &&
+        world.network().isCommander() &&
+        target is! Powerup) {
+      world.deathScoreReporter()?.recordRopeAttachProjectile(
+        ownerId: owner!.info.connectionId,
+        projectileOwnerId: target.ownerId,
+        detail: target.runtimeType.toString(),
+      );
     }
   }
 

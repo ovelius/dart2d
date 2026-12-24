@@ -582,6 +582,7 @@ class WormWorld extends World {
   }
 
   void _resetMatchAndGuardianState() {
+    removeLocalBot();
     _winScreenActive = false;
     _autobotWinElapsedSeconds = 0.0;
     _rematchSyncCooldown = 0.0;
@@ -780,7 +781,91 @@ class WormWorld extends World {
   HTMLDivElement? _addPlayersModalOverlay;
   HTMLInputElement? _addPlayersUrlInput;
   HTMLButtonElement? _addPlayersShareButton;
+  HTMLDivElement? _addPlayersBotSection;
+  HTMLButtonElement? _addPlayersBotButton;
   bool _addPlayersModalBound = false;
+
+  // Optional in-process local AI bot hosted by the commander.
+  Bot? _localBot;
+  LocalPlayerSprite? _localBotSprite;
+  PlayerInfoProto? _localBotInfo;
+  int _nextLocalBotId = 1;
+
+  bool get hasLocalBot => _localBotSprite != null && _localBotInfo != null;
+  String get localBotName => _localBotInfo?.name ?? 'Bot';
+
+  /// Spawns an in-process AI bot controlled inside this commander world.
+  /// Returns `true` if a bot was spawned.
+  bool spawnLocalBot({String? name}) {
+    if (!_network.isCommander() || hasLocalBot) {
+      return false;
+    }
+    final GameState gs = _network.getGameState();
+    final String botConnectionId =
+        '${Bot.LOCAL_BOT_ID_PREFIX}${_nextLocalBotId++}';
+    final String botName = name ?? 'Bot';
+    final int spriteId = gs.getNextUsablePlayerSpriteId(this);
+    final PlayerInfoProto info = PlayerInfoProto()
+      ..name = botName
+      ..connectionId = botConnectionId
+      ..spriteId = spriteId;
+    final KeyState botKeyState = KeyState()..world = this;
+    gs.updateWithLocalKeyState(botConnectionId, botKeyState);
+    gs.addPlayerInfo(info);
+
+    final Vec2 spawnPos =
+        findPlayerSpawnPoint(this, LocalPlayerSprite.DEFAULT_PLAYER_SIZE, info);
+    final int imageId = _pickLocalBotImageId();
+    final LocalPlayerSprite botSprite = LocalPlayerSprite(
+        this, _imageIndex, null, info, spawnPos, imageId);
+    botSprite.networkId = spriteId;
+    botSprite.networkType = NetworkType.LOCAL;
+    botSprite.spawnIn = 0.5;
+    adjustPlayerSprite(botSprite, imageId);
+    addSprite(botSprite);
+
+    _localBotInfo = info;
+    _localBotSprite = botSprite;
+    _localBot = Bot(
+      _network,
+      spriteIndex,
+      FixedSelfPlayerInfoProvider(_network, info),
+      botKeyState,
+    );
+    gs.markAsUrgent();
+    displayHudMessageAndSendToNetwork('$botName joined.');
+    return true;
+  }
+
+  int _pickLocalBotImageId() {
+    final String? selfImage = _localStorage['playerSprite'];
+    if (selfImage != null && _imageIndex.imageByName.containsKey(selfImage)) {
+      return _imageIndex.getImageIdByName(selfImage);
+    }
+    return 0;
+  }
+
+  /// Removes the active in-process local bot (if any).
+  void removeLocalBot({String? reason}) {
+    final PlayerInfoProto? info = _localBotInfo;
+    final LocalPlayerSprite? sprite = _localBotSprite;
+    _localBot = null;
+    _localBotInfo = null;
+    _localBotSprite = null;
+    if (info == null && sprite == null) {
+      return;
+    }
+    if (info != null) {
+      _network.getGameState().removeByConnectionId(this, info.connectionId);
+    }
+    if (sprite?.networkId != null && spriteIndex[sprite!.networkId!] != null) {
+      removeSprite(sprite.networkId!);
+    }
+    _network.getGameState().markAsUrgent();
+    if (reason != null && reason.isNotEmpty) {
+      displayHudMessageAndSendToNetwork(reason);
+    }
+  }
 
   /// Builds a shareable URL targeting the current match's `gameUuid` (if set).
   String buildGameInviteUrl() {
@@ -805,6 +890,8 @@ class WormWorld extends World {
     final Element? urlInput = document.querySelector('#add-players-url');
     final Element? closeBtn = document.querySelector('#add-players-close');
     final Element? shareBtn = document.querySelector('#add-players-share');
+    final Element? botSection = document.querySelector('#add-players-bot-section');
+    final Element? botBtn = document.querySelector('#add-players-bot-btn');
     if (overlay is! HTMLDivElement ||
         urlInput is! HTMLInputElement ||
         closeBtn is! HTMLButtonElement ||
@@ -814,6 +901,20 @@ class WormWorld extends World {
     _addPlayersModalOverlay = overlay;
     _addPlayersUrlInput = urlInput;
     _addPlayersShareButton = shareBtn;
+    if (botSection is HTMLDivElement) {
+      _addPlayersBotSection = botSection;
+    }
+    if (botBtn is HTMLButtonElement) {
+      _addPlayersBotButton = botBtn;
+      botBtn.onClick.listen((_) {
+        if (hasLocalBot) {
+          removeLocalBot(reason: '$localBotName left.');
+        } else {
+          spawnLocalBot();
+        }
+        _closeAddPlayersModal();
+      });
+    }
     closeBtn.onClick.listen((_) => _closeAddPlayersModal());
     urlInput.onClick.listen((_) => urlInput.select());
     shareBtn.onClick.listen((_) => _shareGameInviteUrl());
@@ -862,6 +963,18 @@ class WormWorld extends World {
     _ensureAddPlayersModalBound();
     _addPlayersUrlInput?.value = buildGameInviteUrl();
     _addPlayersShareButton?.textContent = 'Share';
+    final bool canControlBot = _network.isCommander();
+    _addPlayersBotSection?.style.display = canControlBot ? 'flex' : 'none';
+    final HTMLButtonElement? botBtn = _addPlayersBotButton;
+    if (botBtn != null) {
+      if (hasLocalBot) {
+        botBtn.textContent = 'Remove bot';
+        botBtn.classList.add('bot-active');
+      } else {
+        botBtn.textContent = '🤖 Add local bot';
+        botBtn.classList.remove('bot-active');
+      }
+    }
     _addPlayersModalOverlay?.style.display = 'flex';
   }
 
@@ -1148,6 +1261,9 @@ class WormWorld extends World {
 
     // Only send to network if server frames has passed.
     _network.frame(duration, spriteIndex.getAndClearNetworkRemovals());
+    if (_network.isCommander() && !freeze && !_network.hasNetworkProblem()) {
+      _localBot?.tick(duration);
+    }
     _checkDormantPlayer();
     if (_network.isCommander() && _network.pendingCommandTransfer() == null) {
       _powerupManager.frame(
@@ -2043,6 +2159,9 @@ class WormWorld extends World {
         // Make sure the ownerId is consistent with the connectionId.
         sprite.ownerId = info.connectionId;
         sprite.info = info;
+      }
+      if (Bot.isLocalBotConnectionId(info.connectionId)) {
+        continue;
       }
       if (_network.peer.hasConnectionTo(info.connectionId) &&
           _network.peer.connections[info.connectionId]?.isActiveConnection() ==

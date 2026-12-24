@@ -210,6 +210,12 @@ class WorldListener {
       connection.close("Game over");
       return;
     }
+    // If an in-process local bot is active, remove it immediately so the
+    // joining human player gets its slot and no bot lingers in multiplayer.
+    if (_world.hasLocalBot) {
+      _world.removeLocalBot(
+          reason: "${_world.localBotName} left to make room for ${spec.name}.");
+    }
     // Consider the client CLIENT_PLAYER_SPEC as the client having seen
     // the latest keyframe.
     // It will anyway get the keyframe from our response.

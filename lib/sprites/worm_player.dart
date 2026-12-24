@@ -11,6 +11,7 @@ import 'package:dart2d/util/death_score_reporter.dart';
 import 'package:dart2d/util/emojis.dart';
 import 'package:dart2d/weapons/weapon_state.dart';
 import 'package:dart2d/res/imageindex.dart';
+import 'package:dart2d/util/bot.dart';
 import 'package:dart2d/util/keystate.dart';
 import 'package:dart2d/util/mobile_controls.dart';
 import 'package:dart2d/worlds/worlds.dart';
@@ -256,7 +257,7 @@ class LocalPlayerSprite extends MovingSprite {
   bool drawWeaponHelpers() => _ownedByThisWorld();
 
   hasCommanderToOwnerData() =>
-      world.network().isCommander() && !_ownedByThisWorld();
+      world.network().isCommander() && !_isLocallyControlled();
 
   ExtraSpriteData getCommanderToOwnerData() {
     ExtraSpriteData data = ExtraSpriteData()
@@ -1088,10 +1089,16 @@ class LocalPlayerSprite extends MovingSprite {
     return info.connectionId == world.network().peer.getId();
   }
 
+  bool _isLocallyControlled() {
+    return _ownedByThisWorld() ||
+        (Bot.isLocalBotConnectionId(info.connectionId) &&
+            world.network().isCommander());
+  }
+
   bool _updatePosition = false;
 
   bool maybeRespawn(double duration) {
-    if (_ownedByThisWorld()) {
+    if (_isLocallyControlled()) {
       if (!inGame() && spawnIn < RESPAWN_TIME / 2) {
         if (_updatePosition) {
           position = findPlayerSpawnPoint(world, size, info);
@@ -1194,7 +1201,7 @@ class LocalPlayerSprite extends MovingSprite {
     }
     checkControlKeys(duration);
     checkShouldFire();
-    if (_ownedByThisWorld()) {
+    if (_isLocallyControlled()) {
       getKeyState().clearLatchedKeys();
     }
     if (!immobilized && _platformCarryX != 0.0) {
@@ -1252,7 +1259,7 @@ class LocalPlayerSprite extends MovingSprite {
    * return true
    */
   bool checkControlKeys(double duration) {
-    if (!_ownedByThisWorld()) {
+    if (!_isLocallyControlled()) {
       return false;
     }
     if (!inGame()) {

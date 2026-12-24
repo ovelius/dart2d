@@ -1340,6 +1340,18 @@ class MockNetwork extends _i1.Mock implements _i11.Network {
   );
 
   @override
+  void beginStateBundlePass() => super.noSuchMethod(
+    Invocation.method(#beginStateBundlePass, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void endStateBundlePass() => super.noSuchMethod(
+    Invocation.method(#endStateBundlePass, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
   void stateBundle(
     bool? keyFrame,
     _i13.GameStateUpdates? updates, {
@@ -2555,21 +2567,6 @@ class MockWormWorld extends _i1.Mock implements _i6.WormWorld {
   );
 
   @override
-  bool get soundEnabled =>
-      (super.noSuchMethod(
-            Invocation.getter(#soundEnabled),
-            returnValue: false,
-            returnValueForMissingStub: false,
-          )
-          as bool);
-
-  @override
-  set soundEnabled(bool? _soundEnabled) => super.noSuchMethod(
-    Invocation.setter(#soundEnabled, _soundEnabled),
-    returnValueForMissingStub: null,
-  );
-
-  @override
   _i4.PerformanceGovernor get performanceGovernor =>
       (super.noSuchMethod(
             Invocation.getter(#performanceGovernor),
@@ -2686,6 +2683,30 @@ class MockWormWorld extends _i1.Mock implements _i6.WormWorld {
             returnValueForMissingStub: false,
           )
           as bool);
+
+  @override
+  bool get hasLocalBot =>
+      (super.noSuchMethod(
+            Invocation.getter(#hasLocalBot),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  String get localBotName =>
+      (super.noSuchMethod(
+            Invocation.getter(#localBotName),
+            returnValue: _i17.dummyValue<String>(
+              this,
+              Invocation.getter(#localBotName),
+            ),
+            returnValueForMissingStub: _i17.dummyValue<String>(
+              this,
+              Invocation.getter(#localBotName),
+            ),
+          )
+          as String);
 
   @override
   bool get isCommander =>
@@ -2914,6 +2935,21 @@ class MockWormWorld extends _i1.Mock implements _i6.WormWorld {
   @override
   void showLeaveGameModal() => super.noSuchMethod(
     Invocation.method(#showLeaveGameModal, []),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  bool spawnLocalBot({String? name}) =>
+      (super.noSuchMethod(
+            Invocation.method(#spawnLocalBot, [], {#name: name}),
+            returnValue: false,
+            returnValueForMissingStub: false,
+          )
+          as bool);
+
+  @override
+  void removeLocalBot({String? reason}) => super.noSuchMethod(
+    Invocation.method(#removeLocalBot, [], {#reason: reason}),
     returnValueForMissingStub: null,
   );
 

@@ -308,7 +308,7 @@ class Network {
   /// Returns true if at least one active, valid connected peer still reports
   /// an active connection to [playerId] in its [ClientStatusData].
   bool shouldKeepDisconnectedPlayer(String playerId) {
-    if (playerId == peer.id) {
+    if (playerId == peer.id || Bot.isLocalBotConnectionId(playerId)) {
       return true;
     }
     for (final ConnectionWrapper conn in safeActiveConnections().values) {

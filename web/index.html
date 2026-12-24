@@ -337,6 +337,37 @@
       border: 1px solid #88e6ff;
       background: #1f7fa6;
     }
+
+    #add-players-bot-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    #add-players-bot-btn {
+      width: 100%;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid #ffd859;
+      background: rgba(255, 216, 89, 0.16);
+      color: #ffd859;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #add-players-bot-btn.bot-active {
+      border-color: #ff8a80;
+      background: rgba(255, 82, 82, 0.16);
+      color: #ff8a80;
+    }
+
+    #add-players-bot-note {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.68);
+    }
   </style>
   <script defer src="https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/11.6.0/firebase-auth-compat.js"></script>
@@ -446,6 +477,10 @@
         <div id="add-players-actions">
           <button id="add-players-close" type="button">Close</button>
           <button id="add-players-share" type="button">Share</button>
+        </div>
+        <div id="add-players-bot-section">
+          <button id="add-players-bot-btn" type="button">🤖 Add local bot</button>
+          <div id="add-players-bot-note">Leaves automatically when a player joins.</div>
         </div>
       </div>
     </div>
@@ -914,7 +949,7 @@
       return { init: init, isSupported: function () { return supported; }, captureFrame: captureFrame, reset: reset };
     })();
   </script>
-  <script defer src="wormworld.dart.js?v=30"></script>
+  <script defer src="wormworld.dart.js?v=31"></script>
 </body>
 
 </html>

@@ -17,6 +17,12 @@ import 'package:logging/logging.dart' show Logger;
  */
 @Injectable()
 class Bot {
+  static const String LOCAL_BOT_ID_PREFIX = 'bot:';
+
+  /// Returns true if [connectionId] belongs to an in-process local bot.
+  static bool isLocalBotConnectionId(String? connectionId) =>
+      connectionId != null && connectionId.startsWith(LOCAL_BOT_ID_PREFIX);
+
   static const double WEAPON_CHANGE_TIME = 3.0;
   static const double WEAPON_CHANGE_SKEW = 4.0;
   static const double CHANGE_TARGET_TIME = 3.0;
@@ -552,4 +558,15 @@ class Bot {
     }
     _localKeyState.onKeyDown(KeyCodeDart.F);
   }
+}
+
+/// [SelfPlayerInfoProvider] pinned to a specific [PlayerInfoProto] (used for
+/// in-process local bots running inside the commander's world).
+class FixedSelfPlayerInfoProvider extends SelfPlayerInfoProvider {
+  final PlayerInfoProto _info;
+
+  FixedSelfPlayerInfoProvider(Network network, this._info) : super(network);
+
+  @override
+  PlayerInfoProto? getSelfInfo() => _info;
 }

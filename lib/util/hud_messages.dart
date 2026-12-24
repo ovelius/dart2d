@@ -1,6 +1,7 @@
 library hud;
 
 import 'dart:js_interop';
+import 'package:dart2d/util/bot.dart';
 import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:dart2d/net/state_updates.pb.dart';
@@ -601,8 +602,11 @@ class HudMessages {
     final bool loaderCompleted = network.safeLoaderCompleted();
     final ConnectionWrapper? serverConn =
         isCommander ? null : network.getServerConnection();
-    final int expectedRemote =
-        gs.playerInfo.where((p) => p.connectionId != selfId).length;
+    final int expectedRemote = gs.playerInfo
+        .where((p) =>
+            p.connectionId != selfId &&
+            !Bot.isLocalBotConnectionId(p.connectionId))
+        .length;
 
     int workingCount = 0;
     int maxClientLatencyMs = 0;

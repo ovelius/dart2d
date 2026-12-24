@@ -372,5 +372,46 @@ void main() {
       bot.tick(0.016);
       expect(world.localKeyState.keysDown.containsKey(KeyCodeDart.A), isTrue);
     });
+
+    test('in-process local bot spawns, ticks independently, resists pruning, and leaves when outsider joins', () async {
+      expectWarningContaining('Duplicate handshake received');
+      final WormWorld hostWorld = await createTestWorld('a');
+      hostWorld.startAsServer('Host');
+      hostWorld.frameDraw(0.6);
+
+      // Commander spawns a local bot.
+      expect(hostWorld.spawnLocalBot(name: 'PracticeBot'), isTrue);
+      expect(hostWorld.hasLocalBot, isTrue);
+      expect(hostWorld.localBotName, equals('PracticeBot'));
+      // Cannot spawn a second local bot while one is active.
+      expect(hostWorld.spawnLocalBot(name: 'SecondBot'), isFalse);
+
+      hostWorld.frameDraw(0.05);
+      final GameState gs = hostWorld.network().getGameState();
+      final PlayerInfoProto? botInfo = gs.playerInfoByConnectionId('bot:1');
+      expect(botInfo, isNotNull);
+      expect(Bot.isLocalBotConnectionId(botInfo!.connectionId), isTrue);
+      expect(gs.playerInfoList(), hasLength(2));
+
+      // Pruning unreachable peers must NOT remove the commander's local bot.
+      hostWorld.network().pruneUnreachableDisconnectedPlayers();
+      expect(gs.playerInfoByConnectionId('bot:1'), isNotNull);
+
+      // Bot uses its own isolated KeyState, not the human player's localKeyState.
+      expect(gs.getKeyStateFor('bot:1'), isNotNull);
+      expect(gs.getKeyStateFor('bot:1'), isNot(same(hostWorld.localKeyState)));
+
+      // When a real outsider connects via clientPlayerSpec, the local bot leaves automatically.
+      final WormWorld outsider = await createTestWorld('b');
+      outsider.connectTo('a', 'RealPlayer');
+      for (int i = 0; i < 10; i++) {
+        hostWorld.frameDraw(0.1);
+        outsider.frameDraw(0.1);
+      }
+
+      expect(hostWorld.hasLocalBot, isFalse);
+      expect(gs.playerInfoByConnectionId('bot:1'), isNull);
+      expect(gs.playerInfoByConnectionId('b'), isNotNull);
+    });
   });
 }
