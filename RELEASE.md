@@ -25,13 +25,18 @@ webdev build
 
 ```powershell
 dart compile js -O3 --minify -o build/wormworld.dart.js web/wormworld.dart
+mkdir -Force maps | Out-Null
+Copy-Item build/wormworld.dart.js.map maps/wormworld-v<VERSION>.dart.js.map
 ```
+
+Replacing `<VERSION>` with the `PROTOCOL_VERSION` (or `?v=...` value). `maps/*.js.map` is gitignored so versioned maps stay locally for decoding older GA4 crashes with `tool/decode_crash.dart`.
 
 ## Deploying `build/`
 
 - Upload the contents of `build/` to your web host.
 - **About `build/wormworld.dart.js.map`:**
   - Leaving it in `build/` is fine for an open-source project (and lets browser DevTools show Dart stack traces automatically).
-  - If you prefer not to serve source maps publicly, move `build/wormworld.dart.js.map` to a local folder before uploading `build/`, and pass `--map path/to/wormworld.dart.js.map` when running `tool/decode_crash.dart`.
+  - If you prefer not to serve source maps publicly, delete `build/wormworld.dart.js.map` after copying it to `maps/`.
+  - `tool/decode_crash.dart` automatically loads `maps/wormworld-v<PROTOCOL_VERSION>.dart.js.map` (falling back to `build/wormworld.dart.js.map`), or pass `--version <N>` / `--map <path>` to decode an older release.
 
 See [DEBUG_CRASHES.md](DEBUG_CRASHES.md) for GA4 Custom Dimension setup and decoding crash reports.

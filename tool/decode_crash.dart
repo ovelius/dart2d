@@ -4,16 +4,23 @@ import 'dart:io';
 /// Decodes minified `line:col` coordinates (or a full GA4 `exception`
 /// description like `"TypeError: ... @ 1:482910<1:51203"`) using a V3 `.js.map`.
 ///
+/// When `--map` is omitted, defaults to `maps/wormworld-v<PROTOCOL_VERSION>.dart.js.map`
+/// (from `lib/util/gamestate.dart`), falling back to `build/wormworld.dart.js.map`.
+///
 /// Usage:
 ///   dart run tool/decode_crash.dart "TypeError: ... @ 1:482910<1:51203"
-///   dart run tool/decode_crash.dart --map build/wormworld.dart.js.map 1:482910
+///   dart run tool/decode_crash.dart --version 30 851:63 43533:10
+///   dart run tool/decode_crash.dart --map path/to/wormworld.dart.js.map 1:482910
 void main(List<String> args) {
-  String mapPath = 'build/wormworld.dart.js.map';
+  String? explicitMapPath;
+  String? explicitVersion;
   final List<String> inputs = <String>[];
 
   for (int i = 0; i < args.length; i++) {
     if (args[i] == '--map' && i + 1 < args.length) {
-      mapPath = args[++i];
+      explicitMapPath = args[++i];
+    } else if (args[i] == '--version' && i + 1 < args.length) {
+      explicitVersion = args[++i];
     } else if (args[i] == '-h' || args[i] == '--help') {
       _printUsage();
       return;
@@ -28,15 +35,19 @@ void main(List<String> args) {
     return;
   }
 
+  final String mapPath = _resolveMapPath(explicitMapPath, explicitVersion);
   final File mapFile = File(mapPath);
   if (!mapFile.existsSync()) {
     stderr.writeln('Source map not found: $mapPath');
     stderr.writeln(
-        'Generate one with: dart compile js -O2 --minify -o build/wormworld.dart.js web/wormworld.dart');
+        'Generate one with: dart compile js -O3 --minify -o build/wormworld.dart.js web/wormworld.dart');
+    stderr.writeln(
+        'And archive it to: maps/wormworld-v<VERSION>.dart.js.map');
     exitCode = 1;
     return;
   }
 
+  stdout.writeln('Using source map: $mapPath');
   final Map<String, dynamic> jsonMap =
       jsonDecode(mapFile.readAsStringSync()) as Map<String, dynamic>;
   final _SourceMapV3 sourceMap = _SourceMapV3.parse(jsonMap);
@@ -70,9 +81,36 @@ void main(List<String> args) {
   }
 }
 
+String _resolveMapPath(String? explicitMapPath, String? explicitVersion) {
+  if (explicitMapPath != null) {
+    return explicitMapPath;
+  }
+  if (explicitVersion != null) {
+    return 'maps/wormworld-v$explicitVersion.dart.js.map';
+  }
+  final String? latestVersion = _readProtocolVersion();
+  if (latestVersion != null) {
+    final String versioned = 'maps/wormworld-v$latestVersion.dart.js.map';
+    if (File(versioned).existsSync()) {
+      return versioned;
+    }
+  }
+  return 'build/wormworld.dart.js.map';
+}
+
+String? _readProtocolVersion() {
+  final File file = File('lib/util/gamestate.dart');
+  if (!file.existsSync()) {
+    return null;
+  }
+  final Match? match = RegExp(r'static\s+const\s+int\s+PROTOCOL_VERSION\s*=\s*(\d+)\s*;')
+      .firstMatch(file.readAsStringSync());
+  return match?.group(1);
+}
+
 void _printUsage() {
   stdout.writeln(
-      'Usage: dart run tool/decode_crash.dart [--map <path.js.map>] <error-or-line:col...>');
+      'Usage: dart run tool/decode_crash.dart [--version <N> | --map <path.js.map>] <error-or-line:col...>');
 }
 
 class _MappingEntry {
