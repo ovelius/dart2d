@@ -15,6 +15,11 @@ Severity levels:
 - [Low] #28: Adjust mystery powerup probability of "Pencil twist" (currently shares `WeaponState.SHARK_MYSTERY_WEIGHT = 0.35` with Shark in `lib/weapons/weapon_registry.dart:155-175`).
 - Enable Identity Platform: https://console.cloud.google.com/marketplace/details/google-cloud-platform/customer-identity?project=dart2d-73e64
 - Update Firebase Realtime Database security rules to allow per-user stats under `/users/$uid` (`".read": "auth != null && auth.uid == $uid"`, `".write": "auth != null && auth.uid == $uid"`).
+- **Top-5 Global Death Clips (remaining steps — Storage bucket `gs://dart2d-73e64.firebasestorage.app` & Storage rules + client `DeathClipUploader` already done):**
+  - Add RTDB rules for `/deathClips/pending/$eventId` (users can only write their own `confirmations/$uid`) and `/deathClips/top5` (public read, `".write": false`).
+  - Add & deploy 1 Cloud Function (`onObjectFinalized` for `staging/*.mp4`) that verifies ≥2 distinct UIDs match on `score`, checks `score > minTop5Score`, promotes `staging/<eventId>.mp4` → `top5/<eventId>.mp4`, updates `/deathClips/top5`, and deletes the displaced #6 clip (or deletes invalid staging files).
+  - Add Top-5 death clips viewer UI in the lobby/menu to play the 5 highest-scored clips.
+  - Optional: consider deploying `build/` via Firebase Hosting (with custom domain) + GitHub Actions instead of committing `build/` to git.
 
 ---
 

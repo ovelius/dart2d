@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:typed_data';
 
 import 'package:logging/logging.dart' show Logger;
 
@@ -171,5 +173,174 @@ class FirebaseInterop {
     }
     final JSString? json = _jsonStringify(val);
     return json?.toDart;
+  }
+
+  /// Writes the current user's score attestation under
+  /// `/deathClips/pending/<eventId>/confirmations/<uid>`.
+  ///
+  /// When the victim submits, [victimUid], [victimName], [label], and
+  /// [createdAtMs] can also be attached as nomination metadata.
+  static Future<bool> writeDeathClipConfirmation({
+    required String eventId,
+    required int score,
+    String? victimUid,
+    String? victimName,
+    String? label,
+    int? createdAtMs,
+  }) async {
+    final JSObject? fb = _firebaseObject();
+    final String? uid = currentUid();
+    if (fb == null || uid == null || eventId.isEmpty || score <= 0) {
+      return false;
+    }
+    final JSObject db = fb.callMethod('database'.toJS) as JSObject;
+    final JSObject pendingRef = db.callMethod(
+      'ref'.toJS,
+      '/deathClips/pending/$eventId'.toJS,
+    ) as JSObject;
+
+    if (victimUid != null || victimName != null || label != null) {
+      final JSObject meta = JSObject()
+        ..setProperty('score'.toJS, score.toJS);
+      if (victimUid != null && victimUid.isNotEmpty) {
+        meta.setProperty('victimUid'.toJS, victimUid.toJS);
+      }
+      if (victimName != null && victimName.isNotEmpty) {
+        meta.setProperty('victimName'.toJS, victimName.toJS);
+      }
+      if (label != null && label.isNotEmpty) {
+        meta.setProperty('label'.toJS, label.toJS);
+      }
+      if (createdAtMs != null) {
+        meta.setProperty('createdAt'.toJS, createdAtMs.toJS);
+      }
+      final JSPromise<JSAny?> metaPromise =
+          pendingRef.callMethod('update'.toJS, meta) as JSPromise<JSAny?>;
+      await metaPromise.toDart.catchError((Object err) {
+        _log.warning('Failed to write death clip metadata for $eventId: $err');
+        return null;
+      });
+    }
+
+    final JSObject confirmRef = pendingRef.callMethod(
+      'child'.toJS,
+      'confirmations/$uid'.toJS,
+    ) as JSObject;
+    final JSPromise<JSAny?> promise =
+        confirmRef.callMethod('set'.toJS, score.toJS) as JSPromise<JSAny?>;
+    bool ok = true;
+    await promise.toDart.catchError((Object err) {
+      ok = false;
+      _log.warning('Failed to write death clip confirmation for $eventId: $err');
+      return null;
+    });
+    return ok;
+  }
+
+  /// Reads `/deathClips/pending/<eventId>/confirmations` from RTDB as a map of
+  /// `uid -> score`.
+  static Future<Map<String, int>> fetchDeathClipConfirmations(
+      String eventId) async {
+    final JSObject? fb = _firebaseObject();
+    if (fb == null || !_hasInitializedApp(fb) || eventId.isEmpty) {
+      return const <String, int>{};
+    }
+    final JSObject db = fb.callMethod('database'.toJS) as JSObject;
+    final JSObject ref = db.callMethod(
+      'ref'.toJS,
+      '/deathClips/pending/$eventId/confirmations'.toJS,
+    ) as JSObject;
+    final JSPromise<JSAny?> promise =
+        ref.callMethod('once'.toJS, 'value'.toJS) as JSPromise<JSAny?>;
+    final JSAny? snapshot = await promise.toDart.catchError((Object err) {
+      _log.warning('Failed to fetch confirmations for $eventId: $err');
+      return null;
+    });
+    if (snapshot == null || snapshot.isUndefinedOrNull) {
+      return const <String, int>{};
+    }
+    final JSAny? val = (snapshot as JSObject).callMethod('val'.toJS);
+    if (val == null || val.isUndefinedOrNull) {
+      return const <String, int>{};
+    }
+    final JSString? json = _jsonStringify(val);
+    if (json == null) {
+      return const <String, int>{};
+    }
+    final Object? decoded = jsonDecode(json.toDart);
+    if (decoded is! Map) {
+      return const <String, int>{};
+    }
+    final Map<String, int> out = <String, int>{};
+    decoded.forEach((Object? key, Object? value) {
+      if (key is String && value is num) {
+        out[key] = value.toInt();
+      }
+    });
+    return out;
+  }
+
+  /// Reads `/deathClips/top5` from RTDB as a JSON string, or returns `null`
+  /// if unavailable or empty.
+  static Future<String?> fetchTop5DeathClips() async {
+    final JSObject? fb = _firebaseObject();
+    if (fb == null || !_hasInitializedApp(fb)) {
+      return null;
+    }
+    final JSObject db = fb.callMethod('database'.toJS) as JSObject;
+    final JSObject ref =
+        db.callMethod('ref'.toJS, '/deathClips/top5'.toJS) as JSObject;
+    final JSPromise<JSAny?> promise =
+        ref.callMethod('once'.toJS, 'value'.toJS) as JSPromise<JSAny?>;
+    final JSAny? snapshot = await promise.toDart.catchError((Object err) {
+      _log.warning('Failed to fetch top 5 death clips: $err');
+      return null;
+    });
+    if (snapshot == null || snapshot.isUndefinedOrNull) {
+      return null;
+    }
+    final JSAny? val = (snapshot as JSObject).callMethod('val'.toJS);
+    if (val == null || val.isUndefinedOrNull) {
+      return null;
+    }
+    final JSString? json = _jsonStringify(val);
+    return json?.toDart;
+  }
+
+  /// Uploads an MP4 death clip to Cloud Storage at `staging/<eventId>.mp4`.
+  /// Returns `true` if the upload succeeded.
+  static Future<bool> uploadDeathClipStaging({
+    required String eventId,
+    required Uint8List mp4Bytes,
+  }) async {
+    final JSObject? fb = _firebaseObject();
+    final String? uid = currentUid();
+    if (fb == null || uid == null || eventId.isEmpty || mp4Bytes.isEmpty) {
+      return false;
+    }
+    final JSAny? storageFn = fb.getProperty('storage'.toJS);
+    if (storageFn == null || storageFn.isUndefinedOrNull) {
+      _log.warning('Firebase Storage SDK is not loaded.');
+      return false;
+    }
+    final JSObject storage = fb.callMethod('storage'.toJS) as JSObject;
+    final JSObject ref = storage.callMethod(
+      'ref'.toJS,
+      'staging/$eventId.mp4'.toJS,
+    ) as JSObject;
+    final JSObject metadata = JSObject()
+      ..setProperty('contentType'.toJS, 'video/mp4'.toJS);
+    final JSPromise<JSAny?> promise = ref.callMethod(
+      'put'.toJS,
+      mp4Bytes.toJS,
+      metadata,
+    ) as JSPromise<JSAny?>;
+    bool ok = true;
+    await promise.toDart.catchError((Object err) {
+      ok = false;
+      _log.warning('Failed to upload staging death clip $eventId: $err');
+      return null;
+    });
+    return ok;
   }
 }

@@ -313,14 +313,18 @@ class LocalPlayerSprite extends MovingSprite {
         );
       }
       if (data.extraString.length > 3) {
+        final String? prevDeathScoreText = _deathScoreText;
         _deathScoreText =
             data.extraString[3].isNotEmpty ? data.extraString[3] : null;
-        if (_ownedByThisWorld() && _deathScoreText != null) {
+        if (_deathScoreText != null && _deathScoreText != prevDeathScoreText) {
           final int? parsedScore =
               DeathClipRecorder.parseScoreFromBanner(_deathScoreText!);
           if (parsedScore != null) {
-            world.deathClipRecorder.onLocalDeathScore(
-                parsedScore, _deathScoreText!);
+            if (_ownedByThisWorld()) {
+              world.deathClipRecorder.onLocalDeathScore(
+                  parsedScore, _deathScoreText!);
+            }
+            world.notifyDeathScoreObserved(this, parsedScore, _deathScoreText!);
           }
         }
       }
@@ -1577,6 +1581,8 @@ class LocalPlayerSprite extends MovingSprite {
             world.deathClipRecorder.onLocalDeathScore(
                 deathReport.score, _deathScoreText!);
           }
+          world.notifyDeathScoreObserved(
+              this, deathReport.score, _deathScoreText!);
         }
         if (_killer != null && _killer != info) {
           _killer!.score++;

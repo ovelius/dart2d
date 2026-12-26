@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:dart2d/net/connection.dart';
 import 'package:dart2d/res/sounds.dart';
 import 'package:dart2d/worlds/powerup_manager.dart';
+import 'package:dart2d/util/death_clip_uploader.dart';
 import 'package:dart2d/util/firebase_interop.dart';
 import 'package:dart2d/util/player_stats_store.dart';
 import 'package:dart2d/util/util.dart';
@@ -602,6 +603,7 @@ class WormWorld extends World {
     _deathScoreReporter.reset();
     deathClipTransfer.reset();
     deathClipRecorder.resetForNewMatch();
+    deathClipUploader.resetForNewMatch();
     _desertMummySpawned = false;
     _desertTombBounds = null;
     _spookySkeletonSpawned = false;
@@ -1318,6 +1320,11 @@ class WormWorld extends World {
       _saveMatchStatsIfNeeded();
       deathClipRecorder.finalizePendingOnMatchEnd();
       _syncLocalDeathClipAvailability();
+      deathClipUploader.onMatchEnded(
+        hasLocalClip: deathClipRecorder.hasLocalClip,
+        localClipScore: deathClipRecorder.bestCapturedScore,
+        getLocalMp4: () => deathClipRecorder.getLocalBestClipMp4(),
+      );
       deathClipTransfer.tick(duration);
     } else {
       deathClipRecorder.maybeCaptureFrame(duration, _canvas.canvas, qualityTier);
@@ -2433,7 +2440,45 @@ class WormWorld extends World {
   toString() => "World[${_network.peer.id}] commander ${_network.isCommander()}";
 
   final PerformanceGovernor performanceGovernor = PerformanceGovernor();
+  /// Shared match seed used to generate deterministic death clip event IDs
+  /// across all peers in the same match.
+  String deathClipMatchSeed() {
+    final GameStateProto proto = _network.gameState.gameStateProto;
+    if (proto.hasGameUuid() && proto.gameUuid.isNotEmpty) {
+      return proto.gameUuid;
+    }
+    if (proto.hasStartedAtEpochMillis()) {
+      return 'm_${proto.startedAtEpochMillis}';
+    }
+    return 'm_${proto.actingCommanderId}';
+  }
+
+  /// Reports a death score observed by this client so both the victim and
+  /// peers submit confirmations for potential Top-5 death clips.
+  void notifyDeathScoreObserved(
+    LocalPlayerSprite victim,
+    int score,
+    String label,
+  ) {
+    if (score <= 0) {
+      return;
+    }
+    final bool isLocalVictim = victim.info.connectionId == _localPlayerConnectionId();
+    deathClipUploader.refreshTop5();
+    deathClipUploader.onDeathScoreObserved(
+      matchSeed: deathClipMatchSeed(),
+      victimConnectionId: victim.info.connectionId,
+      victimName: victim.info.name,
+      deathCount: victim.info.deaths,
+      score: score,
+      label: label,
+      isLocalVictim: isLocalVictim,
+      nowMs: clock.now().millisecondsSinceEpoch,
+    );
+  }
+
   final DeathClipRecorder deathClipRecorder = DeathClipRecorder();
+  final DeathClipUploader deathClipUploader = DeathClipUploader();
   late final DeathClipTransferManager deathClipTransfer;
 
   QualityTier get qualityTier => performanceGovernor.tier;
